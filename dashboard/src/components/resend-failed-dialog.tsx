@@ -3,10 +3,11 @@ import { closeDialog } from '../lib/dialog-controls'
 import Button from './button'
 import Dialog from './dialog'
 
-export default function ResendFailedDialog({ dialogRef, message, requestId, onRetry }: {
+export default function ResendFailedDialog({ dialogRef, message, requestId, onClose, onRetry }: {
   dialogRef: RefObject<HTMLDialogElement | null>
   message: string
   requestId: string | null
+  onClose: () => void
   onRetry: () => void
 }) {
   async function retry() {
@@ -21,6 +22,7 @@ export default function ResendFailedDialog({ dialogRef, message, requestId, onRe
       title="Couldn't resend invitation"
       alert
       cancelLabel="Close"
+      onClose={onClose}
       action={<Button variant="primary" onClick={() => void retry()}>Retry</Button>}
     >
       <div className="save-failed-body">

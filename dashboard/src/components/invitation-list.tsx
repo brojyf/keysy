@@ -37,11 +37,16 @@ export default function InvitationList() {
   // Emails with a renewal in flight; other invitations can still be renewed meanwhile.
   const submitting = useRef(new Set<string>())
   const mounted = useRef(false)
-  const [failure, setFailure] = useState<{ email: string; role: 'admin' | 'developer'; message: string; requestId: string | null } | null>(null)
+  // Failures wait in line, so a later one never replaces the failure on screen.
+  const [failures, setFailures] = useState<Array<{ email: string; role: 'admin' | 'developer'; message: string; requestId: string | null }>>([])
+  const failure = failures[0]
   useEffect(() => {
     mounted.current = true
     return () => { mounted.current = false }
   }, [])
+  useEffect(() => {
+    if (failure && failedDialog.current && !failedDialog.current.open) openDialog(failedDialog.current)
+  }, [failure])
   const [query, setQuery] = useState('')
   const [direction, setDirection] = useState<'ascending' | 'descending'>('ascending')
 
@@ -86,10 +91,7 @@ export default function InvitationList() {
     } finally {
       submitting.current.delete(email)
     }
-    if (mounted.current) {
-      setFailure({ email, role, message, requestId })
-      if (failedDialog.current) openDialog(failedDialog.current)
-    }
+    if (mounted.current) setFailures((current) => [...current, { email, role, message, requestId }])
   }
 
   // The list is not refetched while the page stays open, so count the days left when the tooltip opens.
@@ -181,6 +183,7 @@ export default function InvitationList() {
         dialogRef={failedDialog}
         message={failure?.message ?? ''}
         requestId={failure?.requestId ?? null}
+        onClose={() => setFailures((current) => current.slice(1))}
         onRetry={() => { if (failure) void renew(failure.email, failure.role) }}
       />
       {resendTarget && (

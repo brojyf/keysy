@@ -456,3 +456,55 @@ for (const kind of ['server', 'limit', 'network', 'signed out'] as const) {
     }
   })
 }
+
+test('a second resend failure waits until the first failure dialog closes', async () => {
+  const riley = { id: 'invitation-riley', email: 'riley@acme.dev', role: 'developer', status: 'expired', expiresAt: hoursFromNow(-2) }
+  const responses: Array<(response: Response) => void> = []
+  request.mockImplementation((_url: string, init?: RequestInit) => init?.method === 'POST'
+    ? new Promise<Response>((resolve) => { responses.push(resolve) })
+    : Promise.resolve(Response.json([...apiInvitations, riley])))
+  await renderInvitations('admin')
+  await resend('morgan@acme.dev')
+  await resend('riley@acme.dev')
+  await act(async () => {
+    for (const id of ['req-morgan', 'req-riley']) responses.shift()!(new Response(null, { status: 500, headers: { 'X-Request-ID': id } }))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
+  const failedDialog = () => container.querySelector<HTMLDialogElement>('dialog[open]')!
+  const click = (label: string) => act(async () => {
+    [...failedDialog().querySelectorAll('button')].find((button) => button.textContent === label)!.click()
+    await new Promise((resolve) => setTimeout(resolve, 700))
+  })
+  expect(failedDialog().querySelector('code')?.textContent).toBe('req-morgan')
+  await click('Close')
+  expect(failedDialog().querySelector('code')?.textContent).toBe('req-riley')
+  await click('Retry')
+  expect(JSON.parse((posts()[2][1] as RequestInit).body as string)).toEqual({ email: 'riley@acme.dev', role: 'developer' })
+  await act(async () => {
+    responses.shift()!(new Response(null, { status: 201 }))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
+  expect(container.querySelector('dialog[open]')).toBeNull()
+})
+
+test('a resend failure from the previous organization is dropped after the page remounts', async () => {
+  let respond: (response: Response) => void = () => {}
+  request.mockImplementation((_url: string, init?: RequestInit) => init?.method === 'POST'
+    ? new Promise<Response>((resolve) => { respond = resolve })
+    : Promise.resolve(Response.json(apiInvitations)))
+  await renderInvitations('admin')
+  await resend()
+  // The router remounts organization pages when the organization ID changes.
+  const other = { ...organization, id: 'org-2', role: 'admin' as const }
+  await act(async () => root.render(
+    <CurrentUserContext.Provider value={{ user, organizations: [other], organization: other, onSignedOut } as never}>
+      <QueryClientProvider client={new QueryClient()}><InvitationList key="org-2" /></QueryClientProvider>
+    </CurrentUserContext.Provider>,
+  ))
+  await act(async () => {
+    respond(new Response(null, { status: 500 }))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
+  expect(container.querySelector('dialog[open]')).toBeNull()
+  expect(posts()).toHaveLength(1)
+})
