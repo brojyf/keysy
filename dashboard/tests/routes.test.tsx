@@ -30,3 +30,13 @@ test('people routes match members, invitations, and the members alias', () => {
   expect(router.matchRoutes('/orgs/example/people/invitations').at(-1)?.routeId).toBe('/orgs/$orgId/people/invitations')
   expect(router.routesById['/people'].options.component).toBe(router.routesById['/orgs/$orgId/people/'].options.component)
 })
+
+test('organization pages remount when the organization changes, the shell does not', async () => {
+  const { createDashboardRouter } = await import('../src/router')
+  const router = createDashboardRouter()
+  const keys = (path: string) => router.matchRoutes(path).map((match) => JSON.stringify(router.options.defaultRemountDeps?.({ params: match._strictParams } as never)))
+  const [shellA, pageA] = keys('/orgs/a/people/invitations')
+  const [shellB, pageB] = keys('/orgs/b/people/invitations')
+  expect(shellB).toBe(shellA)
+  expect(pageB).not.toBe(pageA)
+})
