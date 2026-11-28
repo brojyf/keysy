@@ -459,6 +459,7 @@ test('Delete opens a dialog that needs the email typed to confirm', async () => 
   expect(deleteAccountDialog().querySelector('h2')?.textContent).toBe('Delete account?')
   expect(deleteAccountDialog().querySelector('p')?.textContent).toBe('You’ll leave every organization. This can’t be undone.')
   expect(deleteAccountDialog().querySelector('label')?.textContent).toBe('Type member@example.com to confirm')
+  expect(deleteAccountDialog().querySelector('label code.confirm-phrase')?.textContent).toBe('member@example.com')
   expect(button('Delete account', deleteAccountDialog()).classList.contains('button-danger')).toBe(true)
   expect(button('Delete account', deleteAccountDialog()).disabled).toBe(true)
   await confirmDeleteAccount('member@example')

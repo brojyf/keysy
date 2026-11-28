@@ -39,7 +39,7 @@ export default function DeleteOrganizationDialog({ ref, organization }: { ref: R
       <p>{organization.name} will no longer be available. You can’t undo this action.</p>
       <form id={formID} className="organization-delete-form" onSubmit={remove} aria-busy={pending}>
         <div className="dialog-field">
-          <label htmlFor={confirmationID}>Type {organization.name} to confirm</label>
+          <label htmlFor={confirmationID}>Type <code className="confirm-phrase">{organization.name}</code> to confirm</label>
           <input id={confirmationID} className="account-name" autoComplete="off" value={confirmation} disabled={pending} onInput={(event) => { setConfirmation(event.currentTarget.value); setError('') }} />
         </div>
         {error && <p className="dialog-error" role="alert">{error}</p>}
