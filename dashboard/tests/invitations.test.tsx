@@ -414,6 +414,42 @@ test('a second invitation resends while the first is still sending', async () =>
   })
 })
 
+test('resending the same invitation again while it is sending sends another request', async () => {
+  const responses: Array<(response: Response) => void> = []
+  request.mockImplementation((_url: string, init?: RequestInit) => init?.method === 'POST'
+    ? new Promise<Response>((resolve) => { responses.push(resolve) })
+    : Promise.resolve(Response.json(apiInvitations)))
+  await renderInvitations('admin')
+  await resend()
+  await resend()
+  expect(posts()).toHaveLength(2)
+  await act(async () => {
+    responses[0](new Response(null, { status: 201 }))
+    responses[1](Response.json({ error: { code: 'INVITATION_EXISTS', message: 'Pending' } }, { status: 409 }))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
+  expect(container.querySelector('dialog[open]')).toBeNull()
+})
+
+test('a resend that finds a pending invitation refetches without a failure dialog', async () => {
+  request.mockImplementation((_url: string, init?: RequestInit) => init?.method === 'POST'
+    ? Promise.resolve(Response.json({ error: { code: 'INVITATION_EXISTS', message: 'Pending' } }, { status: 409 }))
+    : Promise.resolve(Response.json(apiInvitations)))
+  await renderInvitations('admin')
+  await resend()
+  expect(container.querySelector('dialog[open]')).toBeNull()
+  expect(request.mock.calls.length).toBeGreaterThan(2)
+})
+
+test('a resend for an email that is now a member shows the failure dialog', async () => {
+  request.mockImplementation((_url: string, init?: RequestInit) => init?.method === 'POST'
+    ? Promise.resolve(Response.json({ error: { code: 'ALREADY_MEMBER', message: 'Member' } }, { status: 409 }))
+    : Promise.resolve(Response.json(apiInvitations)))
+  await renderInvitations('admin')
+  await resend()
+  expect(container.querySelector('dialog[open] h2')?.textContent).toBe("Couldn't resend invitation")
+})
+
 test('resending a pending invitation does nothing', async () => {
   await renderInvitations('owner')
   await resend('casey@acme.dev')

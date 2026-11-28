@@ -34,8 +34,6 @@ export default function InvitationList() {
   const resendDialog = useRef<HTMLDialogElement>(null)
   // `opening` changes on every open, so the dialog remounts and starts from the invitation's role.
   const [resendTarget, setResendTarget] = useState<{ email: string; role: 'admin' | 'developer'; opening: number } | null>(null)
-  // Emails with a renewal in flight; other invitations can still be renewed meanwhile.
-  const submitting = useRef(new Set<string>())
   const mounted = useRef(false)
   // Failures wait in line, so a later one never replaces the failure on screen.
   const [failures, setFailures] = useState<Array<{ email: string; role: 'admin' | 'developer'; message: string; requestId: string | null }>>([])
@@ -60,8 +58,7 @@ export default function InvitationList() {
     .sort((a, b) => (direction === 'ascending' ? 1 : -1) * a.email.localeCompare(b.email))
 
   async function renew(email: string, role: 'admin' | 'developer') {
-    if (!organization || submitting.current.has(email)) return
-    submitting.current.add(email)
+    if (!organization) return
     let message = `Keysy couldn't send the invitation to ${email}. Try again in a moment.`
     let requestId: string | null = null
     try {
@@ -75,21 +72,19 @@ export default function InvitationList() {
         return
       }
       if (response.status === 404) void client.invalidateQueries({ queryKey: ['organizations', user.id], exact: true })
-      if (response.status === 201) {
+      const body = response.status === 201 ? null : await response.json().catch(() => null)
+      // INVITATION_EXISTS: an earlier click or another admin already renewed it. The database
+      // sends no second email, so there is no lock here; the refetch shows the invitation as it is.
+      if (response.status === 201 || body?.error?.code === 'INVITATION_EXISTS') {
         void client.invalidateQueries({ queryKey: ['invitations', user.id, organization.id] })
         return
       }
       requestId = response.headers.get('X-Request-ID') || null
-      if (response.status === 429) {
-        const body = await response.json().catch(() => null)
-        if (body?.error?.code === 'INVITATION_LIMIT_REACHED' && typeof body.error.message === 'string') {
-          message = body.error.message
-        }
+      if (response.status === 429 && body?.error?.code === 'INVITATION_LIMIT_REACHED' && typeof body.error.message === 'string') {
+        message = body.error.message
       }
     } catch {
       // Network failures use the generic message.
-    } finally {
-      submitting.current.delete(email)
     }
     if (mounted.current) setFailures((current) => [...current, { email, role, message, requestId }])
   }
