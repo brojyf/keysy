@@ -24,6 +24,10 @@ type Creator interface {
 	Create(ctx context.Context, callerID, orgID, email, role string) (Invitation, error)
 }
 
+type Resender interface {
+	Resend(ctx context.Context, callerID, orgID, invitationID string) error
+}
+
 type RoleChanger interface {
 	ChangeRole(ctx context.Context, callerID, orgID, invitationID, role string) (Invitation, error)
 }
@@ -153,6 +157,40 @@ func ChangeRole(invitations RoleChanger) gin.HandlerFunc {
 			middleware.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "The invitation role could not be changed. Try again later.")
 		default:
 			c.JSON(http.StatusOK, changed)
+		}
+	}
+}
+
+func Resend(invitations Resender) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		c.Header("Cache-Control", "no-store")
+		orgID, orgErr := uuid.Parse(c.Param("orgId"))
+		invitationID, invitationErr := uuid.Parse(c.Param("invitationId"))
+		if orgErr != nil || invitationErr != nil || c.Request.URL.RawQuery != "" || c.Request.ContentLength != 0 || len(c.Request.TransferEncoding) != 0 {
+			middleware.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "Use valid organization and invitation IDs without a query string or request body.")
+			return
+		}
+		err := invitations.Resend(c.Request.Context(), c.GetString("user_id"), orgID.String(), invitationID.String())
+		if c.Request.Context().Err() != nil {
+			return
+		}
+		switch {
+		case errors.Is(err, ErrOrgNotFound):
+			middleware.Error(c, http.StatusNotFound, "ORG_NOT_FOUND", "The organization was not found.")
+		case errors.Is(err, ErrInvitationNotFound):
+			middleware.Error(c, http.StatusNotFound, "INVITATION_NOT_FOUND", "The invitation was not found.")
+		case errors.Is(err, ErrForbidden):
+			middleware.Error(c, http.StatusForbidden, "INVITATION_FORBIDDEN", "You cannot resend this invitation.")
+		case errors.Is(err, ErrInvitationExpired):
+			middleware.Error(c, http.StatusConflict, "INVITATION_EXPIRED", "This invitation has expired. Invite the email address again to renew it.")
+		case errors.Is(err, ErrResendTooSoon):
+			middleware.Error(c, http.StatusTooManyRequests, "INVITATION_RESEND_TOO_SOON", "This invitation was sent less than 24 hours ago. Try again later.")
+		case errors.Is(err, ErrLimitReached):
+			middleware.Error(c, http.StatusTooManyRequests, "INVITATION_LIMIT_REACHED", fmt.Sprintf("Your organization reached its limit of %d invitation emails per 24 hours. Try again later.", windowSends))
+		case err != nil:
+			middleware.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "The invitation could not be sent. Try again later.")
+		default:
+			c.Status(http.StatusNoContent)
 		}
 	}
 }

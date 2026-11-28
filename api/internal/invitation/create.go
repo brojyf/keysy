@@ -96,40 +96,52 @@ func (s Store) Create(ctx context.Context, callerID, orgID, email, role string) 
 			return ErrAlreadyMember
 		}
 
-		// Last, so rejected requests do not use the org's email window.
-		result := tx.Exec(`UPDATE public.orgs SET
-			invitation_window_started_at = CASE WHEN invitation_window_started_at IS NULL
-				OR invitation_window_started_at + interval '24 hours' <= now() THEN now() ELSE invitation_window_started_at END,
-			invitation_window_sends = CASE WHEN invitation_window_started_at IS NULL
-				OR invitation_window_started_at + interval '24 hours' <= now() THEN 1 ELSE invitation_window_sends + 1 END
-			WHERE id = ? AND (invitation_window_started_at IS NULL
-				OR invitation_window_started_at + interval '24 hours' <= now()
-				OR invitation_window_sends < ?)`, orgID, windowSends)
-		if result.Error != nil {
-			return result.Error
-		}
-		if result.RowsAffected == 0 {
-			return ErrLimitReached
-		}
-
-		expiresAt := row.StartedAt.Add(expiryHours * time.Hour).UTC()
-		message := invitationEmail{To: email}
-		message.Template.ID = "invitation"
-		message.Template.Variables = map[string]string{
-			"ORG_NAME":       caller.OrgName,
-			"INVITER_NAME":   caller.DisplayName,
-			"INVITATION_URL": strings.TrimRight(s.WebAppURL, "/") + "/invitations/" + row.ID,
-			"EXPIRY_DATE":    expiresAt.Format("January 2, 2006"),
-		}
-		payload, err := json.Marshal(message)
-		if err != nil {
+		if err := s.useWindowSend(tx, orgID); err != nil {
 			return err
 		}
-		if err := tx.Exec(`INSERT INTO public.outbox (type, payload) VALUES ('email', CAST(? AS jsonb))`, string(payload)).Error; err != nil {
+		expiresAt := row.StartedAt.Add(expiryHours * time.Hour).UTC()
+		if err := s.queueInvitationEmail(tx, email, caller.OrgName, caller.DisplayName, row.ID, expiresAt); err != nil {
 			return err
 		}
 		created = Invitation{ID: row.ID, Email: email, Role: role, Status: "pending", ExpiresAt: expiresAt}
 		return nil
 	})
 	return created, err
+}
+
+// useWindowSend counts one email in the org's 24-hour window, or returns ErrLimitReached.
+// Callers run it after every other check, so rejected requests do not use the window.
+func (s Store) useWindowSend(tx *gorm.DB, orgID string) error {
+	result := tx.Exec(`UPDATE public.orgs SET
+		invitation_window_started_at = CASE WHEN invitation_window_started_at IS NULL
+			OR invitation_window_started_at + interval '24 hours' <= now() THEN now() ELSE invitation_window_started_at END,
+		invitation_window_sends = CASE WHEN invitation_window_started_at IS NULL
+			OR invitation_window_started_at + interval '24 hours' <= now() THEN 1 ELSE invitation_window_sends + 1 END
+		WHERE id = ? AND (invitation_window_started_at IS NULL
+			OR invitation_window_started_at + interval '24 hours' <= now()
+			OR invitation_window_sends < ?)`, orgID, windowSends)
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return ErrLimitReached
+	}
+	return nil
+}
+
+// queueInvitationEmail writes the invitation email to the outbox. expiresAt must be UTC.
+func (s Store) queueInvitationEmail(tx *gorm.DB, to, orgName, inviterName, invitationID string, expiresAt time.Time) error {
+	message := invitationEmail{To: to}
+	message.Template.ID = "invitation"
+	message.Template.Variables = map[string]string{
+		"ORG_NAME":       orgName,
+		"INVITER_NAME":   inviterName,
+		"INVITATION_URL": strings.TrimRight(s.WebAppURL, "/") + "/invitations/" + invitationID,
+		"EXPIRY_DATE":    expiresAt.Format("January 2, 2006"),
+	}
+	payload, err := json.Marshal(message)
+	if err != nil {
+		return err
+	}
+	return tx.Exec(`INSERT INTO public.outbox (type, payload) VALUES ('email', CAST(? AS jsonb))`, string(payload)).Error
 }
