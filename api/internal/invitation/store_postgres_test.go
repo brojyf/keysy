@@ -104,3 +104,31 @@ func TestStoreListPostgres(t *testing.T) {
 		t.Fatalf("deleted org: got=%v visible=%v err=%v", got, visible, err)
 	}
 }
+
+// Go adds 168 hours in Create, so List must add 168 hours too, even when the session time zone
+// observes daylight saving time and the seven days cross a change.
+func TestStoreListExpiresAtIgnoresSessionTimeZonePostgres(t *testing.T) {
+	db := pgtest.Open(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	tx := db.WithContext(ctx).Begin()
+	if tx.Error != nil {
+		t.Fatal(tx.Error)
+	}
+	defer tx.Rollback()
+	// New York moves its clocks forward on 2026-03-08, inside the seven days.
+	if err := tx.Exec(`SET LOCAL TimeZone = 'America/New_York';
+		INSERT INTO auth.users (id, email) VALUES ('10000000-0000-0000-0000-000000000001', 'owner@example.com');
+		INSERT INTO public.orgs (id, name) VALUES ('20000000-0000-0000-0000-000000000001', 'Acme');
+		INSERT INTO public.members (org_id, user_id, role) VALUES
+			('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', 'owner');
+		INSERT INTO public.invitations (id, org_id, email, role, started_at, invited_by_email) VALUES
+			('30000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', 'sam@example.com', 'developer', '2026-03-05 12:00:00+00', 'owner@example.com')`).Error; err != nil {
+		t.Fatal(err)
+	}
+	got, visible, err := Store{DB: tx}.List(ctx, "10000000-0000-0000-0000-000000000001", "20000000-0000-0000-0000-000000000001")
+	want := time.Date(2026, 3, 5, 12, 0, 0, 0, time.UTC).Add(expiryHours * time.Hour)
+	if err != nil || !visible || len(got) != 1 || !got[0].ExpiresAt.Equal(want) {
+		t.Fatalf("got=%v visible=%v err=%v, want expiresAt %v", got, visible, err, want)
+	}
+}

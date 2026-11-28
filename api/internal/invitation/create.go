@@ -66,16 +66,16 @@ func (s Store) Create(ctx context.Context, callerID, orgID, email, role string) 
 			VALUES (?, ?, ?, ?)
 			ON CONFLICT (org_id, email) DO UPDATE
 			SET role = excluded.role, started_at = now(), last_sent_at = now(), invited_by_email = excluded.invited_by_email
-			WHERE invitations.started_at + make_interval(days => ?) <= now()
+			WHERE invitations.started_at + make_interval(hours => ?) <= now()
 			AND (? = 'owner' OR invitations.role = 'developer')
-			RETURNING invitations.id, invitations.started_at`, orgID, email, role, caller.Email, expiryDays, caller.Role).Scan(&row).Error; err != nil {
+			RETURNING invitations.id, invitations.started_at`, orgID, email, role, caller.Email, expiryHours, caller.Role).Scan(&row).Error; err != nil {
 			return err
 		}
 		if row.ID == "" {
 			// ON CONFLICT locked the existing row, so this read sees the row that blocked the write.
 			var expired bool
-			if err := tx.Raw(`SELECT started_at + make_interval(days => ?) <= now() FROM public.invitations
-				WHERE org_id = ? AND email = ?`, expiryDays, orgID, email).Scan(&expired).Error; err != nil {
+			if err := tx.Raw(`SELECT started_at + make_interval(hours => ?) <= now() FROM public.invitations
+				WHERE org_id = ? AND email = ?`, expiryHours, orgID, email).Scan(&expired).Error; err != nil {
 				return err
 			}
 			if expired {
@@ -112,7 +112,7 @@ func (s Store) Create(ctx context.Context, callerID, orgID, email, role string) 
 			return ErrLimitReached
 		}
 
-		expiresAt := row.StartedAt.Add(expiryDays * 24 * time.Hour).UTC()
+		expiresAt := row.StartedAt.Add(expiryHours * time.Hour).UTC()
 		message := invitationEmail{To: email}
 		message.Template.ID = "invitation"
 		message.Template.Variables = map[string]string{
