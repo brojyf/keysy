@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 )
@@ -27,9 +28,9 @@ func TestList(t *testing.T) {
 		status                            int
 	}{
 		{name: "pending and expired", id: orgID, visible: true, invitations: []Invitation{
-			{ID: "invite-1", Email: "pending@example.com", Role: "developer", Status: "pending"},
-			{ID: "invite-2", Email: "expired@example.com", Role: "admin", Status: "expired"},
-		}, status: 200, want: `[{"id":"invite-1","email":"pending@example.com","role":"developer","status":"pending"},{"id":"invite-2","email":"expired@example.com","role":"admin","status":"expired"}]`},
+			{ID: "invite-1", Email: "pending@example.com", Role: "developer", Status: "pending", ExpiresAt: time.Date(2026, 12, 5, 8, 30, 0, 0, time.UTC)},
+			{ID: "invite-2", Email: "expired@example.com", Role: "admin", Status: "expired", ExpiresAt: time.Date(2026, 11, 20, 8, 30, 0, 0, time.UTC)},
+		}, status: 200, want: `[{"id":"invite-1","email":"pending@example.com","role":"developer","status":"pending","expiresAt":"2026-12-05T08:30:00Z"},{"id":"invite-2","email":"expired@example.com","role":"admin","status":"expired","expiresAt":"2026-11-20T08:30:00Z"}]`},
 		{name: "empty org", id: orgID, visible: true, invitations: []Invitation{}, status: 200, want: `[]`},
 		{name: "not a member, deleted caller, or missing org", id: orgID, status: 404, code: "ORG_NOT_FOUND"},
 		{name: "invalid ID", id: "not-a-uuid", status: 400, code: "INVALID_REQUEST"},
@@ -94,7 +95,7 @@ func (create createStore) Create(ctx context.Context, callerID, orgID, email, ro
 
 func TestCreate(t *testing.T) {
 	const orgID = "20000000-0000-0000-0000-000000000001"
-	created := Invitation{ID: "30000000-0000-0000-0000-000000000001", Email: "sam@example.com", Role: "developer", Status: "pending"}
+	created := Invitation{ID: "30000000-0000-0000-0000-000000000001", Email: "sam@example.com", Role: "developer", Status: "pending", ExpiresAt: time.Date(2026, 12, 5, 8, 30, 0, 0, time.UTC)}
 	for _, tc := range []struct {
 		name, id, query, contentType, body, code, want, wantEmail string
 		storeErr                                                  error
@@ -102,7 +103,7 @@ func TestCreate(t *testing.T) {
 		status                                                    int
 	}{
 		{name: "created", body: `{"email":"  Sam@Example.COM ","role":"developer"}`, wantEmail: "sam@example.com", status: 201,
-			want: `{"id":"30000000-0000-0000-0000-000000000001","email":"sam@example.com","role":"developer","status":"pending"}`},
+			want: `{"id":"30000000-0000-0000-0000-000000000001","email":"sam@example.com","role":"developer","status":"pending","expiresAt":"2026-12-05T08:30:00Z"}`},
 		{name: "admin role", body: `{"role":"admin","email":"sam@example.com"}`, wantEmail: "sam@example.com", status: 201},
 		{name: "JSON with charset", contentType: "application/json; charset=utf-8", body: `{"email":"sam@example.com","role":"developer"}`, wantEmail: "sam@example.com", status: 201},
 		{name: "invalid org ID", id: "not-a-uuid", body: `{"email":"sam@example.com","role":"developer"}`, status: 400, code: "INVALID_REQUEST"},

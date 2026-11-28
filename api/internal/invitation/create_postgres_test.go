@@ -125,6 +125,9 @@ func TestStoreCreatePostgres(t *testing.T) {
 		if !ok || row.ID != got.ID || row.Role != "admin" || row.InvitedByEmail != "alex@example.com" || !row.StartedAt.Equal(row.LastSentAt) {
 			t.Fatalf("row=%+v ok=%v", row, ok)
 		}
+		if got.ExpiresAt != row.StartedAt.Add(7*24*time.Hour).UTC() {
+			t.Fatalf("expiresAt=%v startedAt=%v", got.ExpiresAt, row.StartedAt)
+		}
 		var outbox []struct{ Type, Payload string }
 		if err := db.Raw(`SELECT type, payload::text AS payload FROM public.outbox`).Scan(&outbox).Error; err != nil || len(outbox) != 1 || outbox[0].Type != "email" {
 			t.Fatalf("outbox=%v err=%v", outbox, err)
