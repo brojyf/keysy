@@ -54,7 +54,9 @@ export default function InviteMemberDialog({ ref, owner }: { ref: Ref<HTMLDialog
       if (response.status === 404) void client.invalidateQueries({ queryKey: ['organizations', user.id], exact: true })
       if (response.status === 201) {
         void client.invalidateQueries({ queryKey: ['invitations', user.id, organization.id] })
-        if (mounted.current && dialog) void closeDialog(dialog)
+        // The user may have left the page while the request ran; refresh the cache but stay where they are.
+        if (!mounted.current) return
+        if (dialog) void closeDialog(dialog)
         void navigate({ to: organizationPath(organization.id, '/people/invitations') })
         return
       }
