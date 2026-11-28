@@ -30,10 +30,13 @@ test('content and loading skeletons share one content width', () => {
   assert.equal(maxWidthOf(skeleton, '.skeleton-account-table'), paddedContentWidth)
 })
 
-// Figma People · Invitations: Email 240, Status 120, Role fills, actions 56 in the 700px table.
-test('the invitation table matches the Figma column widths', () => {
-  const css = readFileSync(new URL('../src/components/member-list.css', import.meta.url), 'utf8')
-  const widthOf = (selector: string) => css.match(new RegExp(`${selector.replace(/[.()]/g, '\\$&')} \\{\\s*width:\\s*([^;]+);`))?.[1].trim()
-  assert.equal(widthOf('.invitation-table th:first-child'), '240px')
-  assert.equal(widthOf('.invitation-table th:nth-child(2)'), '120px')
+// Figma People: the Invitations columns line up with the Members columns (240 | fill | 140 | 56).
+test('the invitation table uses the member table column widths', () => {
+  const css = readFileSync(new URL('../src/components/member-list.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+  const rules = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].map(([, selectors, body]) => ({ selectors: selectors.split(',').map((s) => s.trim()), body }))
+  const widthOf = (selector: string) => rules.find((rule) => rule.selectors.includes(selector))?.body.match(/width:\s*([^;]+);/)?.[1].trim()
+  for (const column of ['th:first-child', 'th:nth-child(2)', 'th:nth-child(3)', 'th:nth-child(4)']) {
+    assert.equal(widthOf(`.invitation-table ${column}`), widthOf(`.member-table ${column}`), column)
+  }
+  assert.equal(widthOf('.member-table th:nth-child(3)'), '140px')
 })

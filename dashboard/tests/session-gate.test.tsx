@@ -1127,7 +1127,7 @@ test('pending session shows the Invitations skeleton for a direct /people/invita
   await renderSessionGate()
   const page = container.querySelector('[data-skeleton-page="people/invitations"]')!
   expect(page.querySelector('.skeleton-sidebar')).not.toBeNull()
-  expect(page.querySelector('.skeleton-table-header')?.getAttribute('style')).toContain('minmax(0, 240fr) minmax(0, 120fr) minmax(0, 358fr)')
+  expect(page.querySelector('.skeleton-table-header')?.getAttribute('style')).toContain('minmax(0, 240fr) minmax(0, 338fr) minmax(0, 140fr)')
 })
 
 test('pending session shows the Sessions skeleton for /account/sessions', async () => {
