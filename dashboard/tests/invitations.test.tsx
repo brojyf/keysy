@@ -6,16 +6,20 @@ import { createRoot, type Root } from 'react-dom/client'
 
 const { CurrentUserContext } = await import('../src/components/current-user')
 const { default: InvitationList } = await import('../src/components/invitation-list')
+const { expiryLabel } = await import('../src/lib/invitation-expiry')
 
 let browser: Window
 let root: Root
 let container: HTMLDivElement
 const organization = { id: 'org-1', name: 'platform', role: 'developer' as const, memberCount: 3 }
 const user = { id: 'user-id', email: 'jordan@acme.dev', displayName: 'Jordan Lee', agentAutoApply: false, memberships: [] }
+function hoursFromNow(hours: number) {
+  return new Date(Date.now() + hours * 3_600_000).toISOString()
+}
 const apiInvitations = [
-  { id: 'invitation-taylor', email: 'taylor@acme.dev', role: 'admin', status: 'pending' },
-  { id: 'invitation-morgan', email: 'morgan@acme.dev', role: 'developer', status: 'expired' },
-  { id: 'invitation-casey', email: 'casey@acme.dev', role: 'developer', status: 'pending' },
+  { id: 'invitation-taylor', email: 'taylor@acme.dev', role: 'admin', status: 'pending', expiresAt: hoursFromNow(6 * 24 + 1) },
+  { id: 'invitation-morgan', email: 'morgan@acme.dev', role: 'developer', status: 'expired', expiresAt: hoursFromNow(-24) },
+  { id: 'invitation-casey', email: 'casey@acme.dev', role: 'developer', status: 'pending', expiresAt: hoursFromNow(3) },
 ]
 const originalFetch = globalThis.fetch
 const originalAPIURL = process.env.VITE_API_URL
@@ -112,6 +116,39 @@ test('Invitations lists pending and expired invitations by email', async () => {
     'invitation-status invitation-status-pending',
   ])
   expect(emailHeader().getAttribute('aria-sort')).toBe('ascending')
+})
+
+// Figma 12.3: hovering or focusing a Pending badge shows the days left; Expired badges have no tooltip.
+test('Pending badges show when the invitation expires', async () => {
+  await renderInvitations()
+  const badges = [...container.querySelectorAll<HTMLElement>('.invitation-status')]
+  expect(badges.map((badge) => badge.dataset.tooltip ?? null)).toEqual(['Expires today', null, 'Expires in 6 days'])
+  expect(badges.map((badge) => badge.getAttribute('tabindex'))).toEqual(['0', null, '0'])
+})
+
+test('Escape hides the expiry tooltip until the pointer comes back', async () => {
+  await renderInvitations()
+  const badge = container.querySelector<HTMLElement>('.invitation-status-pending')!
+  await act(() => { document.dispatchEvent(new browser.KeyboardEvent('keydown', { key: 'Escape' }) as unknown as Event) })
+  expect(badge.dataset.tooltipDismissed).toBe('')
+  await act(() => { badge.dispatchEvent(new browser.PointerEvent('pointerover', { bubbles: true }) as unknown as Event) })
+  expect(badge.dataset.tooltipDismissed).toBeUndefined()
+})
+
+test('expiry labels count whole days left', () => {
+  const now = Date.parse('2026-11-28T12:00:00Z')
+  const at = (hours: number) => new Date(now + hours * 3_600_000).toISOString()
+  expect(expiryLabel(at(-1), now)).toBe('Expires today')
+  expect(expiryLabel(at(23), now)).toBe('Expires today')
+  expect(expiryLabel(at(24), now)).toBe('Expires in 1 day')
+  expect(expiryLabel(at(47), now)).toBe('Expires in 1 day')
+  expect(expiryLabel(at(7 * 24), now)).toBe('Expires in 7 days')
+})
+
+test('Invitations rejects an invitation without a valid expiry time', async () => {
+  request.mockImplementation(() => Promise.resolve(Response.json([{ ...apiInvitations[0], expiresAt: 'soon' }])))
+  await renderInvitations()
+  expect(tableRows()).toEqual([['Could not load invitations. Refresh the page to try again.']])
 })
 
 test('the Email header reverses the invitations', async () => {

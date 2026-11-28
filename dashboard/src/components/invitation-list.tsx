@@ -12,7 +12,9 @@ import ResendFailedDialog from './resend-failed-dialog'
 import SettingsLayout from './settings-layout'
 import { apiFetch } from '../lib/api-client'
 import { openDialog } from '../lib/dialog-controls'
+import { expiryLabel } from '../lib/invitation-expiry'
 import { invitationQueryOptions } from '../lib/invitation-queries'
+import { useTooltipDismissal } from '../lib/use-tooltip-dismissal'
 
 const roleLabels = { admin: 'Admin', developer: 'Developer' }
 const statusLabels = { pending: 'Pending', expired: 'Expired' }
@@ -24,6 +26,7 @@ export default function InvitationList() {
   const invitationQuery = useQuery({ ...invitationQueryOptions(user.id, organization?.id ?? '', onSignedOut), enabled: !!organization })
   const client = useQueryClient()
   const nav = usePeopleNav('Invitations')
+  const tooltipRef = useTooltipDismissal<HTMLDivElement>()
   const inviteDialog = useRef<HTMLDialogElement>(null)
   const failedDialog = useRef<HTMLDialogElement>(null)
   const submitting = useRef(false)
@@ -95,58 +98,65 @@ export default function InvitationList() {
         <TableSearch label="Search invitations" value={query} onChange={setQuery} />
         {hasActions && <Button variant="primary" onClick={openInviteDialog}>Invite member</Button>}
       </div>
-      {invitationQuery.isPending ? (
-        <>
-          <p role="status" className="visually-hidden">Loading invitations...</p>
-          <InvitationTableSkeleton />
-        </>
-      ) : (
-        <div className="account-table invitation-table">
-          <table>
-            <thead>
-              <tr>
-                <SortableHeader label="Email" direction={direction} onToggle={() => setDirection(direction === 'ascending' ? 'descending' : 'ascending')} />
-                <th>Status</th>
-                <th>Role</th>
-                {hasActions && <th />}
-              </tr>
-            </thead>
-            <tbody>
-              {invitations.map(({ id, email, role, status }) => (
-                <tr key={id}>
-                  <td>{email}</td>
-                  <td><span className={`invitation-status invitation-status-${status}`}>{statusLabels[status]}</span></td>
-                  <td>{roleLabels[role]}</td>
-                  {hasActions && (
-                    <td className="account-table-actions">
-                      {(organization?.role === 'owner' || role === 'developer') && <MoreMenu id={`invitation-menu-${id}`} label={`More actions for ${email}`}>
-                        {organization?.role === 'owner' && <button className="account-menu-item" type="button">Change role</button>}
-                        <button
-                          className="account-menu-item"
-                          type="button"
-                          onClick={() => {
-                            if (status !== 'expired') return
-                            document.getElementById(`invitation-menu-${id}`)?.hidePopover()
-                            void renew(email, role)
-                          }}
-                        >
-                          Resend invitation
-                        </button>
-                        <hr className="account-menu-divider" />
-                        <button className="account-menu-item account-menu-sign-out" type="button">Cancel invitation</button>
-                      </MoreMenu>}
-                    </td>
-                  )}
+      {/* Always mounted, so the tooltip dismissal attaches before the list loads. */}
+      <div ref={tooltipRef} className="invitation-table-region">
+        {invitationQuery.isPending ? (
+          <>
+            <p role="status" className="visually-hidden">Loading invitations...</p>
+            <InvitationTableSkeleton />
+          </>
+        ) : (
+          <div className="account-table invitation-table">
+            <table>
+              <thead>
+                <tr>
+                  <SortableHeader label="Email" direction={direction} onToggle={() => setDirection(direction === 'ascending' ? 'descending' : 'ascending')} />
+                  <th>Status</th>
+                  <th>Role</th>
+                  {hasActions && <th />}
                 </tr>
-              ))}
-              {invitationQuery.isError && <tr><td className="account-table-empty" colSpan={columnCount} role="alert">Could not load invitations. Refresh the page to try again.</td></tr>}
-              {invitationQuery.isSuccess && invitations.length === 0 && (
-                <tr><td className="account-table-empty" colSpan={columnCount}>{search ? `No invitations match “${query.trim()}”` : 'No invitations'}</td></tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      )}
+              </thead>
+              <tbody>
+                {invitations.map(({ id, email, role, status, expiresAt }) => (
+                  <tr key={id}>
+                    <td>{email}</td>
+                    <td>
+                      {status === 'pending'
+                        ? <span className="invitation-status invitation-status-pending" tabIndex={0} data-tooltip={expiryLabel(expiresAt, invitationQuery.dataUpdatedAt)}>{statusLabels.pending}</span>
+                        : <span className="invitation-status invitation-status-expired">{statusLabels.expired}</span>}
+                    </td>
+                    <td>{roleLabels[role]}</td>
+                    {hasActions && (
+                      <td className="account-table-actions">
+                        {(organization?.role === 'owner' || role === 'developer') && <MoreMenu id={`invitation-menu-${id}`} label={`More actions for ${email}`}>
+                          {organization?.role === 'owner' && <button className="account-menu-item" type="button">Change role</button>}
+                          <button
+                            className="account-menu-item"
+                            type="button"
+                            onClick={() => {
+                              if (status !== 'expired') return
+                              document.getElementById(`invitation-menu-${id}`)?.hidePopover()
+                              void renew(email, role)
+                            }}
+                          >
+                            Resend invitation
+                          </button>
+                          <hr className="account-menu-divider" />
+                          <button className="account-menu-item account-menu-sign-out" type="button">Cancel invitation</button>
+                        </MoreMenu>}
+                      </td>
+                    )}
+                  </tr>
+                ))}
+                {invitationQuery.isError && <tr><td className="account-table-empty" colSpan={columnCount} role="alert">Could not load invitations. Refresh the page to try again.</td></tr>}
+                {invitationQuery.isSuccess && invitations.length === 0 && (
+                  <tr><td className="account-table-empty" colSpan={columnCount}>{search ? `No invitations match “${query.trim()}”` : 'No invitations'}</td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
       <InviteMemberDialog ref={inviteDialog} owner={organization?.role === 'owner'} />
       <ResendFailedDialog
         dialogRef={failedDialog}

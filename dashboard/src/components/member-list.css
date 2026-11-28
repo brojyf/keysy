@@ -39,3 +39,12 @@
   margin-left: 8px;
   vertical-align: middle;
 }
+
+.invitation-status[data-tooltip]:focus-visible {
+  outline: 2px solid var(--color-button);
+  outline-offset: 2px;
+}
+
+.invitation-table-region {
+  display: contents;
+}

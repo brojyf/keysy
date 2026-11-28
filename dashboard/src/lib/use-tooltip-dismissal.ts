@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 
-export function useTooltipDismissal() {
-  const ref = useRef<HTMLElement>(null)
+export function useTooltipDismissal<T extends HTMLElement = HTMLElement>() {
+  const ref = useRef<T>(null)
   useEffect(() => {
     const root = ref.current
     if (!root) return

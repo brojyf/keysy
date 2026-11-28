@@ -19,8 +19,8 @@ const apiMembers = [
   { userId: 'user-id', name: 'Jordan Lee', email: 'jordan@acme.dev', role: 'developer', deleting: false },
 ]
 const apiInvitations = [
-  { id: 'invitation-casey', email: 'casey@acme.dev', role: 'developer', status: 'pending' },
-  { id: 'invitation-morgan', email: 'morgan@acme.dev', role: 'admin', status: 'expired' },
+  { id: 'invitation-casey', email: 'casey@acme.dev', role: 'developer', status: 'pending', expiresAt: '2026-12-05T08:30:00Z' },
+  { id: 'invitation-morgan', email: 'morgan@acme.dev', role: 'admin', status: 'expired', expiresAt: '2026-11-20T08:30:00Z' },
 ]
 const originalFetch = globalThis.fetch
 const originalAPIURL = process.env.VITE_API_URL
