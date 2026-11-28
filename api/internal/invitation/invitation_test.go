@@ -188,3 +188,99 @@ func TestCreate(t *testing.T) {
 		})
 	}
 }
+
+type roleChangeStore func(context.Context, string, string, string, string) (Invitation, error)
+
+func (change roleChangeStore) ChangeRole(ctx context.Context, callerID, orgID, invitationID, role string) (Invitation, error) {
+	return change(ctx, callerID, orgID, invitationID, role)
+}
+
+func TestChangeRole(t *testing.T) {
+	const (
+		orgID        = "20000000-0000-0000-0000-000000000001"
+		invitationID = "30000000-0000-0000-0000-000000000001"
+	)
+	changed := Invitation{ID: invitationID, Email: "sam@example.com", Role: "admin", Status: "expired", ExpiresAt: time.Date(2026, 11, 20, 8, 30, 0, 0, time.UTC)}
+	for _, tc := range []struct {
+		name, orgID, invitationID, query, contentType, body, code, want, wantRole string
+		storeErr                                                                  error
+		cancel                                                                    bool
+		status                                                                    int
+	}{
+		{name: "changed", body: `{"role":"admin"}`, wantRole: "admin", status: 200,
+			want: `{"id":"30000000-0000-0000-0000-000000000001","email":"sam@example.com","role":"admin","status":"expired","expiresAt":"2026-11-20T08:30:00Z"}`},
+		{name: "developer", body: `{"role":"developer"}`, wantRole: "developer", status: 200},
+		{name: "invalid org ID", orgID: "not-a-uuid", body: `{"role":"admin"}`, status: 400, code: "INVALID_REQUEST"},
+		{name: "invalid invitation ID", invitationID: "not-a-uuid", body: `{"role":"admin"}`, status: 400, code: "INVALID_REQUEST"},
+		{name: "query", query: "?role=admin", body: `{"role":"admin"}`, status: 400, code: "INVALID_REQUEST"},
+		{name: "not JSON", contentType: "text/plain", body: `{"role":"admin"}`, status: 415, code: "UNSUPPORTED_MEDIA_TYPE"},
+		{name: "malformed", body: `{"role":`, status: 400, code: "INVALID_REQUEST"},
+		{name: "empty object", body: `{}`, status: 400, code: "INVALID_REQUEST"},
+		{name: "extra field", body: `{"role":"admin","email":"sam@example.com"}`, status: 400, code: "INVALID_REQUEST"},
+		{name: "wrong field", body: `{"roles":"admin"}`, status: 400, code: "INVALID_REQUEST"},
+		{name: "null role", body: `{"role":null}`, status: 400, code: "INVALID_REQUEST"},
+		{name: "number role", body: `{"role":1}`, status: 400, code: "INVALID_REQUEST"},
+		{name: "owner role", body: `{"role":"owner"}`, status: 400, code: "INVALID_REQUEST"},
+		{name: "uppercase role", body: `{"role":"Admin"}`, status: 400, code: "INVALID_REQUEST"},
+		{name: "not a member", body: `{"role":"admin"}`, wantRole: "admin", storeErr: ErrOrgNotFound, status: 404, code: "ORG_NOT_FOUND"},
+		{name: "missing invitation", body: `{"role":"admin"}`, wantRole: "admin", storeErr: ErrInvitationNotFound, status: 404, code: "INVITATION_NOT_FOUND"},
+		{name: "forbidden", body: `{"role":"admin"}`, wantRole: "admin", storeErr: ErrForbidden, status: 403, code: "INVITATION_FORBIDDEN"},
+		{name: "database error", body: `{"role":"admin"}`, wantRole: "admin", storeErr: errors.New("private database details"), status: 500, code: "INTERNAL_ERROR"},
+		{name: "canceled", body: `{"role":"admin"}`, wantRole: "admin", cancel: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			called := false
+			store := roleChangeStore(func(got context.Context, callerID, gotOrgID, gotInvitationID, role string) (Invitation, error) {
+				called = true
+				if got != ctx || callerID != "user-123" || gotOrgID != orgID || gotInvitationID != invitationID || role != tc.wantRole {
+					t.Fatalf("lost request context, caller, org, invitation, or role: %q %q %q %q", callerID, gotOrgID, gotInvitationID, role)
+				}
+				if tc.cancel {
+					cancel()
+					return Invitation{}, ctx.Err()
+				}
+				if tc.storeErr != nil {
+					return Invitation{}, tc.storeErr
+				}
+				return changed, nil
+			})
+			org, invitation, contentType := tc.orgID, tc.invitationID, tc.contentType
+			if org == "" {
+				org = orgID
+			}
+			if invitation == "" {
+				invitation = invitationID
+			}
+			if contentType == "" {
+				contentType = "application/json"
+			}
+			r := gin.New()
+			r.Use(func(c *gin.Context) { c.Set("user_id", "user-123") })
+			r.PATCH("/v0/orgs/:orgId/invitations/:invitationId", ChangeRole(store))
+			req := httptest.NewRequest(http.MethodPatch, "/v0/orgs/"+org+"/invitations/"+invitation+tc.query, strings.NewReader(tc.body)).WithContext(ctx)
+			req.Header.Set("Content-Type", contentType)
+			w := httptest.NewRecorder()
+			r.ServeHTTP(w, req)
+			if w.Header().Get("Cache-Control") != "no-store" {
+				t.Fatal("missing no-store")
+			}
+			if tc.cancel {
+				if !called || w.Body.Len() != 0 || w.Flushed {
+					t.Fatal("handler wrote a canceled response")
+				}
+				return
+			}
+			if w.Code != tc.status || called != (tc.wantRole != "") || strings.Contains(w.Body.String(), "private") {
+				t.Fatalf("status=%d called=%v body=%s", w.Code, called, w.Body.String())
+			}
+			if tc.code != "" && !strings.Contains(w.Body.String(), `"code":"`+tc.code+`"`) {
+				t.Fatal(w.Body.String())
+			}
+			if tc.want != "" && w.Body.String() != tc.want {
+				t.Fatal(w.Body.String())
+			}
+		})
+	}
+}
