@@ -53,6 +53,9 @@ export default function InviteMemberDialog({ ref, owner }: { ref: Ref<HTMLDialog
       }
       if (response.status === 404) void client.invalidateQueries({ queryKey: ['organizations', user.id], exact: true })
       if (response.status === 201) {
+        // A first load still running may have been read before this invitation, and invalidating
+        // without data reuses it; cancel it so the refetch reads the new invitation.
+        await client.cancelQueries({ queryKey: ['invitations', user.id, organization.id] })
         void client.invalidateQueries({ queryKey: ['invitations', user.id, organization.id] })
         // The user may have left the page while the request ran; refresh the cache but stay where they are.
         if (!mounted.current) return

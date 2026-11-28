@@ -285,6 +285,24 @@ for (const role of ['owner', 'admin'] as const)
       1,
     )
   })
+test('an invitation sent while the list first loads shows after the old load finishes', async () => {
+  let finishFirstLoad: (response: Response) => void = () => {}
+  let loads = 0
+  request.mockImplementation((url: string, init?: RequestInit) => {
+    if (init?.method === 'POST') return Promise.resolve(Response.json({ id: 'new' }, { status: 201 }))
+    loads += 1
+    if (loads === 1) return new Promise<Response>((resolve) => { finishFirstLoad = resolve })
+    return Promise.resolve(Response.json([...apiInvitations, { id: 'invitation-riley', email: 'riley@acme.dev', role: 'developer', status: 'pending', expiresAt: hoursFromNow(7 * 24) }]))
+  })
+  const dialog = await openInvite()
+  await enterInviteEmail(dialog, 'riley@acme.dev')
+  await submitInvite(dialog)
+  await act(async () => {
+    finishFirstLoad(Response.json(apiInvitations))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
+  expect(tableRows().map(([email]) => email)).toContain('riley@acme.dev')
+})
 for (const [status, code, message, expected] of [
   [409, 'ALREADY_MEMBER', '', 'casey@acme.dev is already a member.'],
   [409, 'INVITATION_EXISTS', '', 'casey@acme.dev already has a pending invitation.'],
