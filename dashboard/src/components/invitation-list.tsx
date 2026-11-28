@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Users } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { SortableHeader, TableSearch } from './account-table-controls'
 import Button from './button'
 import { useCurrentUser } from './current-user'
@@ -9,6 +10,7 @@ import { InvitationTableSkeleton } from './loading-skeleton'
 import MoreMenu from './more-menu'
 import { usePeopleNav } from './people-nav'
 import ResendFailedDialog from './resend-failed-dialog'
+import ResendInvitationDialog from './resend-invitation-dialog'
 import SettingsLayout from './settings-layout'
 import { apiFetch } from '../lib/api-client'
 import { openDialog } from '../lib/dialog-controls'
@@ -20,7 +22,7 @@ const roleLabels = { admin: 'Admin', developer: 'Developer' }
 const statusLabels = { pending: 'Pending', expired: 'Expired' }
 
 // Figma People · Invitations. Every member sees the list; the Owner and Admins get a row menu.
-// Resend renews expired invitations; the other actions wait for their APIs.
+// Resend renews expired invitations (the Owner picks the role first); the other actions wait for their APIs.
 export default function InvitationList() {
   const { user, organization, onSignedOut } = useCurrentUser()
   const invitationQuery = useQuery({ ...invitationQueryOptions(user.id, organization?.id ?? '', onSignedOut), enabled: !!organization })
@@ -29,6 +31,9 @@ export default function InvitationList() {
   const tooltipRef = useTooltipDismissal<HTMLDivElement>()
   const inviteDialog = useRef<HTMLDialogElement>(null)
   const failedDialog = useRef<HTMLDialogElement>(null)
+  const resendDialog = useRef<HTMLDialogElement>(null)
+  // `opening` changes on every open, so the dialog remounts and starts from the invitation's role.
+  const [resendTarget, setResendTarget] = useState<{ email: string; role: 'admin' | 'developer'; opening: number } | null>(null)
   const submitting = useRef(false)
   const mounted = useRef(false)
   const [failure, setFailure] = useState<{ email: string; role: 'admin' | 'developer'; message: string; requestId: string | null } | null>(null)
@@ -39,7 +44,8 @@ export default function InvitationList() {
   const [query, setQuery] = useState('')
   const [direction, setDirection] = useState<'ascending' | 'descending'>('ascending')
 
-  const hasActions = organization?.role === 'owner' || organization?.role === 'admin'
+  const owner = organization?.role === 'owner'
+  const hasActions = owner || organization?.role === 'admin'
   const columnCount = hasActions ? 4 : 3
   const search = query.trim().toLowerCase()
   // A failed refetch keeps the old data; never show it after an error.
@@ -85,6 +91,12 @@ export default function InvitationList() {
     }
   }
 
+  function openResendDialog(email: string, role: 'admin' | 'developer') {
+    // Render the dialog for this invitation before opening it.
+    flushSync(() => setResendTarget((target) => ({ email, role, opening: (target?.opening ?? 0) + 1 })))
+    if (resendDialog.current) openDialog(resendDialog.current)
+  }
+
   function openInviteDialog() {
     if (inviteDialog.current) {
       openDialog(inviteDialog.current)
@@ -128,21 +140,22 @@ export default function InvitationList() {
                     <td>{roleLabels[role]}</td>
                     {hasActions && (
                       <td className="account-table-actions">
-                        {(organization?.role === 'owner' || role === 'developer') && <MoreMenu id={`invitation-menu-${id}`} label={`More actions for ${email}`}>
-                          {organization?.role === 'owner' && <button className="account-menu-item" type="button">Change role</button>}
+                        {(owner || role === 'developer') && <MoreMenu id={`invitation-menu-${id}`} label={`More actions for ${email}`}>
+                          {owner && status === 'pending' && <button className="account-menu-item" type="button">Change role</button>}
                           <button
                             className="account-menu-item"
                             type="button"
                             onClick={() => {
                               if (status !== 'expired') return
                               document.getElementById(`invitation-menu-${id}`)?.hidePopover()
-                              void renew(email, role)
+                              if (owner) openResendDialog(email, role)
+                              else void renew(email, role)
                             }}
                           >
                             Resend invitation
                           </button>
                           <hr className="account-menu-divider" />
-                          <button className="account-menu-item account-menu-sign-out" type="button">Cancel invitation</button>
+                          <button className="account-menu-item account-menu-sign-out" type="button">{status === 'expired' ? 'Delete invitation' : 'Cancel invitation'}</button>
                         </MoreMenu>}
                       </td>
                     )}
@@ -164,6 +177,15 @@ export default function InvitationList() {
         requestId={failure?.requestId ?? null}
         onRetry={() => { if (failure) void renew(failure.email, failure.role) }}
       />
+      {resendTarget && (
+        <ResendInvitationDialog
+          key={resendTarget.opening}
+          dialogRef={resendDialog}
+          email={resendTarget.email}
+          initialRole={resendTarget.role}
+          onResend={(role) => void renew(resendTarget.email, role)}
+        />
+      )}
     </SettingsLayout>
   )
 }

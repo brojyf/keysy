@@ -166,9 +166,12 @@ for (const role of ['owner', 'admin'] as const) {
       row.querySelector('button')?.getAttribute('aria-label'),
       [...row.querySelectorAll('[popover] button')].map((item) => item.textContent),
     ])
+    // Pending: Change role (Owner) / Resend / Cancel. Expired: Resend / Delete.
     expect(menus).toEqual(['casey', 'morgan', 'taylor'].map((name) => role === 'admin' && name === 'taylor'
       ? [undefined, []]
-      : [`More actions for ${name}@acme.dev`, [...(role === 'owner' ? ['Change role'] : []), 'Resend invitation', 'Cancel invitation']]))
+      : [`More actions for ${name}@acme.dev`, name === 'morgan'
+        ? ['Resend invitation', 'Delete invitation']
+        : [...(role === 'owner' ? ['Change role'] : []), 'Resend invitation', 'Cancel invitation']]))
   })
 }
 
@@ -321,20 +324,63 @@ async function resend(email = 'morgan@acme.dev') {
   })
 }
 
-for (const role of ['owner', 'admin'] as const) {
-  test(`${role} renews an expired invitation and refetches`, async () => {
-    request.mockImplementation((_url: string, init?: RequestInit) => init?.method === 'POST'
-      ? Promise.resolve(new Response(null, { status: 201 }))
-      : Promise.resolve(Response.json(apiInvitations)))
-    await renderInvitations(role)
-    await resend()
-    const post = request.mock.calls.find(([, init]) => (init as RequestInit | undefined)?.method === 'POST')!
-    expect(post[0]).toBe('https://api.keysy.net/v0/orgs/org-1/invitations')
-    expect(JSON.parse((post[1] as RequestInit).body as string)).toEqual({ email: 'morgan@acme.dev', role: 'developer' })
-    expect(request.mock.calls.length).toBeGreaterThan(2)
-    expect(container.querySelector('dialog[open]')).toBeNull()
+// Figma People · Invitations › Resend invitation: the Owner picks the role, then sends.
+async function confirmResend(role?: 'Admin' | 'Developer', button = 'Resend') {
+  const dialog = container.querySelector<HTMLDialogElement>('dialog[open]')!
+  if (role) {
+    const radio = [...dialog.querySelectorAll('label')].find((label) => label.textContent === role)!.querySelector('input')!
+    await act(() => radio.click())
+  }
+  await act(async () => {
+    [...dialog.querySelectorAll('button')].find((item) => item.textContent === button)!.click()
+    await new Promise((resolve) => setTimeout(resolve, 700))
   })
 }
+
+function posts() {
+  return request.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === 'POST')
+}
+
+test('the Owner renews an expired invitation with the role picked in the Resend dialog', async () => {
+  request.mockImplementation((_url: string, init?: RequestInit) => init?.method === 'POST'
+    ? Promise.resolve(new Response(null, { status: 201 }))
+    : Promise.resolve(Response.json(apiInvitations)))
+  await renderInvitations('owner')
+  await resend()
+  const dialog = container.querySelector<HTMLDialogElement>('dialog[open]')!
+  expect(dialog.querySelector('h2')?.textContent).toBe('Resend invitation to morgan@acme.dev')
+  expect([...dialog.querySelectorAll<HTMLInputElement>('input[type="radio"]')].map((radio) => radio.checked)).toEqual([false, true])
+  expect(posts()).toHaveLength(0)
+  await confirmResend('Admin')
+  expect(posts()).toHaveLength(1)
+  expect(posts()[0][0]).toBe('https://api.keysy.net/v0/orgs/org-1/invitations')
+  expect(JSON.parse((posts()[0][1] as RequestInit).body as string)).toEqual({ email: 'morgan@acme.dev', role: 'admin' })
+  expect(request.mock.calls.length).toBeGreaterThan(2)
+  expect(container.querySelector('dialog[open]')).toBeNull()
+})
+
+test('cancelling the Resend dialog sends nothing', async () => {
+  await renderInvitations('owner')
+  await resend()
+  await confirmResend('Admin', 'Cancel')
+  expect(posts()).toHaveLength(0)
+  expect(container.querySelector('dialog[open]')).toBeNull()
+  // Reopening starts again from the invitation's role.
+  await resend()
+  const radios = [...container.querySelectorAll<HTMLInputElement>('dialog[open] input[type="radio"]')]
+  expect(radios.map((radio) => radio.checked)).toEqual([false, true])
+})
+
+test('an Admin renews an expired Developer invitation without a dialog', async () => {
+  request.mockImplementation((_url: string, init?: RequestInit) => init?.method === 'POST'
+    ? Promise.resolve(new Response(null, { status: 201 }))
+    : Promise.resolve(Response.json(apiInvitations)))
+  await renderInvitations('admin')
+  await resend()
+  expect(JSON.parse((posts()[0][1] as RequestInit).body as string)).toEqual({ email: 'morgan@acme.dev', role: 'developer' })
+  expect(request.mock.calls.length).toBeGreaterThan(2)
+  expect(container.querySelector('dialog[open]')).toBeNull()
+})
 
 test('resending a pending invitation does nothing', async () => {
   await renderInvitations('owner')
@@ -356,6 +402,7 @@ for (const kind of ['server', 'limit', 'network', 'signed out'] as const) {
     })
     await renderInvitations('owner')
     await resend()
+    await confirmResend('Admin')
     const dialog = container.querySelector<HTMLDialogElement>('dialog[open]')
     if (kind === 'signed out') {
       expect(onSignedOut).toHaveBeenCalledTimes(1)
@@ -372,7 +419,8 @@ for (const kind of ['server', 'limit', 'network', 'signed out'] as const) {
         [...dialog!.querySelectorAll('button')].find((button) => button.textContent === 'Retry')!.click()
         await new Promise((resolve) => setTimeout(resolve, 700))
       })
-      expect(request.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === 'POST')).toHaveLength(2)
+      expect(posts()).toHaveLength(2)
+      expect(JSON.parse((posts()[1][1] as RequestInit).body as string)).toEqual({ email: 'morgan@acme.dev', role: 'admin' })
     }
   })
 }

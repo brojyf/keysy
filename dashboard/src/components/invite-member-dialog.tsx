@@ -5,6 +5,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { useEffect, useId, useRef, useState, type FormEvent, type Ref } from 'react'
 import Button from './button'
 import Dialog from './dialog'
+import InvitationRoleField, { type InvitationRole } from './invitation-role-field'
 import { useCurrentUser } from './current-user'
 import { apiFetch } from '../lib/api-client'
 import { closeDialog } from '../lib/dialog-controls'
@@ -18,7 +19,7 @@ export default function InviteMemberDialog({ ref, owner }: { ref: Ref<HTMLDialog
   const formId = useId()
   const emailId = useId()
   const [email, setEmail] = useState('')
-  const [role, setRole] = useState<'admin' | 'developer'>('developer')
+  const [role, setRole] = useState<InvitationRole>('developer')
   const [pending, setPending] = useState(false)
   const [inlineError, setInlineError] = useState('')
   const [error, setError] = useState('')
@@ -120,27 +121,15 @@ export default function InviteMemberDialog({ ref, owner }: { ref: Ref<HTMLDialog
             )}
           </div>
           {owner && (
-            <fieldset className="invite-role dialog-field">
-              <legend>Role</legend>
-              <div className="invite-options">
-                {(['admin', 'developer'] as const).map((option) => (
-                  <label key={option}>
-                    <input
-                      type="radio"
-                      name={`${formId}-role`}
-                      value={option}
-                      checked={role === option}
-                      disabled={pending}
-                      onChange={() => {
-                        setRole(option)
-                        setError('')
-                      }}
-                    />
-                    {option === 'admin' ? 'Admin' : 'Developer'}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
+            <InvitationRoleField
+              name={`${formId}-role`}
+              role={role}
+              disabled={pending}
+              onChange={(option) => {
+                setRole(option)
+                setError('')
+              }}
+            />
           )}
         </div>
         {error && (
