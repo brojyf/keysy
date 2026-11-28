@@ -50,8 +50,8 @@
 }
 
 .invite-options input:checked {
-  border-color: var(--color-accent);
-  background: var(--color-accent);
+  border-color: var(--color-button);
+  background: var(--color-button);
 }
 
 .invite-options input:checked::before {
