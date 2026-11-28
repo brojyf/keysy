@@ -145,7 +145,7 @@
   transform-origin: left center;
 }
 
-/* Figma 12.3: 6px below the Pending badge. The table clips overflow, so the last row opens above. */
+/* Figma 12.3: 6px below the Pending badge. */
 .invitation-status[data-tooltip] {
   position: relative;
 }
@@ -155,12 +155,6 @@
   left: 50%;
   translate: -50% 0;
   transform-origin: top center;
-}
-
-tr:last-child .invitation-status[data-tooltip]::after {
-  top: auto;
-  bottom: calc(100% + 6px);
-  transform-origin: bottom center;
 }
 
 :is(.topbar .icon-button-round, .rail-item, .invitation-status)[data-tooltip]::before {
@@ -189,11 +183,6 @@ tr:last-child .invitation-status[data-tooltip]::after {
   left: 0;
   width: 100%;
   height: 6px;
-}
-
-tr:last-child .invitation-status[data-tooltip]::before {
-  top: auto;
-  bottom: 100%;
 }
 
 @media (hover: hover) {

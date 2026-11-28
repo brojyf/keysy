@@ -48,3 +48,30 @@
 .invitation-table-region {
   display: contents;
 }
+
+/* The expiry tooltip overflows the last row, so the table cannot clip. The corner cells round their own
+   backgrounds instead; the separate border model applies border-radius to cells. 15px = 16px radius - 1px border. */
+.invitation-table {
+  overflow: visible;
+}
+
+.invitation-table table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.invitation-table th:first-child {
+  border-top-left-radius: 15px;
+}
+
+.invitation-table th:last-child {
+  border-top-right-radius: 15px;
+}
+
+.invitation-table tbody tr:last-child td:first-child {
+  border-bottom-left-radius: 15px;
+}
+
+.invitation-table tbody tr:last-child td:last-child {
+  border-bottom-right-radius: 15px;
+}
