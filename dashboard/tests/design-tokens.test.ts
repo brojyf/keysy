@@ -64,6 +64,8 @@ test('the sign out dialog follows the Figma Dialog component', () => {
   assert.equal(value(dialog, 'width'), 'min(440px, calc(100vw - 32px))')
   assert.equal(value(dialog, 'border-radius'), 'var(--radius-lg)')
   assert.equal(value(dialog, 'background'), 'var(--color-raised)')
+  // The menu line matches the line in light mode and is stronger in dark mode, like the menus.
+  assert.equal(value(dialog, 'border'), '1px solid var(--color-menu-line)')
   assert.equal(value(dialog, 'box-shadow'), 'var(--shadow-dialog)')
   assert.equal(value(rule(files[4], '.dialog::backdrop'), 'background'), 'color-mix(in srgb, var(--color-text) 24%, transparent)')
   assert.equal(value(rule(files[4], ':root.dark .dialog::backdrop'), 'background'), 'color-mix(in srgb, var(--color-bg) 72%, transparent)')
