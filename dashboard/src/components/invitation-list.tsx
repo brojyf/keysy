@@ -34,7 +34,8 @@ export default function InvitationList() {
   const resendDialog = useRef<HTMLDialogElement>(null)
   // `opening` changes on every open, so the dialog remounts and starts from the invitation's role.
   const [resendTarget, setResendTarget] = useState<{ email: string; role: 'admin' | 'developer'; opening: number } | null>(null)
-  const submitting = useRef(false)
+  // Emails with a renewal in flight; other invitations can still be renewed meanwhile.
+  const submitting = useRef(new Set<string>())
   const mounted = useRef(false)
   const [failure, setFailure] = useState<{ email: string; role: 'admin' | 'developer'; message: string; requestId: string | null } | null>(null)
   useEffect(() => {
@@ -54,8 +55,8 @@ export default function InvitationList() {
     .sort((a, b) => (direction === 'ascending' ? 1 : -1) * a.email.localeCompare(b.email))
 
   async function renew(email: string, role: 'admin' | 'developer') {
-    if (!organization || submitting.current) return
-    submitting.current = true
+    if (!organization || submitting.current.has(email)) return
+    submitting.current.add(email)
     let message = `Keysy couldn't send the invitation to ${email}. Try again in a moment.`
     let requestId: string | null = null
     try {
@@ -83,12 +84,17 @@ export default function InvitationList() {
     } catch {
       // Network failures use the generic message.
     } finally {
-      submitting.current = false
+      submitting.current.delete(email)
     }
     if (mounted.current) {
       setFailure({ email, role, message, requestId })
       if (failedDialog.current) openDialog(failedDialog.current)
     }
+  }
+
+  // The list is not refetched while the page stays open, so count the days left when the tooltip opens.
+  function showExpiry(badge: HTMLElement, expiresAt: string) {
+    badge.dataset.tooltip = expiryLabel(expiresAt, Date.now())
   }
 
   function openResendDialog(email: string, role: 'admin' | 'developer') {
@@ -134,7 +140,7 @@ export default function InvitationList() {
                     <td>{email}</td>
                     <td>
                       {status === 'pending'
-                        ? <span className="invitation-status invitation-status-pending" tabIndex={0} data-tooltip={expiryLabel(expiresAt, invitationQuery.dataUpdatedAt)}>{statusLabels.pending}</span>
+                        ? <span className="invitation-status invitation-status-pending" tabIndex={0} data-tooltip={expiryLabel(expiresAt, invitationQuery.dataUpdatedAt)} onPointerEnter={(event) => showExpiry(event.currentTarget, expiresAt)} onFocus={(event) => showExpiry(event.currentTarget, expiresAt)}>{statusLabels.pending}</span>
                         : <span className="invitation-status invitation-status-expired">{statusLabels.expired}</span>}
                     </td>
                     <td>{roleLabels[role]}</td>

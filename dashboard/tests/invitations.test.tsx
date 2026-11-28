@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Window } from 'happy-dom'
-import { afterEach, beforeEach, expect, mock, test } from 'bun:test'
+import { afterEach, beforeEach, expect, mock, setSystemTime, test } from 'bun:test'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 
@@ -124,6 +124,22 @@ test('Pending badges show when the invitation expires', async () => {
   const badges = [...container.querySelectorAll<HTMLElement>('.invitation-status')]
   expect(badges.map((badge) => badge.dataset.tooltip ?? null)).toEqual(['Expires today', null, 'Expires in 6 days'])
   expect(badges.map((badge) => badge.getAttribute('tabindex'))).toEqual(['0', null, '0'])
+})
+
+test('the expiry tooltip counts from when it opens, not from when the list loaded', async () => {
+  await renderInvitations()
+  const badge = [...container.querySelectorAll<HTMLElement>('.invitation-status-pending')].at(-1)!
+  expect(badge.dataset.tooltip).toBe('Expires in 6 days')
+  setSystemTime(new Date(Date.now() + 26 * 3_600_000))
+  try {
+    await act(() => { badge.dispatchEvent(new browser.PointerEvent('pointerover', { bubbles: true }) as unknown as Event) })
+    expect(badge.dataset.tooltip).toBe('Expires in 4 days')
+    setSystemTime(new Date(Date.now() + 24 * 3_600_000))
+    await act(() => { badge.dispatchEvent(new browser.FocusEvent('focusin', { bubbles: true }) as unknown as Event) })
+    expect(badge.dataset.tooltip).toBe('Expires in 3 days')
+  } finally {
+    setSystemTime()
+  }
 })
 
 test('Escape hides the expiry tooltip until the pointer comes back', async () => {
@@ -380,6 +396,22 @@ test('an Admin renews an expired Developer invitation without a dialog', async (
   expect(JSON.parse((posts()[0][1] as RequestInit).body as string)).toEqual({ email: 'morgan@acme.dev', role: 'developer' })
   expect(request.mock.calls.length).toBeGreaterThan(2)
   expect(container.querySelector('dialog[open]')).toBeNull()
+})
+
+test('a second invitation resends while the first is still sending', async () => {
+  const riley = { id: 'invitation-riley', email: 'riley@acme.dev', role: 'developer', status: 'expired', expiresAt: hoursFromNow(-2) }
+  const responses: Array<(response: Response) => void> = []
+  request.mockImplementation((_url: string, init?: RequestInit) => init?.method === 'POST'
+    ? new Promise<Response>((resolve) => { responses.push(resolve) })
+    : Promise.resolve(Response.json([...apiInvitations, riley])))
+  await renderInvitations('admin')
+  await resend('morgan@acme.dev')
+  await resend('riley@acme.dev')
+  expect(posts().map(([, init]) => JSON.parse((init as RequestInit).body as string).email)).toEqual(['morgan@acme.dev', 'riley@acme.dev'])
+  await act(async () => {
+    for (const respond of responses) respond(new Response(null, { status: 201 }))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
 })
 
 test('resending a pending invitation does nothing', async () => {
