@@ -145,7 +145,7 @@
   transform-origin: left center;
 }
 
-/* Figma 12.3: 6px below the Pending badge. */
+/* Figma People · Invitations › Invitations · Expiry tooltip: 6px below the Pending badge. */
 .invitation-status[data-tooltip] {
   position: relative;
 }

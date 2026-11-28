@@ -197,7 +197,7 @@ test('custom tooltips accept the pointer and bridge the gap from their triggers'
 })
 
 
-// Figma 12.3: the expiry tooltip opens below the badge on every row, so the Invitations table must not clip it.
+// Figma People · Invitations › Invitations · Expiry tooltip: the tooltip opens below the badge on every row, so the Invitations table must not clip it.
 test('the invitation table lets the expiry tooltip overflow on the last row', () => {
   assert.doesNotMatch(files[1], /tr:last-child \.invitation-status/)
   const css = readFileSync(new URL('../src/components/member-list.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')

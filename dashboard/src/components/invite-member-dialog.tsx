@@ -1,4 +1,5 @@
-// Figma People · Invitations: 12.5 Owner, 12.8 Admin, errors 12.6, 12.10, 12.11.
+// Figma People · Invitations: Invite member (Owner) and Invite member · Admin, with the errors in
+// Invite member · Email error, Invite member · Limit reached, and Invite member · Send failed.
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useEffect, useId, useRef, useState, type FormEvent, type Ref } from 'react'

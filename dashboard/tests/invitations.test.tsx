@@ -118,7 +118,7 @@ test('Invitations lists pending and expired invitations by email', async () => {
   expect(emailHeader().getAttribute('aria-sort')).toBe('ascending')
 })
 
-// Figma 12.3: hovering or focusing a Pending badge shows the days left; Expired badges have no tooltip.
+// Figma People · Invitations › Invitations · Expiry tooltip: hovering or focusing a Pending badge shows the days left; Expired badges have no tooltip.
 test('Pending badges show when the invitation expires', async () => {
   await renderInvitations()
   const badges = [...container.querySelectorAll<HTMLElement>('.invitation-status')]
