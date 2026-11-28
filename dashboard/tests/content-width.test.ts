@@ -29,3 +29,11 @@ test('content and loading skeletons share one content width', () => {
   assert.equal(maxWidthOf(skeleton, '.skeleton-form'), paddedContentWidth)
   assert.equal(maxWidthOf(skeleton, '.skeleton-account-table'), paddedContentWidth)
 })
+
+// Figma People · Invitations: Email 240, Status 120, Role fills, actions 56 in the 700px table.
+test('the invitation table matches the Figma column widths', () => {
+  const css = readFileSync(new URL('../src/components/member-list.css', import.meta.url), 'utf8')
+  const widthOf = (selector: string) => css.match(new RegExp(`${selector.replace(/[.()]/g, '\\$&')} \\{\\s*width:\\s*([^;]+);`))?.[1].trim()
+  assert.equal(widthOf('.invitation-table th:first-child'), '240px')
+  assert.equal(widthOf('.invitation-table th:nth-child(2)'), '120px')
+})
