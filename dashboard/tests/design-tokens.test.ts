@@ -207,6 +207,13 @@ test('the invitation table lets the expiry tooltip overflow on the last row', ()
   assert.equal(value(rule(css, '.invitation-table table'), 'border-collapse'), 'separate')
 })
 
+// Figma People · Invitations: the Pending badge fill is one step darker than the soft fill.
+test('the Pending badge uses the line fill and muted text', () => {
+  const css = readFileSync(new URL('../src/components/member-list.css', import.meta.url), 'utf8')
+  assert.equal(value(rule(css, '.invitation-status-pending'), 'background'), 'var(--color-line)')
+  assert.equal(value(rule(css, '.invitation-status-pending'), 'color'), 'var(--color-muted)')
+})
+
 test('shared buttons use the specified size and interaction styles', () => {
   const css = files[5]
   const button = rule(css, '.button')
