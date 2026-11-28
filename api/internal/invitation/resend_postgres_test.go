@@ -206,4 +206,33 @@ func TestStoreResendPostgres(t *testing.T) {
 			t.Fatalf("outbox rows = %d, sends = %d; want 1, 1", n, sends(t))
 		}
 	})
+
+	t.Run("role change during a resend", func(t *testing.T) {
+		reset(t, "")
+		// The Owner changes an admin invitation to developer while the admin resends it.
+		// The resend waits for the change and decides from the new role.
+		blocker := db.Begin()
+		if err := blocker.Exec(`UPDATE public.invitations SET role = 'developer' WHERE id = ?`, adminInv).Error; err != nil {
+			blocker.Rollback()
+			t.Fatal(err)
+		}
+		result := make(chan error, 1)
+		go func() { result <- store.Resend(ctx, admin, acme, adminInv) }()
+		for deadline := time.Now().Add(5 * time.Second); count(t, `SELECT count(*) FROM pg_stat_activity
+			WHERE datname = current_database() AND wait_event_type = 'Lock'`) < 1; time.Sleep(10 * time.Millisecond) {
+			if time.Now().After(deadline) {
+				blocker.Rollback()
+				t.Fatalf("the resend did not wait for the invitation lock: %v", <-result)
+			}
+		}
+		if err := blocker.Commit().Error; err != nil {
+			t.Fatal(err)
+		}
+		if err := <-result; err != nil {
+			t.Fatal(err)
+		}
+		if n := count(t, `SELECT count(*) FROM public.outbox`); n != 1 || sends(t) != 1 {
+			t.Fatalf("outbox rows = %d, sends = %d; want 1, 1", n, sends(t))
+		}
+	})
 }
