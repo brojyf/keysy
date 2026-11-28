@@ -1,7 +1,7 @@
 import { queryOptions } from '@tanstack/react-query'
 import { apiFetch } from './api-client'
 
-export type Invitation = { id: string; email: string; role: 'admin' | 'developer'; status: 'pending' | 'expired' }
+export type Invitation = { id: string; email: string; role: 'admin' | 'developer'; status: 'pending' | 'expired'; expiresAt: string }
 
 export function parseInvitations(value: unknown): Invitation[] {
   if (!Array.isArray(value)) throw new Error('Invalid invitations')
@@ -9,8 +9,9 @@ export function parseInvitations(value: unknown): Invitation[] {
     const invitation = (item ?? {}) as Record<string, unknown>
     if (typeof invitation.id !== 'string' || !invitation.id || typeof invitation.email !== 'string'
       || (invitation.role !== 'admin' && invitation.role !== 'developer')
-      || (invitation.status !== 'pending' && invitation.status !== 'expired')) throw new Error('Invalid invitation')
-    return { id: invitation.id, email: invitation.email, role: invitation.role, status: invitation.status }
+      || (invitation.status !== 'pending' && invitation.status !== 'expired')
+      || typeof invitation.expiresAt !== 'string' || Number.isNaN(Date.parse(invitation.expiresAt))) throw new Error('Invalid invitation')
+    return { id: invitation.id, email: invitation.email, role: invitation.role, status: invitation.status, expiresAt: invitation.expiresAt }
   })
 }
 

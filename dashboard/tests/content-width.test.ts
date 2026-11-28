@@ -29,3 +29,14 @@ test('content and loading skeletons share one content width', () => {
   assert.equal(maxWidthOf(skeleton, '.skeleton-form'), paddedContentWidth)
   assert.equal(maxWidthOf(skeleton, '.skeleton-account-table'), paddedContentWidth)
 })
+
+// Figma People: the Invitations columns line up with the Members columns (240 | fill | 140 | 56).
+test('the invitation table uses the member table column widths', () => {
+  const css = readFileSync(new URL('../src/components/member-list.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+  const rules = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].map(([, selectors, body]) => ({ selectors: selectors.split(',').map((s) => s.trim()), body }))
+  const widthOf = (selector: string) => rules.find((rule) => rule.selectors.includes(selector))?.body.match(/width:\s*([^;]+);/)?.[1].trim()
+  for (const column of ['th:first-child', 'th:nth-child(2)', 'th:nth-child(3)', 'th:nth-child(4)']) {
+    assert.equal(widthOf(`.invitation-table ${column}`), widthOf(`.member-table ${column}`), column)
+  }
+  assert.equal(widthOf('.member-table th:nth-child(3)'), '140px')
+})

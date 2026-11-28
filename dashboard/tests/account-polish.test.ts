@@ -331,3 +331,11 @@ test('a tall dialog stays in the viewport and shrinks its list to one row before
     await window.happyDOM.close()
   }
 })
+
+// Figma Invite member: a selected role radio uses the Primary button fill, so the white dot stays readable in dark mode.
+test('a selected invite role radio uses the button color', () => {
+  const css = readFileSync(new URL('../src/components/invite-member-dialog.css', import.meta.url), 'utf8')
+  const checked = css.match(/\.invite-options input:checked \{([^}]*)\}/)?.[1] ?? ''
+  assert.match(checked, /border-color:\s*var\(--color-button\);/)
+  assert.match(checked, /background:\s*var\(--color-button\);/)
+})
