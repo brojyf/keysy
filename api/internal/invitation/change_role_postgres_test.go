@@ -60,11 +60,12 @@ func TestStoreChangeRolePostgres(t *testing.T) {
 	type stored struct {
 		Role                  string
 		StartedAt, LastSentAt time.Time
+		RowVersion            string // ctid changes whenever the row is rewritten
 	}
 	read := func(t *testing.T, id string) stored {
 		t.Helper()
 		var row stored
-		if err := tx.Raw(`SELECT role, started_at, last_sent_at FROM public.invitations WHERE id = ?`, id).Scan(&row).Error; err != nil {
+		if err := tx.Raw(`SELECT role, started_at, last_sent_at, ctid::text AS row_version FROM public.invitations WHERE id = ?`, id).Scan(&row).Error; err != nil {
 			t.Fatal(err)
 		}
 		return row
@@ -101,6 +102,9 @@ func TestStoreChangeRolePostgres(t *testing.T) {
 				t.Fatalf("got %+v, %v; want %+v, %v", got, err, tc.want, tc.wantErr)
 			}
 			after := read(t, tc.invitationID)
+			if rewritten, want := after.RowVersion != before.RowVersion, tc.wantErr == nil && before.Role != tc.role; rewritten != want {
+				t.Fatalf("row rewritten = %v, want %v", rewritten, want)
+			}
 			if tc.wantErr == nil {
 				before.Role = tc.role
 			}

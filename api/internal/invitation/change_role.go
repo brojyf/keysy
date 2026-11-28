@@ -36,12 +36,22 @@ func (s Store) ChangeRole(ctx context.Context, callerID, orgID, invitationID, ro
 	}
 
 	var changed Invitation
-	if err := db.Raw(`UPDATE public.invitations SET role = ? WHERE id = ? AND org_id = ?
+	if err := db.Raw(`UPDATE public.invitations SET role = ? WHERE id = ? AND org_id = ? AND role <> ?
 		RETURNING id, email, role,
 		CASE WHEN started_at + make_interval(hours => ?) <= now() THEN 'expired' ELSE 'pending' END AS status,
 		started_at + make_interval(hours => ?) AS expires_at`,
-		role, invitationID, orgID, expiryHours, expiryHours).Scan(&changed).Error; err != nil {
+		role, invitationID, orgID, role, expiryHours, expiryHours).Scan(&changed).Error; err != nil {
 		return Invitation{}, err
+	}
+	if changed.ID == "" {
+		// The role is already set or the invitation is missing: read it without rewriting the row.
+		if err := db.Raw(`SELECT id, email, role,
+			CASE WHEN started_at + make_interval(hours => ?) <= now() THEN 'expired' ELSE 'pending' END AS status,
+			started_at + make_interval(hours => ?) AS expires_at
+			FROM public.invitations WHERE id = ? AND org_id = ?`,
+			expiryHours, expiryHours, invitationID, orgID).Scan(&changed).Error; err != nil {
+			return Invitation{}, err
+		}
 	}
 	if changed.ID == "" {
 		return Invitation{}, ErrInvitationNotFound
