@@ -928,12 +928,13 @@ components:
     Invitation:
       type: object
       description: An org invitation. It does not grant membership until accepted.
-      required: [id, email, role, status]
+      required: [id, email, role, status, expiresAt]
       example:
         id: 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d
         email: grace@example.com
         role: developer
         status: pending
+        expiresAt: '2026-12-05T08:30:00Z'
       properties:
         id:
           type: string
@@ -948,6 +949,10 @@ components:
           type: string
           enum: [pending, expired]
           description: Becomes `expired` after 7 days.
+        expiresAt:
+          type: string
+          format: date-time
+          description: When the invitation expires, in UTC. It is 7 days after the invitation was sent or renewed.
     Error:
       type: object
       required: [error]

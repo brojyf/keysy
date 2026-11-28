@@ -112,13 +112,14 @@ func (s Store) Create(ctx context.Context, callerID, orgID, email, role string) 
 			return ErrLimitReached
 		}
 
+		expiresAt := row.StartedAt.Add(expiryDays * 24 * time.Hour).UTC()
 		message := invitationEmail{To: email}
 		message.Template.ID = "invitation"
 		message.Template.Variables = map[string]string{
 			"ORG_NAME":       caller.OrgName,
 			"INVITER_NAME":   caller.DisplayName,
 			"INVITATION_URL": strings.TrimRight(s.WebAppURL, "/") + "/invitations/" + row.ID,
-			"EXPIRY_DATE":    row.StartedAt.Add(expiryDays * 24 * time.Hour).UTC().Format("January 2, 2006"),
+			"EXPIRY_DATE":    expiresAt.Format("January 2, 2006"),
 		}
 		payload, err := json.Marshal(message)
 		if err != nil {
@@ -127,7 +128,7 @@ func (s Store) Create(ctx context.Context, callerID, orgID, email, role string) 
 		if err := tx.Exec(`INSERT INTO public.outbox (type, payload) VALUES ('email', CAST(? AS jsonb))`, string(payload)).Error; err != nil {
 			return err
 		}
-		created = Invitation{ID: row.ID, Email: email, Role: role, Status: "pending"}
+		created = Invitation{ID: row.ID, Email: email, Role: role, Status: "pending", ExpiresAt: expiresAt}
 		return nil
 	})
 	return created, err

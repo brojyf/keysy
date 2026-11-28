@@ -29,9 +29,9 @@ Members whose profiles are scheduled for deletion are listed with `deleting: tru
 Missing, deleted, and non-member targets return `404 ORG_NOT_FOUND`.
 Callers with soft-deleted profiles also get `404 ORG_NOT_FOUND`.
 `GET /v0/orgs/{orgId}/invitations` lets any member of an active org list its pending and expired
-invitations as `[{id, email, role, status}]`. Invitee names and profiles are not returned.
-`status` is `expired` when `started_at + 7 days` is at or before the database's current time;
-otherwise it is `pending`. The order is not specified; clients sort the list. No invitations returns `[]`.
+invitations as `[{id, email, role, status, expiresAt}]`. Invitee names and profiles are not returned.
+`expiresAt` is `started_at + 7 days` in UTC. `status` is `expired` when `expiresAt` is at or before
+the database's current time; otherwise it is `pending`. The order is not specified; clients sort the list. No invitations returns `[]`.
 Missing and deleted orgs, non-members, and callers with soft-deleted profiles return `404 ORG_NOT_FOUND`.
 Permanent resource cleanup is tracked in
 [issue #120](https://github.com/brojyf/keysy/issues/120).

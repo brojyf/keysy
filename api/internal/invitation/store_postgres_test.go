@@ -55,14 +55,19 @@ func TestStoreListPostgres(t *testing.T) {
 			('30000000-0000-0000-0000-000000000006', '20000000-0000-0000-0000-000000000002', 'other@example.com', 'admin', now(), 'outsider@example.com')`).Error; err != nil {
 		t.Fatal(err)
 	}
+	var now time.Time
+	if err := tx.Raw(`SELECT now()`).Scan(&now).Error; err != nil {
+		t.Fatal(err)
+	}
+	expiresAt := func(offset time.Duration) time.Time { return now.Add(offset).UTC() }
 	store := Store{DB: tx}
 	byID := func(a, b Invitation) int { return strings.Compare(a.ID, b.ID) }
 	want := []Invitation{
-		{ID: "30000000-0000-0000-0000-000000000001", Email: "pending@example.com", Role: "developer", Status: "pending"},
-		{ID: "30000000-0000-0000-0000-000000000002", Email: "expired@example.com", Role: "admin", Status: "expired"},
-		{ID: "30000000-0000-0000-0000-000000000003", Email: "boundary@example.com", Role: "developer", Status: "expired"},
-		{ID: "30000000-0000-0000-0000-000000000004", Email: "before@example.com", Role: "admin", Status: "pending"},
-		{ID: "30000000-0000-0000-0000-000000000005", Email: "after@example.com", Role: "developer", Status: "expired"},
+		{ID: "30000000-0000-0000-0000-000000000001", Email: "pending@example.com", Role: "developer", Status: "pending", ExpiresAt: expiresAt(7 * 24 * time.Hour)},
+		{ID: "30000000-0000-0000-0000-000000000002", Email: "expired@example.com", Role: "admin", Status: "expired", ExpiresAt: expiresAt(-24 * time.Hour)},
+		{ID: "30000000-0000-0000-0000-000000000003", Email: "boundary@example.com", Role: "developer", Status: "expired", ExpiresAt: expiresAt(0)},
+		{ID: "30000000-0000-0000-0000-000000000004", Email: "before@example.com", Role: "admin", Status: "pending", ExpiresAt: expiresAt(time.Second)},
+		{ID: "30000000-0000-0000-0000-000000000005", Email: "after@example.com", Role: "developer", Status: "expired", ExpiresAt: expiresAt(-time.Second)},
 	}
 	for _, userID := range []string{owner, admin, developer} {
 		got, visible, err := store.List(ctx, userID, "20000000-0000-0000-0000-000000000001")
@@ -88,7 +93,7 @@ func TestStoreListPostgres(t *testing.T) {
 		t.Fatalf("empty org: got=%v visible=%v err=%v", got, visible, err)
 	}
 	got, visible, err = store.List(ctx, outsider, "20000000-0000-0000-0000-000000000002")
-	if err != nil || !visible || !slices.Equal(got, []Invitation{{ID: "30000000-0000-0000-0000-000000000006", Email: "other@example.com", Role: "admin", Status: "pending"}}) {
+	if err != nil || !visible || !slices.Equal(got, []Invitation{{ID: "30000000-0000-0000-0000-000000000006", Email: "other@example.com", Role: "admin", Status: "pending", ExpiresAt: expiresAt(7 * 24 * time.Hour)}}) {
 		t.Fatalf("other org: got=%v visible=%v err=%v", got, visible, err)
 	}
 	if err := tx.Exec(`DELETE FROM public.orgs WHERE id = '20000000-0000-0000-0000-000000000001'`).Error; err != nil {
