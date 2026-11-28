@@ -45,13 +45,15 @@ func (s Store) ChangeRole(ctx context.Context, callerID, orgID, invitationID, ro
 	}
 	if changed.ID == "" {
 		// The role is already set or the invitation is missing: read it without rewriting the row.
-		if err := db.Raw(`SELECT id, email, role,
+		if err := db.Raw(`SELECT id, email,
 			CASE WHEN started_at + make_interval(hours => ?) <= now() THEN 'expired' ELSE 'pending' END AS status,
 			started_at + make_interval(hours => ?) AS expires_at
 			FROM public.invitations WHERE id = ? AND org_id = ?`,
 			expiryHours, expiryHours, invitationID, orgID).Scan(&changed).Error; err != nil {
 			return Invitation{}, err
 		}
+		// The update saw the requested role. Another request can change it before this read.
+		changed.Role = role
 	}
 	if changed.ID == "" {
 		return Invitation{}, ErrInvitationNotFound

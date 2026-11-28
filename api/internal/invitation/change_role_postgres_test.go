@@ -3,10 +3,12 @@ package invitation
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/brojyf/keysy/api/internal/pgtest"
+	"gorm.io/gorm"
 )
 
 func TestStoreChangeRolePostgres(t *testing.T) {
@@ -113,6 +115,30 @@ func TestStoreChangeRolePostgres(t *testing.T) {
 			}
 		})
 	}
+	t.Run("same role changed again before the read", func(t *testing.T) {
+		// Another request commits developer after the no-op update and before the read.
+		const hook = "test:concurrent_role_change"
+		fired := false
+		if err := tx.Callback().Row().Before("gorm:row").Register(hook, func(db *gorm.DB) {
+			if sql := db.Statement.SQL.String(); strings.HasPrefix(strings.TrimSpace(sql), "SELECT id, email,") {
+				fired = true
+				if _, err := db.Statement.ConnPool.ExecContext(ctx,
+					`UPDATE public.invitations SET role = 'developer' WHERE id = $1`, pending); err != nil {
+					t.Error(err)
+				}
+			}
+		}); err != nil {
+			t.Fatal(err)
+		}
+		defer tx.Callback().Row().Remove(hook)
+		got, err := store.ChangeRole(ctx, owner, acme, pending, "admin")
+		if !fired {
+			t.Fatal("the read after the no-op update did not run")
+		}
+		if err != nil || got.Role != "admin" {
+			t.Fatalf("got %+v, %v; want role admin", got, err)
+		}
+	})
 	var outbox int
 	if err := tx.Raw(`SELECT count(*) FROM public.outbox`).Scan(&outbox).Error; err != nil || outbox != 0 {
 		t.Fatalf("outbox rows = %d, %v; want 0", outbox, err)
