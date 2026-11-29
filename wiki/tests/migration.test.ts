@@ -16,11 +16,12 @@ const routes = [
   ['api', 'Keysy API'],
   ['auth', 'Keysy Auth API'],
   ['notify/overview', 'Introduction'],
-  ['notify/endpoints', 'Endpoint overview'],
+  ['notify/email-preview', 'Email preview'],
   ['audit/overview', 'Introduction'],
   ['cli/overview', 'Introduction'],
   ['cli/endpoints', 'Endpoint overview'],
   ['dashboard/overview', 'Introduction'],
+  ['dashboard/figma', 'Figma'],
   ['dashboard/components', 'Components'],
 ];
 
@@ -47,12 +48,44 @@ test('the public origin is the confirmed documentation domain', () => {
 
 // API and Auth publish one page per operation and model beside their overviews.
 const referencePage = /^(api|auth)\/(operations|models)\//;
+const emailTemplates = ['invitation', 'deletion-scheduled', 'deletion-cancelled', 'account-deleted'];
 
 async function operationCount(spec: 'api' | 'auth', includeOptions = true) {
   const yaml = await Bun.file(new URL(`../../openapi/${spec}.yaml`, import.meta.url)).text();
   const operations = yaml.match(/^    (get|put|post|delete|patch|options):$/gm) ?? [];
   return operations.filter((operation) => includeOptions || operation.trim() !== 'options:').length;
 }
+
+for (const [service, model] of [['api', 'me'], ['auth', 'error']]) {
+  test(`the ${service} introduction omits the Models list while model pages are published`, async () => {
+    const html = await Bun.file(new URL(`${service}.html`, output)).text();
+    expect(await matches(html, '#content-area h2#models')).toHaveLength(0);
+    expect(await Bun.file(new URL(`${service}/models/${model}.html`, output)).exists()).toBe(true);
+  });
+}
+
+test('Notify navigation opens all four email previews and redirects the former endpoints page', async () => {
+  const html = await Bun.file(new URL('notify/email-preview.html', output)).text();
+  expect((await matches(html, '#sidebar nav[aria-label="Notify"] a')).map(({ href }) => href)).toEqual([
+    '/notify/overview', '/notify/email-preview',
+  ]);
+  const sections = ['organization-invitation', 'account-deletion-scheduled', 'account-deletion-cancelled', 'account-deleted'];
+  expect((await matches(html, '#toc a')).map(({ href }) => href)).toEqual(sections.map((section) => `#${section}`));
+  expect(await matches(html, '#content-area details')).toHaveLength(0);
+  const previews = await matches(html, '#content-area [data-sourcey-module] iframe[title]:not([scrolling])');
+  expect(previews.map(({ src }) => src)).toEqual(emailTemplates.map((alias) => `/notify/email-templates/${alias}.html`));
+  expect(html).not.toContain('INVITER_NAME');
+  expect(html).not.toContain('DISPLAY_NAME');
+  for (const { src } of previews) {
+    const email = await Bun.file(new URL(src.slice(1), output)).text();
+    expect(email).toContain('https://keysy.net/email/keysy-logo.png');
+    expect(email).not.toContain('{{{');
+    // A link would navigate the preview iframe away from the email.
+    expect(email).not.toMatch(/<a\b[^>]*\bhref=/);
+  }
+  const redirects = await Bun.file(new URL('_redirects', output)).text();
+  expect(redirects).toContain('/notify/endpoints /notify/overview 301');
+});
 
 test('the sitemap uses absolute URLs on the documentation domain', async () => {
   const sitemap = await Bun.file(new URL('sitemap.xml', output)).text();
@@ -63,11 +96,13 @@ test('the sitemap uses absolute URLs on the documentation domain', async () => {
   }
 });
 
-test('only documentation pages, the architecture viewer and the native 404 are published as HTML', async () => {
+test('only documentation pages and declared HTML assets are published', async () => {
   const files = (await readdir(output, { recursive: true })).filter((file) => file.endsWith('.html'));
   expect(files.filter((file) => !referencePage.test(file)).sort()).toEqual([
     ...routes.map(([route]) => `${route}.html`),
     'architecture/system-architecture.html', 'architecture/system-architecture-vertical.html', '404.html',
+    'notify/endpoints/index.html',
+    ...emailTemplates.map((alias) => `notify/email-templates/${alias}.html`),
   ].sort());
   for (const spec of ['api', 'auth'] as const) {
     expect(files.filter((file) => file.startsWith(`${spec}/operations/`))).toHaveLength(await operationCount(spec));
@@ -292,7 +327,8 @@ test('API and Auth tabs render their OpenAPI contracts as the source of truth', 
     expect(api).toContain(operation);
   }
   const auth = await Bun.file(new URL('auth.html', output)).text();
-  expect(auth).toContain('The Keysy authentication API (v0 draft).');
+  expect(auth).toContain('The Keysy authentication API.');
+  expect(auth).not.toContain('(v0 draft)');
   expect(auth).toContain('openapi/auth.yaml');
   expect(auth).toContain('Finish Google sign-in');
   expect(auth).toContain('It signs users in with Google');
@@ -404,8 +440,13 @@ test('database schema renders the implemented schema and ERD images for both the
 
 test('the Dashboard tab lists its introduction, then one example image per component', async () => {
   const overview = await Bun.file(new URL('dashboard/overview.html', output)).text();
+  expect(overview).toContain('UI Design');
   expect((await matches(overview, '#sidebar nav[aria-label="Dashboard"] a')).map(({ href }) => href)).toEqual([
-    '/dashboard/overview', '/dashboard/components',
+    '/dashboard/overview', '/dashboard/figma', '/dashboard/components',
+  ]);
+  const figma = await Bun.file(new URL('dashboard/figma.html', output)).text();
+  expect((await matches(figma, '#content-area .prose a[href]')).map(({ href }) => href)).toEqual([
+    'https://www.figma.com/design/i1pA349chi1nTE88kWTR1e?node-id=82-821',
   ]);
   const html = await Bun.file(new URL('dashboard/components.html', output)).text();
   const components = [
