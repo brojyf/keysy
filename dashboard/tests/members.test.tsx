@@ -271,6 +271,7 @@ test('removing a member confirms, deletes, and refetches the list', async () => 
   await openRemove()
   expect(memberDialog().querySelector('h2')?.textContent).toBe('Remove Alex Kim?')
   expect(memberDialog().querySelector('p')?.textContent).toBe('Alex Kim will lose access to platform and its secrets. You can invite Alex Kim again.')
+  expect(document.getElementById(memberDialog().getAttribute('aria-describedby') ?? '')).toBe(memberDialog().querySelector('p'))
   expect(dialogButton('Remove').classList.contains('button-danger')).toBe(true)
   await act(async () => dialogButton('Remove').click())
   expect([...memberDialog().querySelectorAll('button')].map((item) => [item.textContent, item.disabled])).toEqual([['Cancel', true], ['Removing...', true]])

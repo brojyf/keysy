@@ -294,6 +294,7 @@ for (const role of ['admin', 'developer']) for (const remaining of [false, true]
   expect(dialog().open).toBe(true)
   expect(dialog().querySelector('h2')?.textContent).toBe('Leave Platform?')
   expect(dialog().querySelector('p')?.textContent).toBe('You will lose access to Platform and its secrets.')
+  expect(document.getElementById(dialog().getAttribute('aria-describedby') ?? '')).toBe(dialog().querySelector('p'))
   let finish!: (response: Response) => void
   leaveRequest.mockImplementation(() => new Promise<Response>((resolve) => { finish = resolve }))
   await act(() => { leaveButton().click(); leaveButton().click() })
@@ -348,6 +349,7 @@ test('a 409 leave refreshes the role so an owner sees deletion instead', async (
   expect(listOrganizations).toHaveBeenCalledTimes(2)
   expect(settingsButton('Delete').disabled).toBe(false)
   expect(container.querySelector('.organization-settings dialog p')?.textContent).toBe('Platform will no longer be available. You can’t undo this action.')
+  expect(document.getElementById(container.querySelector('.organization-settings dialog p')!.closest('dialog')!.getAttribute('aria-describedby') ?? '')).toBe(container.querySelector('.organization-settings dialog p')!.closest('dialog')!.querySelector('p'))
   expect(router.replace).not.toHaveBeenCalled()
 })
 
@@ -1115,6 +1117,7 @@ for (const requestId of ['req-123', null]) test(`save server error displays requ
   const errorDialog = container.querySelector<HTMLDialogElement>('dialog[open]')!
   expect(errorDialog?.querySelector('h2')?.textContent).toBe("Couldn't save changes")
   expect(errorDialog.textContent).toContain('Your unsaved change is still here. Try again in a moment.')
+  expect(document.getElementById(errorDialog.getAttribute('aria-describedby') ?? '')).toBe(errorDialog.querySelector('p'))
   expect(errorDialog.textContent?.includes('Request ID')).toBe(requestId !== null)
   if (requestId) expect(errorDialog.textContent).toContain(requestId)
   expect(container.querySelector('.account-save-bar [role="status"]')?.textContent).toBe('1 unsaved change')

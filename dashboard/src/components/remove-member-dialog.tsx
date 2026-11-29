@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent, type Ref } from 'react'
+import { useEffect, useId, useRef, useState, type MouseEvent, type Ref } from 'react'
 import { closeDialog } from '../lib/dialog-controls'
 import { useRemoveMember, type Member } from '../lib/member-queries'
 import { useCurrentUser } from './current-user'
@@ -9,6 +9,7 @@ import Dialog from './dialog'
 export default function RemoveMemberDialog({ ref, member }: { ref: Ref<HTMLDialogElement>; member: Member | undefined }) {
   const { user, organization, onSignedOut } = useCurrentUser()
   const removeMember = useRemoveMember(user.id, organization?.id ?? '', onSignedOut)
+  const descriptionId = useId()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const mounted = useRef(false)
@@ -30,10 +31,10 @@ export default function RemoveMemberDialog({ ref, member }: { ref: Ref<HTMLDialo
   }
 
   return (
-    <Dialog ref={ref} title={member ? `Remove ${member.name}?` : ''} closable={!pending} onClose={() => setError('')} action={
+    <Dialog ref={ref} title={member ? `Remove ${member.name}?` : ''} describedBy={descriptionId} closable={!pending} onClose={() => setError('')} action={
       <Button variant="danger" disabled={pending} onClick={remove}>{pending ? 'Removing...' : 'Remove'}</Button>
     }>
-      <p>{member?.name} will lose access to {organization?.name} and its secrets. You can invite {member?.name} again.</p>
+      <p id={descriptionId}>{member?.name} will lose access to {organization?.name} and its secrets. You can invite {member?.name} again.</p>
       {error && <p className="dialog-error" role="alert">{error}</p>}
     </Dialog>
   )

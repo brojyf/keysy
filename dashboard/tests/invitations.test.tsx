@@ -523,6 +523,7 @@ test('resending within 24 hours shows the API message without Retry or Request I
   await resend('casey@acme.dev')
   const dialog = container.querySelector<HTMLDialogElement>('dialog[open]')!
   expect(dialog.querySelector('h2')?.textContent).toBe("Couldn't resend invitation")
+  expect(document.getElementById(dialog.getAttribute('aria-describedby') ?? '')).toBe(dialog.querySelector('p'))
   expect(dialog.querySelector('.save-failed-body p')?.textContent).toBe('This invitation was sent less than 24 hours ago. Try again later.')
   expect(dialog.querySelector('code')).toBeNull()
   expect([...dialog.querySelectorAll('button')].map((button) => button.textContent)).toEqual(['Close'])

@@ -7,6 +7,7 @@ import Dialog from './dialog'
 export default function DeleteOrganizationDialog({ ref, organization }: { ref: Ref<HTMLDialogElement>; organization: Organization }) {
   const formID = useId()
   const confirmationID = useId()
+  const descriptionID = useId()
   const { deleteOrganization } = useCurrentUser()
   const [confirmation, setConfirmation] = useState('')
   const [pending, setPending] = useState(false)
@@ -33,10 +34,10 @@ export default function DeleteOrganizationDialog({ ref, organization }: { ref: R
   }
 
   return (
-    <Dialog ref={ref} title="Delete organization?" closable={!pending} onClose={() => { setConfirmation(''); setError('') }} action={
+    <Dialog ref={ref} title="Delete organization?" describedBy={descriptionID} closable={!pending} onClose={() => { setConfirmation(''); setError('') }} action={
       <Button variant="danger" type="submit" form={formID} disabled={!valid || pending}>{pending ? 'Deleting...' : 'Delete organization'}</Button>
     }>
-      <p>{organization.name} will no longer be available. You can’t undo this action.</p>
+      <p id={descriptionID}>{organization.name} will no longer be available. You can’t undo this action.</p>
       <form id={formID} className="organization-delete-form" onSubmit={remove} aria-busy={pending}>
         <div className="dialog-field">
           <label htmlFor={confirmationID}>Type <code className="confirm-phrase">{organization.name}</code> to confirm</label>

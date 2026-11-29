@@ -37,6 +37,7 @@ async function deletionScheduled() {
 export default function DeleteAccountDialog({ ref }: { ref: Ref<HTMLDialogElement> }) {
   const formID = useId()
   const confirmationID = useId()
+  const descriptionID = useId()
   const { user, organizations, onSignedOut } = useCurrentUser()
   const queryClient = useQueryClient()
   const [confirmation, setConfirmation] = useState('')
@@ -78,12 +79,12 @@ export default function DeleteAccountDialog({ ref }: { ref: Ref<HTMLDialogElemen
   }
 
   return (
-    <Dialog ref={ref} title="Delete account?" closable={!pending} onClose={() => { setConfirmation(''); setError(''); setListedOrganizations(null) }} action={
+    <Dialog ref={ref} title="Delete account?" describedBy={descriptionID} closable={!pending} onClose={() => { setConfirmation(''); setError(''); setListedOrganizations(null) }} action={
       <Button variant="danger" type="submit" form={formID} disabled={!valid || pending}>{pending ? 'Deleting...' : 'Delete account'}</Button>
     }>
       {ownedOrganizations.length > 0 ? (
         <>
-          <p>Transfer ownership or delete {ownedOrganizations.length === 1 ? 'this organization' : `these ${ownedOrganizations.length} organizations`} first:</p>
+          <p id={descriptionID}>Transfer ownership or delete {ownedOrganizations.length === 1 ? 'this organization' : `these ${ownedOrganizations.length} organizations`} first:</p>
           <ul className="account-delete-organizations">
             {ownedOrganizations.map((organization) => (
               <li key={organization.id}>
@@ -98,7 +99,7 @@ export default function DeleteAccountDialog({ ref }: { ref: Ref<HTMLDialogElemen
         </>
       ) : (
         <>
-          <p>You’ll leave every organization. This can’t be undone.</p>
+          <p id={descriptionID}>You’ll leave every organization. This can’t be undone.</p>
           <form id={formID} className="account-delete-form" onSubmit={remove} aria-busy={pending}>
             <div className="dialog-field">
               <label htmlFor={confirmationID}>Type <code className="confirm-phrase">{user.email}</code> to confirm</label>
