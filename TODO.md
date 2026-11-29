@@ -8,7 +8,7 @@ This design replaces the current model, in which an added member is active immed
 
 - The Owner invites Admins and Developers by email and role. Admins invite only Developers.
 - Every invitee accepts, with or without an account: email link, Google sign-in, **Join {org}**, then **Join**. A new user creates an account inside this flow.
-- The email link is the only entry for now. An in-app notification entry is tracked in #189.
+- Signed-in invitees also see pending invitations in the **Inbox** (#189), a top-bar button to the left of the Agent button, also on the No organization page. The Inbox has no table and no read state: it reads pending invitations for the user's email, and its count is the number of pending items. An item leaves the Inbox when the invitee joins or the invitation is cancelled or expires. Each row opens the **Join {org}** page. Only items that need an action belong in the Inbox; reminders and updates stay email only.
 - The invitee must sign in with a Google account whose email matches the invitation, ignoring case. Emails are stored in lowercase.
 - If the signed-in email does not match a valid invitation, the page shows the signed-in email and a **Sign out** button, and asks the invitee to sign in with the email that received the invitation. It never shows the invited email; the API returns only whether the emails match.
 - The **Join {org}** page has only **Join**. There is no **Decline**; an ignored invitation expires.
@@ -38,11 +38,13 @@ This design replaces the current model, in which an added member is active immed
 
 ### Tasks
 
-- [ ] API: draft the invitation endpoints, then add them to `openapi/api.yaml`. Keep `GET /v0/orgs/{orgId}/members` unchanged and list pending and expired invitations with a separate `GET /v0/orgs/{orgId}/invitations`, as GitHub, GitLab, Auth0, and Clerk do. The list endpoint is done (#199); invite, resend, cancel, change role, the invitee's view, and accept remain.
+- [ ] API: draft the invitation endpoints, then add them to `openapi/api.yaml`. Keep `GET /v0/orgs/{orgId}/members` unchanged and list pending and expired invitations with a separate `GET /v0/orgs/{orgId}/invitations`, as GitHub, GitLab, Auth0, and Clerk do. The list endpoint is done (#199); invite, resend, cancel, change role, the invitee's view, accept, and `GET /v0/me/invitations` for the Inbox remain.
 - [x] Database: in a migration, add the invitations table with one invitation per email per org, the two invitation-window columns on `orgs`, and a `pg_cron` job that deletes invitations 37 days after their current 7-day period starts (#196).
 - [ ] Database: add `invited_by_email` to `invitations` in a migration and update the implemented schema diagram.
 - [ ] Audit: write `member_joined` in the accept transaction and `member_removed` in the remove-member and leave transactions and in the account purge, as outbox rows with type `audit`.
 - [ ] Auth: accept a relative `return_to` path on `/v0/auth/google`, keep it in the sealed OAuth transaction cookie, and redirect to it after the callback, so an invitee returns to the **Join {org}** page after Google sign-in. Reject absolute and protocol-relative URLs. Today the callback always redirects to the dashboard root.
-- [ ] Figma: add the **Join {org}** page. The invitation list, menu, and dialogs are in the People · Invitations section.
+- [x] Figma: add the **Join {org}** page as People · Invitations › Join invitation, Wrong account, and Invalid invitation. The invitation list, menu, and dialogs are in the same section.
+- [ ] Figma: finish the Inbox button and panel in the Inbox review section next to the Organization menu section.
+- [ ] Dashboard: add the Inbox button and panel, reading `GET /v0/me/invitations`.
 - [ ] Tests (account deletion, #193): inviting the email of a member scheduled for deletion fails with the existing-member error; accepting during the grace period returns 403 `ACCOUNT_DELETING`; the same invitation can be accepted after cancelling the deletion; after the purge, the same Google account signs in as a new user and joins an org.
 - [ ] Email: in the invite and resend transactions, write an outbox row with type `email` and template `invitation`; `notify` consumes the `keysy.email` topic and sends it through Resend (see `wiki/notify/overview.mdx`).
