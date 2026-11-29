@@ -100,6 +100,12 @@ test('Notify redirects its former endpoints and email preview pages', async () =
   expect(redirects).toContain('/notify/email-preview /notify/templates/invitation 301');
 });
 
+test('the former Notify Markdown page links to all four template exports', async () => {
+  const markdown = await Bun.file(new URL('notify/email-preview.md', output)).text();
+  const links = [...markdown.matchAll(/\]\(([^)]+)\)/g)].map(([, href]) => href);
+  expect(links).toEqual(emailTemplates.map(([alias]) => `/notify/templates/${alias}.md`));
+});
+
 test('the sitemap uses absolute URLs on the documentation domain', async () => {
   const sitemap = await Bun.file(new URL('sitemap.xml', output)).text();
   const locations = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]!.replace('https://wiki.keysy.net/', ''));
