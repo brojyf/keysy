@@ -253,12 +253,15 @@ async function enterInviteEmail(dialog: HTMLDialogElement, value: string) {
   })
 }
 // Safari ignores autocomplete="off" and offers the user's own addresses on type="email" fields.
-test('the invite email field avoids Safari contact AutoFill', async () => {
+// WebKit turns off autocorrect and autocapitalize only for type="email", so a text field sets them itself.
+test('the invite email field is a text input without autocomplete, autocorrect, or autocapitalize', async () => {
   request.mockImplementation(() => Promise.resolve(Response.json(apiInvitations)))
   const dialog = await openInvite()
   const input = dialog.querySelector<HTMLInputElement>('input[inputmode="email"]')!
   expect(input.type).toBe('text')
   expect(input.getAttribute('autocomplete')).toBe('off')
+  expect(input.getAttribute('autocorrect')).toBe('off')
+  expect(input.getAttribute('autocapitalize')).toBe('none')
 })
 async function submitInvite(dialog: HTMLDialogElement) {
   await act(async () => {
