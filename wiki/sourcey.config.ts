@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { defineConfig, markdown, openapi } from 'sourcey';
 import { architectureDiagram } from './components/architecture-diagram';
+import { emailTemplatePreview } from './components/email-template-preview';
 import { themedImage } from './components/themed-image';
 import { tokenDark, tokenLight, writeWikiTheme } from './design-tokens';
 
@@ -36,7 +37,8 @@ export default defineConfig({
   codeSamples: ['curl'],
   publicDir: './public',
   prettyUrls: 'strip',
-  components: { ArchitectureDiagram: architectureDiagram, ThemedImage: themedImage },
+  redirects: { '/notify/endpoints': '/notify/overview' },
+  components: { ArchitectureDiagram: architectureDiagram, EmailTemplatePreview: emailTemplatePreview, ThemedImage: themedImage },
   theme: {
     name: 'default',
     colors: { primary: tokenLight['--color-accent']!, light: tokenDark['--color-accent']!, dark: tokenLight['--color-button']! },
@@ -82,7 +84,7 @@ export default defineConfig({
           slugs: 'file',
           groups: [
             { group: 'General', pages: ['overview'] },
-            { group: 'API endpoints', pages: ['endpoints'] },
+            { group: 'Email templates', pages: ['email-preview'] },
           ],
         }),
       },
@@ -115,7 +117,7 @@ export default defineConfig({
           slugs: 'file',
           groups: [
             { group: 'General', pages: ['overview'] },
-            { group: 'Components', pages: ['components'] },
+            { group: 'UI Design', pages: ['figma', 'components'] },
           ],
         }),
       },

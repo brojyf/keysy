@@ -3,7 +3,7 @@ info:
   title: Keysy Auth API
   version: 0.0.0
   description: |
-    The Keysy authentication API (v0 draft). It signs users in with Google and manages their sessions.
+    The Keysy authentication API. It signs users in with Google and manages their sessions.
 
     **Sign-in:** dashboard → `GET /v0/auth/google` → Google → `GET /v0/auth/callback` → cookies set → back to the dashboard.
 
