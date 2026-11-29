@@ -35,19 +35,13 @@ export function invitationQueryOptions(userID: string, organizationID: string, o
 
 // 403 and 404 mean the viewer's role or the invitation changed meanwhile. Both refetch the list and
 // the org list, and the dialog closes as if the change worked, like removing a member.
-// 409 means the invitation's status changed (only DELETE sends the status it saw): nothing changed,
-// so the list refetches and the dialog stays open with the error.
 function useInvitationChange(userID: string, organizationID: string, onSignedOut: () => void, failure: string, okStatus: number) {
   const queryClient = useQueryClient()
   const { queryKey } = invitationQueryOptions(userID, organizationID, onSignedOut)
   const change = useMutation({
-    mutationFn: async ({ id, search = '', init }: { id: string; search?: string; init: RequestInit }) => {
-      const response = await apiFetch(`/v0/orgs/${encodeURIComponent(organizationID)}/invitations/${encodeURIComponent(id)}${search}`, init).catch(() => { throw new Error(failure) })
+    mutationFn: async ({ id, init }: { id: string; init: RequestInit }) => {
+      const response = await apiFetch(`/v0/orgs/${encodeURIComponent(organizationID)}/invitations/${encodeURIComponent(id)}`, init).catch(() => { throw new Error(failure) })
       if (response.status === 401) { onSignedOut(); return }
-      if (response.status === 409) {
-        void queryClient.invalidateQueries({ queryKey, exact: true })
-        throw new Error('The invitation status changed. Check the invitation and try again.')
-      }
       if (response.status !== okStatus && response.status !== 403 && response.status !== 404) throw new Error(failure)
       void queryClient.invalidateQueries({ queryKey, exact: true })
       if (response.status !== okStatus) void queryClient.invalidateQueries({ queryKey: ['organizations', userID], exact: true })
@@ -68,5 +62,5 @@ export function useChangeInvitationRole(userID: string, organizationID: string, 
 
 export function useCancelInvitation(userID: string, organizationID: string, onSignedOut: () => void, status: Invitation['status']) {
   const change = useInvitationChange(userID, organizationID, onSignedOut, `Could not ${status === 'pending' ? 'cancel' : 'delete'} the invitation. Try again.`, 204)
-  return (id: string) => change({ id, search: `?status=${status}`, init: { method: 'DELETE' } })
+  return (id: string) => change({ id, init: { method: 'DELETE' } })
 }

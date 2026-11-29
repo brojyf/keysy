@@ -784,7 +784,7 @@ test('the Owner cancels a pending invitation after confirming', async () => {
   expect(callsWith('DELETE')).toHaveLength(0)
   await clickDialogButton('Confirm')
   expect(callsWith('DELETE')).toHaveLength(1)
-  expect(callsWith('DELETE')[0][0]).toBe('https://api.keysy.net/v0/orgs/org-1/invitations/invitation-casey?status=pending')
+  expect(callsWith('DELETE')[0][0]).toBe('https://api.keysy.net/v0/orgs/org-1/invitations/invitation-casey')
   expect(listFetches()).toHaveLength(2)
   expect(container.querySelector('dialog[open]')).toBeNull()
 })
@@ -797,19 +797,8 @@ test('an Admin deletes an expired Developer invitation after confirming', async 
   expect(dialog.querySelector('h2')?.textContent).toBe('Delete invitation?')
   expect(dialog.querySelector('p')?.textContent).toBe('The expired invitation for morgan@acme.dev will be deleted. You can invite this email again.')
   await clickDialogButton('Delete')
-  expect(callsWith('DELETE')[0][0]).toBe('https://api.keysy.net/v0/orgs/org-1/invitations/invitation-morgan?status=expired')
+  expect(callsWith('DELETE')[0][0]).toBe('https://api.keysy.net/v0/orgs/org-1/invitations/invitation-morgan')
   expect(container.querySelector('dialog[open]')).toBeNull()
-})
-
-// Another admin renewed the expired invitation after the dialog opened: nothing is deleted.
-test('a changed invitation status keeps the Delete invitation dialog open with an error and refetches', async () => {
-  mockInvitationChange('DELETE', () => Promise.resolve(Response.json({ error: { code: 'INVITATION_CHANGED', message: 'The invitation status changed. Check the invitation and try again.' } }, { status: 409 })))
-  await renderInvitations('admin')
-  await chooseMenuItem('morgan@acme.dev', 'Delete invitation')
-  await clickDialogButton('Delete')
-  const dialog = container.querySelector<HTMLDialogElement>('dialog[open]')
-  expect(dialog?.querySelector('[role="alert"]')?.textContent).toBe('The invitation status changed. Check the invitation and try again.')
-  expect(listFetches()).toHaveLength(2)
 })
 
 test('closing the Cancel invitation dialog sends nothing', async () => {
