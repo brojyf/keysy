@@ -582,6 +582,7 @@ test('sign out asks for confirmation and Cancel keeps the session', async () => 
   expect(signOutDialog().autofocus).toBe(true)
   expect(signOutDialog().querySelector('h2')?.textContent).toBe('Sign out of Keysy?')
   expect(signOutDialog().querySelector('p')?.textContent).toBe("This only signs you out on this device.")
+  expect(document.getElementById(signOutDialog().getAttribute('aria-describedby') ?? '')).toBe(signOutDialog().querySelector('p'))
   expect(sessionRequest).toHaveBeenCalledTimes(1)
   await act(async () => dialogButton('Cancel').click())
   expect(signOutDialog().open).toBe(false)

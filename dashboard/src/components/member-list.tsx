@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Users } from 'lucide-react'
 import { useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { SortableHeader, TableSearch } from './account-table-controls'
 import Button from './button'
 import { useCurrentUser } from './current-user'
@@ -45,7 +46,8 @@ export default function MemberList() {
 
   function requestRemove(member: Member) {
     document.getElementById(`member-menu-${member.userId}`)?.hidePopover()
-    setRemoving(member)
+    // Render the dialog for this target before opening it.
+    flushSync(() => setRemoving(member))
     if (dialog.current) openDialog(dialog.current)
   }
 

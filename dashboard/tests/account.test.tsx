@@ -360,9 +360,19 @@ test('revoking a session confirms, deletes it, and refetches the list', async ()
   let finish!: (response: Response) => void
   sessionsAPI(() => new Promise<Response>((resolve) => { finish = resolve }))
   await renderSessions()
+  const dialog = sessionsDialog()
+  const showModal = dialog.showModal.bind(dialog)
+  let openedWith: string | null | undefined
+  dialog.showModal = () => {
+    openedWith = document.getElementById(dialog.getAttribute('aria-describedby') ?? '')?.textContent
+    showModal()
+  }
   await openRevoke()
+  // Screen readers read the dialog when it opens, so the text must already be there.
+  expect(openedWith).toBe('Safari on iOS will be signed out.')
   expect(sessionsDialog().querySelector('h2')?.textContent).toBe('Revoke session?')
   expect(sessionsDialog().querySelector('p')?.textContent).toBe('Safari on iOS will be signed out.')
+  expect(document.getElementById(sessionsDialog().getAttribute('aria-describedby') ?? '')).toBe(sessionsDialog().querySelector('p'))
   expect(button('Revoke', sessionsDialog()).classList.contains('button-danger')).toBe(true)
   await act(async () => button('Revoke', sessionsDialog()).click())
   expect([...sessionsDialog().querySelectorAll('button')].map((item) => [item.textContent, item.disabled])).toEqual([['Cancel', true], ['Revoking...', true]])
@@ -458,6 +468,7 @@ test('Delete opens a dialog that needs the email typed to confirm', async () => 
   await openDeleteAccount()
   expect(deleteAccountDialog().querySelector('h2')?.textContent).toBe('Delete account?')
   expect(deleteAccountDialog().querySelector('p')?.textContent).toBe('You’ll leave every organization. This can’t be undone.')
+  expect(document.getElementById(deleteAccountDialog().getAttribute('aria-describedby') ?? '')).toBe(deleteAccountDialog().querySelector('p'))
   expect(deleteAccountDialog().querySelector('label')?.textContent).toBe('Type member@example.com to confirm')
   expect(deleteAccountDialog().querySelector('label code.confirm-phrase')?.textContent).toBe('member@example.com')
   expect(button('Delete account', deleteAccountDialog()).classList.contains('button-danger')).toBe(true)
@@ -541,6 +552,7 @@ test('an expired session during account deletion signs out', async () => {
 test('an org owner sees the orgs to hand over instead of the confirm field', async () => {
   await openDeleteAccount([...organizations, { id: 'org-4', name: 'a-owner', role: 'owner' as const, memberCount: 2 }])
   expect(deleteAccountDialog().querySelector('p')?.textContent).toBe('Transfer ownership or delete these 2 organizations first:')
+  expect(document.getElementById(deleteAccountDialog().getAttribute('aria-describedby') ?? '')).toBe(deleteAccountDialog().querySelector('p'))
   expect([...deleteAccountDialog().querySelectorAll('li a')].map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
     ['z-ownerOwner', '/orgs/org-3/settings'],
     ['a-ownerOwner', '/orgs/org-4/settings'],
@@ -826,6 +838,7 @@ for (const requestId of ['req-123', null]) test(`save server error displays requ
   const errorDialog = container.querySelector<HTMLDialogElement>('dialog[open]')!
   expect(errorDialog?.querySelector('h2')?.textContent).toBe("Couldn't save changes")
   expect(errorDialog.textContent).toContain('Your unsaved change is still here. Try again in a moment.')
+  expect(document.getElementById(errorDialog.getAttribute('aria-describedby') ?? '')).toBe(errorDialog.querySelector('p'))
   expect(errorDialog.textContent?.includes('Request ID')).toBe(requestId !== null)
   if (requestId) expect(errorDialog.textContent).toContain(requestId)
   expect(container.querySelector('.account-save-bar [role="status"]')?.textContent).toBe('1 unsaved change')
