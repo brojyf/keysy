@@ -111,7 +111,8 @@ export default function InvitationList() {
       const body = await response.json().catch(() => null)
       const code = body?.error?.code
       if (response.status === 403 || code === 'ORG_NOT_FOUND') void client.invalidateQueries({ queryKey: ['organizations', user.id], exact: true })
-      if (code === 'INVITATION_NOT_FOUND' || code === 'INVITATION_EXPIRED') void client.invalidateQueries({ queryKey: ['invitations', user.id, organization.id] })
+      // A 403 can also mean the Owner changed the invitation's role.
+      if (response.status === 403 || code === 'INVITATION_NOT_FOUND' || code === 'INVITATION_EXPIRED') void client.invalidateQueries({ queryKey: ['invitations', user.id, organization.id] })
       if (response.status < 500 && typeof body?.error?.message === 'string') message = body.error.message
       if (response.status < 500 && code !== 'INVITATION_LIMIT_REACHED') retry = null
       else requestId = response.headers.get('X-Request-ID') || null

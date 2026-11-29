@@ -542,6 +542,18 @@ test('resending an invitation that expired meanwhile refetches the list and show
   expect(request.mock.calls.filter(([url, init]) => url === 'https://api.keysy.net/v0/orgs/org-1/invitations' && !(init as RequestInit | undefined)?.method)).toHaveLength(2)
 })
 
+// The Owner may have made the invitation Admin, so the row the Admin sees is stale.
+test('a forbidden pending resend refetches the invitation list', async () => {
+  mockPendingResend(() => Promise.resolve(Response.json(
+    { error: { code: 'INVITATION_FORBIDDEN', message: 'You cannot resend this invitation.' } },
+    { status: 403 },
+  )))
+  await renderInvitations('admin')
+  await resend('casey@acme.dev')
+  expect(container.querySelector('dialog[open] .save-failed-body p')?.textContent).toBe('You cannot resend this invitation.')
+  expect(request.mock.calls.filter(([url, init]) => url === 'https://api.keysy.net/v0/orgs/org-1/invitations' && !(init as RequestInit | undefined)?.method)).toHaveLength(2)
+})
+
 for (const kind of ['server', 'limit', 'network'] as const) {
   test(`a pending resend ${kind} failure offers Retry, which resends`, async () => {
     let calls = 0
