@@ -12,9 +12,9 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-type acceptStore func(context.Context, string, string) (string, error)
+type acceptStore func(context.Context, string, string) (org.Membership, error)
 
-func (f acceptStore) Accept(ctx context.Context, user, id string) (string, error) {
+func (f acceptStore) Accept(ctx context.Context, user, id string) (org.Membership, error) {
 	return f(ctx, user, id)
 }
 
@@ -41,16 +41,16 @@ func TestAccept(t *testing.T) {
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
 			called := false
-			store := acceptStore(func(got context.Context, user, invitation string) (string, error) {
+			store := acceptStore(func(got context.Context, user, invitation string) (org.Membership, error) {
 				called = true
 				if got != ctx || user != "user-123" || invitation != id {
 					t.Fatalf("unexpected arguments: %q %q", user, invitation)
 				}
 				if tc.cancel {
 					cancel()
-					return "", ctx.Err()
+					return org.Membership{}, ctx.Err()
 				}
-				return orgID, tc.err
+				return org.Membership{ID: orgID, Name: "Acme", Role: "admin", MemberCount: 2}, tc.err
 			})
 			value := tc.id
 			if value == "" {
@@ -81,7 +81,7 @@ func TestAccept(t *testing.T) {
 			if tc.code != "" && !strings.Contains(w.Body.String(), `"code":"`+tc.code+`"`) {
 				t.Fatal(w.Body.String())
 			}
-			if tc.status == 200 && w.Body.String() != `{"orgId":"`+orgID+`"}` {
+			if tc.status == 200 && w.Body.String() != `{"id":"`+orgID+`","name":"Acme","role":"admin","memberCount":2}` {
 				t.Fatal(w.Body.String())
 			}
 		})

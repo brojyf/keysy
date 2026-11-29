@@ -14,8 +14,8 @@ import (
 
 // Accept locks the profile, org, invitation, and member in that order. This
 // matches account purge and org deletion and keeps the invitation locked until deletion.
-func (s Store) Accept(ctx context.Context, callerID, invitationID string) (string, error) {
-	var orgID string
+func (s Store) Accept(ctx context.Context, callerID, invitationID string) (org.Membership, error) {
+	var membership org.Membership
 	err := s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var profile struct{ Email string }
 		result := tx.Raw(`SELECT email FROM public.profiles WHERE id = ? AND deleted_at IS NULL FOR SHARE`, callerID).Scan(&profile)
@@ -65,17 +65,19 @@ func (s Store) Accept(ctx context.Context, callerID, invitationID string) (strin
 				return err
 			}
 		}
-		orgID = invitation.OrgID
-		return nil
+		return tx.Raw(`SELECT orgs.id, orgs.name, members.role,
+			(SELECT count(*) FROM public.members AS org_members WHERE org_members.org_id = orgs.id) AS member_count
+			FROM public.orgs AS orgs JOIN public.members AS members ON members.org_id = orgs.id
+			WHERE orgs.id = ? AND members.user_id = ?`, invitation.OrgID, callerID).Scan(&membership).Error
 	})
 	if err != nil {
-		return "", err
+		return org.Membership{}, err
 	}
-	return orgID, nil
+	return membership, nil
 }
 
 type Accepter interface {
-	Accept(context.Context, string, string) (string, error)
+	Accept(context.Context, string, string) (org.Membership, error)
 }
 
 func Accept(invitations Accepter) gin.HandlerFunc {
@@ -89,7 +91,7 @@ func Accept(invitations Accepter) gin.HandlerFunc {
 			middleware.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "Use a valid invitation ID without a query string or request body.")
 			return
 		}
-		orgID, err := invitations.Accept(c.Request.Context(), c.GetString("user_id"), id.String())
+		membership, err := invitations.Accept(c.Request.Context(), c.GetString("user_id"), id.String())
 		if c.Request.Context().Err() != nil {
 			return
 		}
@@ -101,7 +103,7 @@ func Accept(invitations Accepter) gin.HandlerFunc {
 		case err != nil:
 			middleware.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "The invitation could not be accepted. Try again later.")
 		default:
-			c.JSON(http.StatusOK, gin.H{"orgId": orgID})
+			c.JSON(http.StatusOK, membership)
 		}
 	}
 }

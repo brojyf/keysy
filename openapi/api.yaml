@@ -927,7 +927,7 @@ paths:
       description: Only the invitee whose profile email matches can accept a pending invitation. The invitation is deleted and a member_joined audit event is queued for a new membership. Repeated requests return 404. Send no query string or request body.
       responses:
         '200':
-          description: The invitee joined the org.
+          description: The org the invitee joined, as listed by GET /v0/orgs.
           headers:
             X-Request-ID:
               $ref: '#/components/headers/RequestID'
@@ -940,14 +940,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                description: The org joined by the invitee.
-                required: [orgId]
-                properties:
-                  orgId:
-                    type: string
-                    format: uuid
-                    description: The ID of the org.
+                $ref: '#/components/schemas/OrgMembership'
         '400':
           $ref: '#/components/responses/InvalidRequest'
         '401':

@@ -58,8 +58,8 @@ func TestStoreAcceptPostgres(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			got, err := store.Accept(ctx, tc.caller, tc.invitation)
-			if got != "" || !errors.Is(err, tc.want) {
-				t.Fatalf("got %q, %v", got, err)
+			if got != (org.Membership{}) || !errors.Is(err, tc.want) {
+				t.Fatalf("got %+v, %v", got, err)
 			}
 			var invitations, members, outbox int64
 			tx.Raw(`SELECT count(*) FROM public.invitations`).Scan(&invitations)
@@ -74,8 +74,8 @@ func TestStoreAcceptPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, err := store.Accept(ctx, user, pending)
-	if err != nil || got != orgID {
-		t.Fatalf("got %q, %v", got, err)
+	if err != nil || got != (org.Membership{ID: orgID, Name: "Acme", Role: "admin", MemberCount: 2}) {
+		t.Fatalf("got %+v, %v", got, err)
 	}
 	var role string
 	tx.Raw(`SELECT role FROM public.members WHERE org_id=? AND user_id=?`, orgID, user).Scan(&role)
@@ -109,8 +109,8 @@ func TestStoreAcceptPostgres(t *testing.T) {
 		t.Fatalf("repeat: %v", err)
 	}
 	got, err = store.Accept(ctx, other, existing)
-	if err != nil || got != orgID {
-		t.Fatalf("existing member: %q %v", got, err)
+	if err != nil || got != (org.Membership{ID: orgID, Name: "Acme", Role: "admin", MemberCount: 2}) {
+		t.Fatalf("existing member: %+v %v", got, err)
 	}
 	tx.Raw(`SELECT count(*) FROM public.invitations WHERE id=?`, existing).Scan(&count)
 	if count != 0 {
