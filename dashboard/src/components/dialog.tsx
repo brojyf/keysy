@@ -10,7 +10,7 @@ type DialogProps = {
   closable?: boolean
   cancelLabel?: string
   onClose?: () => void
-  action: ReactNode
+  action?: ReactNode
   children: ReactNode
 }
 

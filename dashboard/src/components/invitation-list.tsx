@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Users } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { SortableHeader, TableSearch } from './account-table-controls'
 import Button from './button'
@@ -12,6 +12,7 @@ import { usePeopleNav } from './people-nav'
 import ResendFailedDialog from './resend-failed-dialog'
 import ResendInvitationDialog from './resend-invitation-dialog'
 import SettingsLayout from './settings-layout'
+import Toast, { type ToastMessage } from './toast'
 import { apiFetch } from '../lib/api-client'
 import { openDialog } from '../lib/dialog-controls'
 import { expiryLabel } from '../lib/invitation-expiry'
@@ -22,7 +23,7 @@ const roleLabels = { admin: 'Admin', developer: 'Developer' }
 const statusLabels = { pending: 'Pending', expired: 'Expired' }
 
 // Figma People · Invitations. Every member sees the list; the Owner and Admins get a row menu.
-// Resend renews expired invitations (the Owner picks the role first); the other actions wait for their APIs.
+// Resend emails pending invitations again and renews expired ones (the Owner picks the role first); the other actions wait for their APIs.
 export default function InvitationList() {
   const { user, organization, onSignedOut } = useCurrentUser()
   const invitationQuery = useQuery({ ...invitationQueryOptions(user.id, organization?.id ?? '', onSignedOut), enabled: !!organization })
@@ -36,7 +37,9 @@ export default function InvitationList() {
   const [resendTarget, setResendTarget] = useState<{ email: string; role: 'admin' | 'developer'; opening: number } | null>(null)
   const mounted = useRef(false)
   // Failures wait in line, so a later one never replaces the failure on screen.
-  const [failures, setFailures] = useState<Array<{ email: string; role: 'admin' | 'developer'; message: string; requestId: string | null }>>([])
+  const [failures, setFailures] = useState<Array<{ message: string; requestId: string | null; retry: (() => void) | null }>>([])
+  const [sentToast, setSentToast] = useState<ToastMessage | null>(null)
+  const dismissToast = useCallback((toastId: number) => setSentToast((current) => (current?.id === toastId ? null : current)), [])
   const failure = failures[0]
   useEffect(() => {
     mounted.current = true
@@ -86,7 +89,37 @@ export default function InvitationList() {
     } catch {
       // Network failures use the generic message.
     }
-    if (mounted.current) setFailures((current) => [...current, { email, role, message, requestId }])
+    if (mounted.current) setFailures((current) => [...current, { message, requestId, retry: () => void renew(email, role) }])
+  }
+
+  // Resends a pending invitation. Retry shows only when retrying can succeed (network, 5xx, org email limit).
+  async function resendPending(id: string, email: string) {
+    if (!organization) return
+    let message = `Keysy couldn't send the invitation to ${email}. Try again in a moment.`
+    let requestId: string | null = null
+    let retry: (() => void) | null = () => void resendPending(id, email)
+    try {
+      const response = await apiFetch(`/v0/orgs/${encodeURIComponent(organization.id)}/invitations/${encodeURIComponent(id)}/resend`, { method: 'POST' })
+      if (response.status === 401) {
+        onSignedOut()
+        return
+      }
+      if (response.status === 204) {
+        if (mounted.current) setSentToast((current) => ({ id: (current?.id ?? 0) + 1, text: `Invitation sent to ${email}` }))
+        return
+      }
+      const body = await response.json().catch(() => null)
+      const code = body?.error?.code
+      if (response.status === 403 || code === 'ORG_NOT_FOUND') void client.invalidateQueries({ queryKey: ['organizations', user.id], exact: true })
+      // A 403 can also mean the Owner changed the invitation's role.
+      if (response.status === 403 || code === 'INVITATION_NOT_FOUND' || code === 'INVITATION_EXPIRED') void client.invalidateQueries({ queryKey: ['invitations', user.id, organization.id] })
+      if (response.status < 500 && typeof body?.error?.message === 'string') message = body.error.message
+      if (response.status < 500 && code !== 'INVITATION_LIMIT_REACHED') retry = null
+      else requestId = response.headers.get('X-Request-ID') || null
+    } catch {
+      // Network failures use the generic message.
+    }
+    if (mounted.current) setFailures((current) => [...current, { message, requestId, retry }])
   }
 
   // The list is not refetched while the page stays open, so count the days left when the tooltip opens.
@@ -149,9 +182,9 @@ export default function InvitationList() {
                             className="account-menu-item"
                             type="button"
                             onClick={() => {
-                              if (status !== 'expired') return
                               document.getElementById(`invitation-menu-${id}`)?.hidePopover()
-                              if (owner) openResendDialog(email, role)
+                              if (status === 'pending') void resendPending(id, email)
+                              else if (owner) openResendDialog(email, role)
                               else void renew(email, role)
                             }}
                           >
@@ -179,7 +212,7 @@ export default function InvitationList() {
         message={failure?.message ?? ''}
         requestId={failure?.requestId ?? null}
         onClose={() => setFailures((current) => current.slice(1))}
-        onRetry={() => { if (failure) void renew(failure.email, failure.role) }}
+        onRetry={failure?.retry ?? undefined}
       />
       {resendTarget && (
         <ResendInvitationDialog
@@ -190,6 +223,7 @@ export default function InvitationList() {
           onResend={(role) => void renew(resendTarget.email, role)}
         />
       )}
+      <Toast message={sentToast} onDone={dismissToast} />
     </SettingsLayout>
   )
 }

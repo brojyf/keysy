@@ -8,12 +8,12 @@ export default function ResendFailedDialog({ dialogRef, message, requestId, onCl
   message: string
   requestId: string | null
   onClose: () => void
-  onRetry: () => void
+  onRetry?: () => void
 }) {
   async function retry() {
     if (!dialogRef.current || dialogRef.current.hasAttribute('data-closing')) return
     await closeDialog(dialogRef.current)
-    onRetry()
+    onRetry?.()
   }
 
   return (
@@ -23,7 +23,7 @@ export default function ResendFailedDialog({ dialogRef, message, requestId, onCl
       alert
       cancelLabel="Close"
       onClose={onClose}
-      action={<Button variant="primary" onClick={() => void retry()}>Retry</Button>}
+      action={onRetry && <Button variant="primary" onClick={() => void retry()}>Retry</Button>}
     >
       <div className="save-failed-body">
         <p>{message}</p>

@@ -468,10 +468,130 @@ test('a resend for an email that is now a member shows the failure dialog', asyn
   expect(container.querySelector('dialog[open] h2')?.textContent).toBe("Couldn't resend invitation")
 })
 
-test('resending a pending invitation does nothing', async () => {
+// Figma People · Invitations › Resent: a pending invitation is emailed again and a toast confirms it.
+function mockPendingResend(response: () => Promise<Response>) {
+  request.mockImplementation((url: string, init?: RequestInit) => init?.method === 'POST'
+    ? response()
+    : url.includes('/refresh') ? Promise.resolve(new Response(null, { status: 401 })) : Promise.resolve(Response.json(apiInvitations)))
+}
+
+function toastText() {
+  return container.querySelector('.toast-region[role="status"]')?.textContent ?? null
+}
+
+for (const role of ['owner', 'admin'] as const) {
+  test(`the ${role === 'owner' ? 'Owner' : 'Admin'} resends a pending invitation without a dialog and sees a toast`, async () => {
+    mockPendingResend(() => Promise.resolve(new Response(null, { status: 204 })))
+    await renderInvitations(role)
+    expect(toastText()).toBe('')
+    await resend('casey@acme.dev')
+    expect(posts()).toHaveLength(1)
+    expect(posts()[0][0]).toBe('https://api.keysy.net/v0/orgs/org-1/invitations/invitation-casey/resend')
+    expect((posts()[0][1] as RequestInit).body).toBeUndefined()
+    expect(container.querySelector('dialog[open]')).toBeNull()
+    expect(toastText()).toBe('Invitation sent to casey@acme.dev')
+  })
+}
+
+test('the resend toast hides after 4 seconds', async () => {
+  mockPendingResend(() => Promise.resolve(new Response(null, { status: 204 })))
   await renderInvitations('owner')
   await resend('casey@acme.dev')
-  expect(request).toHaveBeenCalledTimes(1)
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 3_900)) })
+  expect(container.querySelector('.toast')?.hasAttribute('data-closing')).toBe(false)
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 300)) })
+  expect(container.querySelector('.toast')).toBeNull()
+  expect(container.querySelector('.toast-region[role="status"]')).not.toBeNull()
+})
+
+test('a second resend replaces the toast', async () => {
+  mockPendingResend(() => Promise.resolve(new Response(null, { status: 204 })))
+  await renderInvitations('owner')
+  await resend('casey@acme.dev')
+  await resend('taylor@acme.dev')
+  expect(container.querySelectorAll('.toast')).toHaveLength(1)
+  expect(toastText()).toBe('Invitation sent to taylor@acme.dev')
+})
+
+// Figma People · Invitations › Resend too soon: retrying cannot succeed, so the dialog has Close only.
+test('resending within 24 hours shows the API message without Retry or Request ID', async () => {
+  mockPendingResend(() => Promise.resolve(Response.json(
+    { error: { code: 'INVITATION_RESEND_TOO_SOON', message: 'This invitation was sent less than 24 hours ago. Try again later.' } },
+    { status: 429, headers: { 'X-Request-ID': 'req-1' } },
+  )))
+  await renderInvitations('owner')
+  await resend('casey@acme.dev')
+  const dialog = container.querySelector<HTMLDialogElement>('dialog[open]')!
+  expect(dialog.querySelector('h2')?.textContent).toBe("Couldn't resend invitation")
+  expect(dialog.querySelector('.save-failed-body p')?.textContent).toBe('This invitation was sent less than 24 hours ago. Try again later.')
+  expect(dialog.querySelector('code')).toBeNull()
+  expect([...dialog.querySelectorAll('button')].map((button) => button.textContent)).toEqual(['Close'])
+  expect(toastText()).toBe('')
+})
+
+test('resending an invitation that expired meanwhile refetches the list and shows the API message', async () => {
+  mockPendingResend(() => Promise.resolve(Response.json(
+    { error: { code: 'INVITATION_EXPIRED', message: 'This invitation has expired. Invite the email address again to renew it.' } },
+    { status: 409 },
+  )))
+  await renderInvitations('owner')
+  await resend('casey@acme.dev')
+  const dialog = container.querySelector<HTMLDialogElement>('dialog[open]')!
+  expect(dialog.querySelector('.save-failed-body p')?.textContent).toBe('This invitation has expired. Invite the email address again to renew it.')
+  expect([...dialog.querySelectorAll('button')].map((button) => button.textContent)).toEqual(['Close'])
+  expect(request.mock.calls.filter(([url, init]) => url === 'https://api.keysy.net/v0/orgs/org-1/invitations' && !(init as RequestInit | undefined)?.method)).toHaveLength(2)
+})
+
+// The Owner may have made the invitation Admin, so the row the Admin sees is stale.
+test('a forbidden pending resend refetches the invitation list', async () => {
+  mockPendingResend(() => Promise.resolve(Response.json(
+    { error: { code: 'INVITATION_FORBIDDEN', message: 'You cannot resend this invitation.' } },
+    { status: 403 },
+  )))
+  await renderInvitations('admin')
+  await resend('casey@acme.dev')
+  expect(container.querySelector('dialog[open] .save-failed-body p')?.textContent).toBe('You cannot resend this invitation.')
+  expect(request.mock.calls.filter(([url, init]) => url === 'https://api.keysy.net/v0/orgs/org-1/invitations' && !(init as RequestInit | undefined)?.method)).toHaveLength(2)
+})
+
+for (const kind of ['server', 'limit', 'network'] as const) {
+  test(`a pending resend ${kind} failure offers Retry, which resends`, async () => {
+    let calls = 0
+    mockPendingResend(() => {
+      calls += 1
+      if (calls > 1) return Promise.resolve(new Response(null, { status: 204 }))
+      if (kind === 'network') return Promise.reject(new Error('offline'))
+      return Promise.resolve(Response.json(
+        { error: { code: kind === 'limit' ? 'INVITATION_LIMIT_REACHED' : 'INTERNAL_ERROR', message: 'Limit reached' } },
+        { status: kind === 'limit' ? 429 : 500, headers: { 'X-Request-ID': 'req-1' } },
+      ))
+    })
+    await renderInvitations('admin')
+    await resend('casey@acme.dev')
+    const dialog = container.querySelector<HTMLDialogElement>('dialog[open]')!
+    expect(dialog.querySelector('.save-failed-body p')?.textContent).toBe(kind === 'limit'
+      ? 'Limit reached'
+      : "Keysy couldn't send the invitation to casey@acme.dev. Try again in a moment.")
+    expect(dialog.querySelector('code')?.textContent ?? null).toBe(kind === 'network' ? null : 'req-1')
+    await act(async () => {
+      [...dialog.querySelectorAll('button')].find((button) => button.textContent === 'Retry')!.click()
+      await new Promise((resolve) => setTimeout(resolve, 700))
+    })
+    expect(posts().map(([url]) => url)).toEqual([
+      'https://api.keysy.net/v0/orgs/org-1/invitations/invitation-casey/resend',
+      'https://api.keysy.net/v0/orgs/org-1/invitations/invitation-casey/resend',
+    ])
+    expect(container.querySelector('dialog[open]')).toBeNull()
+    expect(toastText()).toBe('Invitation sent to casey@acme.dev')
+  })
+}
+
+test('a pending resend that finds the session gone signs out', async () => {
+  mockPendingResend(() => Promise.resolve(new Response(null, { status: 401 })))
+  await renderInvitations('owner')
+  await resend('casey@acme.dev')
+  expect(onSignedOut).toHaveBeenCalledTimes(1)
+  expect(container.querySelector('dialog[open]')).toBeNull()
 })
 
 for (const kind of ['server', 'limit', 'network', 'signed out'] as const) {

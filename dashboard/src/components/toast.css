@@ -1,0 +1,58 @@
+/* Centered in the window like dialogs. The side padding keeps a long toast inside the window. */
+.toast-region {
+  position: fixed;
+  right: 0;
+  bottom: 24px;
+  left: 0;
+  display: flex;
+  justify-content: center;
+  padding: 0 24px;
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  /* The save bar look. */
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  color: var(--color-text);
+  background: var(--color-bg);
+  box-shadow: var(--shadow-bar);
+  font: var(--text-body--font-weight) var(--text-body)/var(--text-body--line-height) var(--font-sans);
+  /* A long email breaks anywhere instead of leaving the window. */
+  overflow-wrap: anywhere;
+  transition:
+    opacity 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.toast svg {
+  flex-shrink: 0;
+}
+
+.toast[data-closing] {
+  opacity: 0;
+  transform: translateY(8px);
+  transition-duration: 160ms;
+  transition-timing-function: ease;
+}
+
+@starting-style {
+  .toast {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+:root.dark .toast {
+  background: var(--color-raised);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    transform: none !important;
+  }
+}
