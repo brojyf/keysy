@@ -1,9 +1,11 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Users } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { flushSync } from 'react-dom'
 import { SortableHeader, TableSearch } from './account-table-controls'
 import Button from './button'
+import CancelInvitationDialog from './cancel-invitation-dialog'
+import ChangeInvitationRoleDialog from './change-invitation-role-dialog'
 import { useCurrentUser } from './current-user'
 import InviteMemberDialog from './invite-member-dialog'
 import { InvitationTableSkeleton } from './loading-skeleton'
@@ -16,14 +18,15 @@ import Toast, { type ToastMessage } from './toast'
 import { apiFetch } from '../lib/api-client'
 import { openDialog } from '../lib/dialog-controls'
 import { expiryLabel } from '../lib/invitation-expiry'
-import { invitationQueryOptions } from '../lib/invitation-queries'
+import { invitationQueryOptions, type Invitation } from '../lib/invitation-queries'
 import { useTooltipDismissal } from '../lib/use-tooltip-dismissal'
 
 const roleLabels = { admin: 'Admin', developer: 'Developer' }
 const statusLabels = { pending: 'Pending', expired: 'Expired' }
 
 // Figma People · Invitations. Every member sees the list; the Owner and Admins get a row menu.
-// Resend emails pending invitations again and renews expired ones (the Owner picks the role first); the other actions wait for their APIs.
+// Resend emails pending invitations again and renews expired ones (the Owner picks the role first).
+// Change role (Owner, pending only) and Cancel or Delete each open a dialog.
 export default function InvitationList() {
   const { user, organization, onSignedOut } = useCurrentUser()
   const invitationQuery = useQuery({ ...invitationQueryOptions(user.id, organization?.id ?? '', onSignedOut), enabled: !!organization })
@@ -35,6 +38,10 @@ export default function InvitationList() {
   const resendDialog = useRef<HTMLDialogElement>(null)
   // `opening` changes on every open, so the dialog remounts and starts from the invitation's role.
   const [resendTarget, setResendTarget] = useState<{ email: string; role: 'admin' | 'developer'; opening: number } | null>(null)
+  const roleDialog = useRef<HTMLDialogElement>(null)
+  const cancelDialog = useRef<HTMLDialogElement>(null)
+  const [roleTarget, setRoleTarget] = useState<{ invitation: Invitation; opening: number } | null>(null)
+  const [cancelTarget, setCancelTarget] = useState<{ invitation: Invitation; opening: number } | null>(null)
   const mounted = useRef(false)
   // Failures wait in line, so a later one never replaces the failure on screen.
   const [failures, setFailures] = useState<Array<{ message: string; requestId: string | null; retry: (() => void) | null }>>([])
@@ -133,6 +140,16 @@ export default function InvitationList() {
     if (resendDialog.current) openDialog(resendDialog.current)
   }
 
+  function openInvitationDialog(
+    invitation: Invitation,
+    setTarget: typeof setRoleTarget,
+    dialog: RefObject<HTMLDialogElement | null>,
+  ) {
+    document.getElementById(`invitation-menu-${invitation.id}`)?.hidePopover()
+    flushSync(() => setTarget((target) => ({ invitation, opening: (target?.opening ?? 0) + 1 })))
+    if (dialog.current) openDialog(dialog.current)
+  }
+
   function openInviteDialog() {
     if (inviteDialog.current) {
       openDialog(inviteDialog.current)
@@ -177,7 +194,7 @@ export default function InvitationList() {
                     {hasActions && (
                       <td className="account-table-actions">
                         {(owner || role === 'developer') && <MoreMenu id={`invitation-menu-${id}`} label={`More actions for ${email}`}>
-                          {owner && status === 'pending' && <button className="account-menu-item" type="button">Change role</button>}
+                          {owner && status === 'pending' && <button className="account-menu-item" type="button" onClick={() => openInvitationDialog({ id, email, role, status, expiresAt }, setRoleTarget, roleDialog)}>Change role</button>}
                           <button
                             className="account-menu-item"
                             type="button"
@@ -191,7 +208,7 @@ export default function InvitationList() {
                             Resend invitation
                           </button>
                           <hr className="account-menu-divider" />
-                          <button className="account-menu-item account-menu-sign-out" type="button">{status === 'expired' ? 'Delete invitation' : 'Cancel invitation'}</button>
+                          <button className="account-menu-item account-menu-sign-out" type="button" onClick={() => openInvitationDialog({ id, email, role, status, expiresAt }, setCancelTarget, cancelDialog)}>{status === 'expired' ? 'Delete invitation' : 'Cancel invitation'}</button>
                         </MoreMenu>}
                       </td>
                     )}
@@ -216,13 +233,15 @@ export default function InvitationList() {
       />
       {resendTarget && (
         <ResendInvitationDialog
-          key={resendTarget.opening}
+          key={`resend-${resendTarget.opening}`}
           dialogRef={resendDialog}
           email={resendTarget.email}
           initialRole={resendTarget.role}
           onResend={(role) => void renew(resendTarget.email, role)}
         />
       )}
+      {roleTarget && <ChangeInvitationRoleDialog key={`role-${roleTarget.opening}`} dialogRef={roleDialog} invitation={roleTarget.invitation} />}
+      {cancelTarget && <CancelInvitationDialog key={`cancel-${cancelTarget.opening}`}dialogRef={cancelDialog} invitation={cancelTarget.invitation} />}
       <Toast message={sentToast} onDone={dismissToast} />
     </SettingsLayout>
   )
