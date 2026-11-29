@@ -268,7 +268,16 @@ test('removing a member confirms, deletes, and refetches the list', async () => 
   const client = new QueryClient()
   client.setQueryData(['organizations', 'user-id'], [{ ...organization, role: 'owner' }])
   await renderMembers('owner', client)
+  const dialog = memberDialog()
+  const showModal = dialog.showModal.bind(dialog)
+  let openedWith: (string | null | undefined)[] = []
+  dialog.showModal = () => {
+    openedWith = [dialog.querySelector('h2')?.textContent, document.getElementById(dialog.getAttribute('aria-describedby') ?? '')?.textContent]
+    showModal()
+  }
   await openRemove()
+  // Screen readers read the dialog when it opens, so the text must already be there.
+  expect(openedWith).toEqual(['Remove Alex Kim?', 'Alex Kim will lose access to platform and its secrets. You can invite Alex Kim again.'])
   expect(memberDialog().querySelector('h2')?.textContent).toBe('Remove Alex Kim?')
   expect(memberDialog().querySelector('p')?.textContent).toBe('Alex Kim will lose access to platform and its secrets. You can invite Alex Kim again.')
   expect(document.getElementById(memberDialog().getAttribute('aria-describedby') ?? '')).toBe(memberDialog().querySelector('p'))

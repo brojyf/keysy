@@ -2,6 +2,7 @@ import { createFileRoute } from '@tanstack/react-router'
 
 import { useQuery } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { SortableHeader, TableSearch } from '../../components/account-table-controls'
 import MoreMenu from '../../components/more-menu'
 import { useCurrentUser } from '../../components/current-user'
@@ -30,7 +31,8 @@ function SessionsPage() {
 
   function requestRevoke(session: AccountSession) {
     document.getElementById(`session-menu-${session.id}`)?.hidePopover()
-    setRevoking(session)
+    // Render the dialog for this target before opening it.
+    flushSync(() => setRevoking(session))
     if (dialog.current) openDialog(dialog.current)
   }
 

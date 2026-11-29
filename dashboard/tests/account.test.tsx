@@ -360,7 +360,16 @@ test('revoking a session confirms, deletes it, and refetches the list', async ()
   let finish!: (response: Response) => void
   sessionsAPI(() => new Promise<Response>((resolve) => { finish = resolve }))
   await renderSessions()
+  const dialog = sessionsDialog()
+  const showModal = dialog.showModal.bind(dialog)
+  let openedWith: string | null | undefined
+  dialog.showModal = () => {
+    openedWith = document.getElementById(dialog.getAttribute('aria-describedby') ?? '')?.textContent
+    showModal()
+  }
   await openRevoke()
+  // Screen readers read the dialog when it opens, so the text must already be there.
+  expect(openedWith).toBe('Safari on iOS will be signed out.')
   expect(sessionsDialog().querySelector('h2')?.textContent).toBe('Revoke session?')
   expect(sessionsDialog().querySelector('p')?.textContent).toBe('Safari on iOS will be signed out.')
   expect(document.getElementById(sessionsDialog().getAttribute('aria-describedby') ?? '')).toBe(sessionsDialog().querySelector('p'))
