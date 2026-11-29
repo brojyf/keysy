@@ -3,12 +3,10 @@ package invitation
 import (
 	"context"
 	"errors"
-	"strings"
 	"testing"
 	"time"
 
 	"github.com/brojyf/keysy/api/internal/pgtest"
-	"gorm.io/gorm"
 )
 
 func TestStoreChangeRolePostgres(t *testing.T) {
@@ -115,32 +113,76 @@ func TestStoreChangeRolePostgres(t *testing.T) {
 			}
 		})
 	}
-	t.Run("same role changed again before the read", func(t *testing.T) {
-		// Another request commits developer after the no-op update and before the read.
-		const hook = "test:concurrent_role_change"
-		fired := false
-		if err := tx.Callback().Row().Before("gorm:row").Register(hook, func(db *gorm.DB) {
-			if sql := db.Statement.SQL.String(); strings.HasPrefix(strings.TrimSpace(sql), "SELECT id, email,") {
-				fired = true
-				if _, err := db.Statement.ConnPool.ExecContext(ctx,
-					`UPDATE public.invitations SET role = 'developer' WHERE id = $1`, pending); err != nil {
-					t.Error(err)
-				}
-			}
-		}); err != nil {
-			t.Fatal(err)
-		}
-		defer tx.Callback().Row().Remove(hook)
-		got, err := store.ChangeRole(ctx, owner, acme, pending, "admin")
-		if !fired {
-			t.Fatal("the read after the no-op update did not run")
-		}
-		if err != nil || got.Role != "admin" {
-			t.Fatalf("got %+v, %v; want role admin", got, err)
-		}
-	})
 	var outbox int
 	if err := tx.Raw(`SELECT count(*) FROM public.outbox`).Scan(&outbox).Error; err != nil || outbox != 0 {
 		t.Fatalf("outbox rows = %d, %v; want 0", outbox, err)
+	}
+}
+
+// The Owner sets admin on an expired admin invitation while a renewal to developer holds the row.
+// The change waits for the renewal, so every response field comes from one version of the row.
+func TestStoreChangeRoleDuringRenewalPostgres(t *testing.T) {
+	db := pgtest.Open(t)
+	const (
+		owner      = "10000000-0000-0000-0000-000000000001"
+		acme       = "20000000-0000-0000-0000-000000000001"
+		invitation = "30000000-0000-0000-0000-000000000001"
+	)
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	if err := db.Exec(`INSERT INTO auth.users (id, email) VALUES ('10000000-0000-0000-0000-000000000001', 'owner@example.com');
+		INSERT INTO public.orgs (id, name) VALUES ('20000000-0000-0000-0000-000000000001', 'Acme');
+		INSERT INTO public.members (org_id, user_id, role) VALUES
+			('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', 'owner');
+		INSERT INTO public.invitations (id, org_id, email, role, started_at, last_sent_at, invited_by_email) VALUES
+			('30000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', 'expired@example.com', 'admin',
+				now() - interval '8 days', now() - interval '8 days', 'owner@example.com')`).Error; err != nil {
+		t.Fatal(err)
+	}
+
+	renewal := db.WithContext(ctx).Begin()
+	defer renewal.Rollback()
+	if err := renewal.Exec(`UPDATE public.invitations SET role = 'developer', started_at = now(), last_sent_at = now()
+		WHERE id = ?`, invitation).Error; err != nil {
+		t.Fatal(err)
+	}
+	var (
+		got       Invitation
+		changeErr error
+		done      = make(chan struct{})
+	)
+	go func() {
+		defer close(done)
+		got, changeErr = Store{DB: db}.ChangeRole(ctx, owner, acme, invitation, "admin")
+	}()
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		var waiting int
+		if err := db.Raw(`SELECT count(*) FROM pg_stat_activity
+			WHERE datname = current_database() AND wait_event_type = 'Lock'`).Scan(&waiting).Error; err != nil {
+			t.Fatal(err)
+		}
+		if waiting == 1 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the role change did not wait for the renewal")
+		}
+	}
+	if err := renewal.Commit().Error; err != nil {
+		t.Fatal(err)
+	}
+	<-done
+
+	var stored struct {
+		Role      string
+		StartedAt time.Time
+	}
+	if err := db.Raw(`SELECT role, started_at FROM public.invitations WHERE id = ?`, invitation).Scan(&stored).Error; err != nil {
+		t.Fatal(err)
+	}
+	want := Invitation{ID: invitation, Email: "expired@example.com", Role: "admin", Status: "pending",
+		ExpiresAt: stored.StartedAt.Add(7 * 24 * time.Hour).UTC()}
+	if changeErr != nil || got != want || stored.Role != "admin" {
+		t.Fatalf("got %+v, %v; stored role %s; want %+v", got, changeErr, stored.Role, want)
 	}
 }
