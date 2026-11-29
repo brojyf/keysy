@@ -1,7 +1,7 @@
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiFetch } from './api-client'
 import { organizationQueryOptions } from './organization-queries'
-import type { Organization } from './organization'
+import { parseOrganizations, type Organization } from './organization'
 
 export type InboxInvitation = { id: string; orgName: string; role: 'admin' | 'developer'; invitedByEmail: string }
 export type InboxItem = { type: 'invitation'; invitation: InboxInvitation }
@@ -40,7 +40,7 @@ export function useAcceptInvitation(userID: string, onSignedOut: () => void) {
   const client = useQueryClient()
   const inboxKey = inboxQueryOptions(userID, onSignedOut).queryKey
   const accept = useMutation({
-    mutationFn: async (id: string): Promise<string | null> => {
+    mutationFn: async (id: string): Promise<Organization | null> => {
       const response = await apiFetch(`/v0/invitations/${encodeURIComponent(id)}/accept`, { method: 'POST' }).catch(() => { throw new Error(joinFailed) })
       if (response.status === 401) { onSignedOut(); return null }
       if (response.status === 404) { void client.invalidateQueries({ queryKey: inboxKey, exact: true }); throw new Error(invitationInvalid) }
@@ -48,19 +48,17 @@ export function useAcceptInvitation(userID: string, onSignedOut: () => void) {
         const body = await response.json().catch(() => null) as { error?: { message?: unknown } } | null
         throw new Error(typeof body?.error?.message === 'string' && body.error.message ? body.error.message : joinFailed)
       }
-      const body = await response.json().catch(() => null) as { orgId?: unknown } | null
-      if (typeof body?.orgId !== 'string' || !body.orgId) throw new Error(joinFailed)
-      return body.orgId
+      return response.json().then((body) => parseOrganizations([body])[0]).catch(() => { throw new Error(joinFailed) })
     },
-    onSuccess: async (orgID) => {
-      if (!orgID) return
+    onSuccess: (organization) => {
+      if (!organization) return
       void client.invalidateQueries({ queryKey: inboxKey, exact: true })
       const options = organizationQueryOptions(userID, undefined, onSignedOut)
-      await client.invalidateQueries({ queryKey: options.queryKey, exact: true }, { throwOnError: true })
-      const organizations = client.getQueryData<Organization[]>(options.queryKey)
-      if (!organizations?.some((organization) => organization.id === orgID)) throw new Error(joinFailed)
+      const revalidation = client.invalidateQueries({ queryKey: options.queryKey, exact: true }, { throwOnError: true })
+      client.setQueryData<Organization[]>(options.queryKey, (current = []) => current.some((item) => item.id === organization.id) ? current : [...current, organization])
+      void revalidation.catch(() => {})
     },
     retry: false, networkMode: 'always',
   })
-  return accept.mutateAsync
+  return async (id: string) => (await accept.mutateAsync(id))?.id ?? null
 }

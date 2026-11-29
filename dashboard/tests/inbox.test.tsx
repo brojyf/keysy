@@ -11,6 +11,7 @@ import { organizationQueryOptions } from '../src/lib/organization-queries'
 
 const invitation = { id: 'invite-1', orgName: 'acme', role: 'developer', invitedByEmail: 'alex@acme.dev' }
 const item = { type: 'invitation', invitation }
+const joinedOrganization = { id: 'org-2', name: 'acme', role: 'developer', memberCount: 1 }
 const user = { id: 'user-1', email: 'user@example.com', displayName: 'User', agentAutoApply: false, memberships: [] }
 const originalFetch = globalThis.fetch
 const originalAPI = process.env.VITE_API_URL
@@ -122,7 +123,7 @@ test('opening keeps the badge and rows visible during a background refetch', asy
 test('joining posts, refreshes organizations, and navigates', async () => {
   response = () => Promise.resolve(Response.json([item]))
   request.mockImplementation((url: string, init?: RequestInit) => {
-    if (url.endsWith('/accept')) { expect(init?.method).toBe('POST'); expect(init?.body).toBeUndefined(); return Promise.resolve(Response.json({ orgId: 'org-2' })) }
+    if (url.endsWith('/accept')) { expect(init?.method).toBe('POST'); expect(init?.body).toBeUndefined(); return Promise.resolve(Response.json(joinedOrganization)) }
     if (url.endsWith('/v0/orgs')) return Promise.resolve(Response.json([{ id: 'org-2', name: 'acme', role: 'developer', memberCount: 1 }]))
     return response()
   })
@@ -134,6 +135,30 @@ test('joining posts, refreshes organizations, and navigates', async () => {
   expect(request.mock.calls.filter(([url]) => url.endsWith('/v0/orgs')).length).toBe(2)
   expect(navigate).toHaveBeenCalledWith({ to: '/orgs/$orgId/secrets', params: { orgId: 'org-2' } })
 })
+
+for (const refetch of ['fails', 'pending'] as const) {
+  test(`joining navigates and caches the organization while the list refetch ${refetch}`, async () => {
+    response = () => Promise.resolve(Response.json([item]))
+    let organizationRequests = 0
+    request.mockImplementation((url: string) => {
+      if (url.endsWith('/accept')) return Promise.resolve(Response.json(joinedOrganization))
+      if (url.endsWith('/v0/orgs')) {
+        organizationRequests++
+        if (organizationRequests === 1) return Promise.resolve(Response.json([]))
+        return refetch === 'fails' ? Promise.resolve(new Response(null, { status: 500 })) : new Promise(() => {})
+      }
+      return response()
+    })
+    await render()
+    await selectInvitation()
+    await settle(() => [...container.querySelectorAll('dialog button')].find((element) => element.textContent === 'Join')!.click())
+    expect(organizationRequests).toBe(2)
+    expect(client.getQueryData(['organizations', user.id])).toEqual([joinedOrganization])
+    expect(navigate).toHaveBeenCalledWith({ to: '/orgs/$orgId/secrets', params: { orgId: 'org-2' } })
+    expect(container.querySelector('dialog')?.open).not.toBe(true)
+    expect(request.mock.calls.filter(([url]) => url.endsWith('/v0/me/inbox')).length).toBe(2)
+  })
+}
 
 for (const [status, message] of [[404, 'This invitation is no longer valid. Ask the person who invited you to send a new one.'], [403, 'Account is deleting']] as const) {
   test(`joining shows the ${status} error`, async () => {
