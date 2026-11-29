@@ -24,6 +24,10 @@ type Creator interface {
 	Create(ctx context.Context, callerID, orgID, email, role string) (Invitation, error)
 }
 
+type RoleChanger interface {
+	ChangeRole(ctx context.Context, callerID, orgID, invitationID, role string) (Invitation, error)
+}
+
 func List(invitations Invitations) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		c.Header("Cache-Control", "no-store")
@@ -111,6 +115,44 @@ func Create(invitations Creator) gin.HandlerFunc {
 			middleware.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "The invitation could not be sent. Try again later.")
 		default:
 			c.JSON(http.StatusCreated, created)
+		}
+	}
+}
+
+func ChangeRole(invitations RoleChanger) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		c.Header("Cache-Control", "no-store")
+		orgID, orgErr := uuid.Parse(c.Param("orgId"))
+		invitationID, invitationErr := uuid.Parse(c.Param("invitationId"))
+		if orgErr != nil || invitationErr != nil || c.Request.URL.RawQuery != "" {
+			middleware.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "Use valid organization and invitation IDs without a query string.")
+			return
+		}
+		fields, ok := middleware.ReadJSONFields(c, 1)
+		if !ok {
+			return
+		}
+		raw, ok := fields["role"]
+		var role string
+		if !ok || json.Unmarshal(raw, &role) != nil || role != "admin" && role != "developer" {
+			middleware.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "Check your request body and try again.")
+			return
+		}
+		changed, err := invitations.ChangeRole(c.Request.Context(), c.GetString("user_id"), orgID.String(), invitationID.String(), role)
+		if c.Request.Context().Err() != nil {
+			return
+		}
+		switch {
+		case errors.Is(err, ErrOrgNotFound):
+			middleware.Error(c, http.StatusNotFound, "ORG_NOT_FOUND", "The organization was not found.")
+		case errors.Is(err, ErrInvitationNotFound):
+			middleware.Error(c, http.StatusNotFound, "INVITATION_NOT_FOUND", "The invitation was not found.")
+		case errors.Is(err, ErrForbidden):
+			middleware.Error(c, http.StatusForbidden, "INVITATION_FORBIDDEN", "Only the owner can change an invitation's role.")
+		case err != nil:
+			middleware.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "The invitation role could not be changed. Try again later.")
+		default:
+			c.JSON(http.StatusOK, changed)
 		}
 	}
 }
