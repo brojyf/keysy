@@ -54,6 +54,12 @@ async function operationCount(spec: 'api' | 'auth', includeOptions = true) {
   return operations.filter((operation) => includeOptions || operation.trim() !== 'options:').length;
 }
 
+test('the API introduction omits the Models list while model pages are published', async () => {
+  const api = await Bun.file(new URL('api.html', output)).text();
+  expect(await matches(api, '#content-area h2#models')).toHaveLength(0);
+  expect(await Bun.file(new URL('api/models/me.html', output)).exists()).toBe(true);
+});
+
 test('the sitemap uses absolute URLs on the documentation domain', async () => {
   const sitemap = await Bun.file(new URL('sitemap.xml', output)).text();
   const locations = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]!.replace('https://wiki.keysy.net/', ''));
