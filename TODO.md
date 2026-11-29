@@ -6,14 +6,14 @@ This design replaces the current model, in which an added member is active immed
 
 ### Rules
 
-- The Owner invites Admins and Developers by email and role. Admins invite only Developers and cannot change an invitation's role to Admin.
+- The Owner invites Admins and Developers by email and role. Admins invite only Developers.
 - Every invitee accepts, with or without an account: email link, Google sign-in, **Join {org}**, then **Join**. A new user creates an account inside this flow.
 - The email link is the only entry for now. An in-app notification entry is tracked in #189.
 - The invitee must sign in with a Google account whose email matches the invitation, ignoring case. Emails are stored in lowercase.
 - If the signed-in email does not match a valid invitation, the page shows the signed-in email and a **Sign out** button, and asks the invitee to sign in with the email that received the invitation. It never shows the invited email; the API returns only whether the emails match.
 - The **Join {org}** page has only **Join**. There is no **Decline**; an ignored invitation expires.
 - A link to a cancelled, expired, or deleted invitation shows **Invalid invitation**.
-- Every member sees pending and expired invitations, email only. The Owner and Admins can resend or cancel any invitation, and change the role of a pending or expired invitation (GitHub allows this too).
+- Every member sees pending and expired invitations, email only. The Owner resends or cancels any invitation; Admins resend or cancel only Developer invitations, and an Admin invitation returns 403. Only the Owner changes the role of a pending or expired invitation.
 - An invitation expires 7 days after it is created. Resending a pending invitation does not extend it.
 - Expired invitations stay in the list as **Expired**. Resending or re-inviting an expired invitation restarts its 7 days.
 - Invitations store `invited_by_email`, copied from the inviter's profile email. Creating an invitation and re-inviting an expired invitation set it to the current inviter. Resending does not change it. It is an email, not a user ID, so it remains after the inviter's account is deleted.
