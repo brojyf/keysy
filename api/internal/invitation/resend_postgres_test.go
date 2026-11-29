@@ -132,7 +132,8 @@ func TestStoreResendPostgres(t *testing.T) {
 				"INVITATION_URL": "https://app.keysy.test/invitations/" + tc.invitationID,
 				"EXPIRY_DATE":    before.StartedAt.Add(7 * 24 * time.Hour).UTC().Format("January 2, 2006"),
 			}
-			if payload.To != tc.email || payload.Template.ID != "invitation" || !maps.Equal(payload.Template.Variables, want) {
+			if payload.To != tc.email || payload.From != "Keysy <notifications@mail.keysy.net>" || payload.Subject != tc.inviterName+" invited you to Acme" ||
+				payload.Template.ID != "invitation" || !maps.Equal(payload.Template.Variables, want) {
 				t.Fatalf("payload=%+v", payload)
 			}
 			if n := sends(t); n != 1 {

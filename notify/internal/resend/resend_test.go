@@ -19,7 +19,7 @@ func TestSendRequest(t *testing.T) {
 		w.Write([]byte(`{"id":"49a3999c-0ce1-4ea6-ab68-afcd6dc2e794"}`))
 	}))
 	defer server.Close()
-	email := Email{To: "alice@example.com", Template: Template{ID: "deletion-scheduled", Variables: json.RawMessage(`{"DISPLAY_NAME":"Alice","PURGE_DATE":"December 25, 2026"}`)}}
+	email := Email{To: "alice@example.com", From: "Keysy <notifications@mail.keysy.net>", Subject: "Alex invited you to Acme", Template: Template{ID: "deletion-scheduled", Variables: json.RawMessage(`{"DISPLAY_NAME":"Alice","PURGE_DATE":"December 25, 2026"}`)}}
 	err := Client{BaseURL: server.URL, APIKey: "re_test", HTTP: server.Client()}.Send(context.Background(), "event-1", email)
 	if err != nil {
 		t.Fatal(err)
@@ -32,7 +32,7 @@ func TestSendRequest(t *testing.T) {
 			t.Fatalf("%s = %q, want %q", header, got.Header.Get(header), want)
 		}
 	}
-	want := `{"to":"alice@example.com","template":{"id":"deletion-scheduled","variables":{"DISPLAY_NAME":"Alice","PURGE_DATE":"December 25, 2026"}}}`
+	want := `{"to":"alice@example.com","from":"Keysy \u003cnotifications@mail.keysy.net\u003e","subject":"Alex invited you to Acme","template":{"id":"deletion-scheduled","variables":{"DISPLAY_NAME":"Alice","PURGE_DATE":"December 25, 2026"}}}`
 	if body != want {
 		t.Fatalf("body = %s, want %s", body, want)
 	}

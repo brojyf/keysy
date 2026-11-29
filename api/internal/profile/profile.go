@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/brojyf/keysy/api/internal/outbox"
 	"gorm.io/gorm"
 )
 
@@ -58,6 +59,7 @@ const scheduleDeletionSQL = `WITH scheduled AS (
 INSERT INTO public.outbox (type, payload)
 SELECT 'email', jsonb_build_object(
 	'to', email,
+	'from', CAST(? AS text),
 	'template', jsonb_build_object(
 		'id', 'deletion-scheduled',
 		'variables', jsonb_build_object(
@@ -86,7 +88,7 @@ func (s Store) ScheduleDeletion(ctx context.Context, userID string) error {
 			return &OrgOwnerError{Orgs: owned}
 		}
 		// Only the first scheduling queues the email, so a repeated request sends none.
-		if err := tx.Exec(scheduleDeletionSQL, userID).Error; err != nil {
+		if err := tx.Exec(scheduleDeletionSQL, userID, outbox.EmailFrom).Error; err != nil {
 			return err
 		}
 		return tx.Exec("SELECT public.revoke_all_user_sessions(?)", userID).Error
@@ -101,6 +103,7 @@ const cancelDeletionSQL = `WITH cancelled AS (
 INSERT INTO public.outbox (type, payload)
 SELECT 'email', jsonb_build_object(
 	'to', email,
+	'from', CAST(? AS text),
 	'template', jsonb_build_object(
 		'id', 'deletion-cancelled',
 		'variables', jsonb_build_object('DISPLAY_NAME', display_name)
@@ -111,7 +114,7 @@ FROM cancelled`
 func (s Store) CancelDeletion(ctx context.Context, userID string) error {
 	db := s.DB.WithContext(ctx)
 	// Only a pending deletion is written, so the email is queued once per cancellation.
-	result := db.Exec(cancelDeletionSQL, userID)
+	result := db.Exec(cancelDeletionSQL, userID, outbox.EmailFrom)
 	if result.Error != nil {
 		return result.Error
 	}

@@ -73,8 +73,8 @@ begin
     'Purging must delete expired accounts without memberships';
   assert (
     select jsonb_agg(payload order by payload ->> 'to') = '[
-      {"to": "no-org@example.com", "template": {"id": "account-deleted", "variables": {"DISPLAY_NAME": "Purged Nonmember"}}},
-      {"to": "purged@example.com", "template": {"id": "account-deleted", "variables": {"DISPLAY_NAME": "Purged Member"}}}
+      {"to": "no-org@example.com", "from": "Keysy <notifications@mail.keysy.net>", "template": {"id": "account-deleted", "variables": {"DISPLAY_NAME": "Purged Nonmember"}}},
+      {"to": "purged@example.com", "from": "Keysy <notifications@mail.keysy.net>", "template": {"id": "account-deleted", "variables": {"DISPLAY_NAME": "Purged Member"}}}
     ]'::jsonb
     from public.outbox where type = 'email'
   ), 'The purge must queue one email per purged account with its profile email and display name';

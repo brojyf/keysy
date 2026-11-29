@@ -55,7 +55,8 @@ func TestCancelDeletionPostgres(t *testing.T) {
 		t.Fatalf("cancelled payload %q: %v", cancelled, err)
 	}
 	wantPayload := map[string]any{
-		"to": "alice@example.com",
+		"to":   "alice@example.com",
+		"from": "Keysy <notifications@mail.keysy.net>",
 		"template": map[string]any{
 			"id":        "deletion-cancelled",
 			"variables": map[string]any{"DISPLAY_NAME": "Alice"},

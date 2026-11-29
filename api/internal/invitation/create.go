@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/brojyf/keysy/api/internal/outbox"
 	"gorm.io/gorm"
 )
 
@@ -26,6 +27,8 @@ func canInvite(callerRole, role string) bool {
 
 type invitationEmail struct {
 	To       string `json:"to"`
+	From     string `json:"from"`
+	Subject  string `json:"subject"`
 	Template struct {
 		ID        string            `json:"id"`
 		Variables map[string]string `json:"variables"`
@@ -131,7 +134,7 @@ func (s Store) useWindowSend(tx *gorm.DB, orgID string) error {
 
 // queueInvitationEmail writes the invitation email to the outbox. expiresAt must be UTC.
 func (s Store) queueInvitationEmail(tx *gorm.DB, to, orgName, inviterName, invitationID string, expiresAt time.Time) error {
-	message := invitationEmail{To: to}
+	message := invitationEmail{To: to, From: outbox.EmailFrom, Subject: inviterName + " invited you to " + orgName}
 	message.Template.ID = "invitation"
 	message.Template.Variables = map[string]string{
 		"ORG_NAME":       orgName,

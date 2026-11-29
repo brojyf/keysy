@@ -60,7 +60,8 @@ func TestDeletionAndOrgCreationPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantPayload := map[string]any{
-		"to": "alice@example.com",
+		"to":   "alice@example.com",
+		"from": "Keysy <notifications@mail.keysy.net>",
 		"template": map[string]any{
 			"id": "deletion-scheduled",
 			"variables": map[string]any{

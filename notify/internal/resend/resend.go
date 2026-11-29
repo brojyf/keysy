@@ -13,9 +13,11 @@ import (
 
 const BaseURL = "https://api.resend.com"
 
-// Email is the whole request body. The template supplies from and subject as defaults.
+// Email is the whole request body. An empty from or subject falls back to the template's default.
 type Email struct {
 	To       string   `json:"to"`
+	From     string   `json:"from,omitempty"`
+	Subject  string   `json:"subject,omitempty"`
 	Template Template `json:"template"`
 }
 

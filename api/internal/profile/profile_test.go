@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"
+	"github.com/brojyf/keysy/api/internal/outbox"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
@@ -44,7 +45,7 @@ func TestScheduleDeletion(t *testing.T) {
 					}
 					owner.WillReturnRows(rows)
 					if scenario != "owner" {
-						update := mock.ExpectExec(strings.Replace(scheduleDeletionSQL, "?", "$1", 1)).WithArgs("user")
+						update := mock.ExpectExec(strings.NewReplacer("WHERE id = ?", "WHERE id = $1", "CAST(? AS text)", "CAST($2 AS text)").Replace(scheduleDeletionSQL)).WithArgs("user", outbox.EmailFrom)
 						if scenario == "update error" {
 							update.WillReturnError(failure)
 						} else {
@@ -117,7 +118,7 @@ func TestCancelDeletion(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			update := mock.ExpectExec(strings.Replace(cancelDeletionSQL, "?", "$1", 1)).WithArgs("user")
+			update := mock.ExpectExec(strings.NewReplacer("WHERE id = ?", "WHERE id = $1", "CAST(? AS text)", "CAST($2 AS text)").Replace(cancelDeletionSQL)).WithArgs("user", outbox.EmailFrom)
 			if tc.updateErr != nil {
 				update.WillReturnError(tc.updateErr)
 			} else {

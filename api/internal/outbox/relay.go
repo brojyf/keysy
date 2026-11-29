@@ -11,6 +11,9 @@ import (
 	"gorm.io/gorm"
 )
 
+// EmailFrom is the sender of every email the API queues.
+const EmailFrom = "Keysy <notifications@mail.keysy.net>"
+
 const (
 	batchSize      = 100
 	pollInterval   = time.Second
