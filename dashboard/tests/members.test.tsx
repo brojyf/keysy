@@ -357,8 +357,8 @@ test('a sent invitation opens the Invitations page', async () => {
   respondWithMembers({ 'user-id': 'owner' })
   await renderMembers('owner')
   await act(() => [...container.querySelectorAll('button')].find((button) => button.textContent === 'Invite member')!.click())
-  const dialog = [...container.querySelectorAll('dialog')].find((item) => item.querySelector('input[type="email"]'))!
-  const input = dialog.querySelector<HTMLInputElement>('input[type="email"]')!
+  const dialog = [...container.querySelectorAll('dialog')].find((item) => item.querySelector('input[inputmode="email"]'))!
+  const input = dialog.querySelector<HTMLInputElement>('input[inputmode="email"]')!
   await act(() => {
     Object.getOwnPropertyDescriptor(browser.HTMLInputElement.prototype, 'value')!.set!.call(input, 'casey@acme.dev')
     input.dispatchEvent(new browser.Event('input', { bubbles: true }))
@@ -382,8 +382,8 @@ test('an invitation sent after leaving the page does not navigate back', async (
   respondWithMembers({ 'user-id': 'owner' })
   await renderMembers('owner')
   await act(() => [...container.querySelectorAll('button')].find((button) => button.textContent === 'Invite member')!.click())
-  const dialog = [...container.querySelectorAll('dialog')].find((item) => item.querySelector('input[type="email"]'))!
-  const input = dialog.querySelector<HTMLInputElement>('input[type="email"]')!
+  const dialog = [...container.querySelectorAll('dialog')].find((item) => item.querySelector('input[inputmode="email"]'))!
+  const input = dialog.querySelector<HTMLInputElement>('input[inputmode="email"]')!
   await act(() => {
     Object.getOwnPropertyDescriptor(browser.HTMLInputElement.prototype, 'value')!.set!.call(input, 'casey@acme.dev')
     input.dispatchEvent(new browser.Event('input', { bubbles: true }))

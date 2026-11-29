@@ -246,12 +246,23 @@ async function openInvite(role: 'owner' | 'admin' = 'owner') {
   return container.querySelector<HTMLDialogElement>('dialog')!
 }
 async function enterInviteEmail(dialog: HTMLDialogElement, value: string) {
-  const input = dialog.querySelector<HTMLInputElement>('input[type="email"]')!
+  const input = dialog.querySelector<HTMLInputElement>('input[inputmode="email"]')!
   await act(() => {
     Object.getOwnPropertyDescriptor(browser.HTMLInputElement.prototype, 'value')!.set!.call(input, value)
     input.dispatchEvent(new browser.Event('input', { bubbles: true }))
   })
 }
+// Safari ignores autocomplete="off" and offers the user's own addresses on type="email" fields.
+// WebKit turns off autocorrect and autocapitalize only for type="email", so a text field sets them itself.
+test('the invite email field is a text input without autocomplete, autocorrect, or autocapitalize', async () => {
+  request.mockImplementation(() => Promise.resolve(Response.json(apiInvitations)))
+  const dialog = await openInvite()
+  const input = dialog.querySelector<HTMLInputElement>('input[inputmode="email"]')!
+  expect(input.type).toBe('text')
+  expect(input.getAttribute('autocomplete')).toBe('off')
+  expect(input.getAttribute('autocorrect')).toBe('off')
+  expect(input.getAttribute('autocapitalize')).toBe('none')
+})
 async function submitInvite(dialog: HTMLDialogElement) {
   await act(async () => {
     dialog.querySelector('form')!.dispatchEvent(new browser.Event('submit', { bubbles: true, cancelable: true }))
@@ -318,7 +329,7 @@ for (const [status, code, message, expected] of [
     await enterInviteEmail(dialog, 'casey@acme.dev')
     await submitInvite(dialog)
     expect(dialog.querySelector('.invite-email-error')?.textContent).toBe(expected)
-    expect(dialog.querySelector('input[type="email"]')?.getAttribute('aria-invalid')).toBe('true')
+    expect(dialog.querySelector('input[inputmode="email"]')?.getAttribute('aria-invalid')).toBe('true')
     await enterInviteEmail(dialog, 'new@acme.dev')
     expect(dialog.querySelector('.invite-email-error')).toBeNull()
   })
