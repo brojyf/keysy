@@ -682,3 +682,156 @@ test('a resend failure from the previous organization is dropped after the page 
   expect(container.querySelector('dialog[open]')).toBeNull()
   expect(posts()).toHaveLength(1)
 })
+
+async function chooseMenuItem(email: string, label: string) {
+  const row = [...container.querySelectorAll('tbody tr')].find((item) => item.textContent?.includes(email))!
+  const menu = row.querySelector<HTMLElement>('[popover]')!
+  menu.hidePopover = () => {}
+  await act(async () => {
+    [...row.querySelectorAll('button')].find((button) => button.textContent === label)!.click()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
+}
+
+async function clickDialogButton(label: string) {
+  const dialog = container.querySelector<HTMLDialogElement>('dialog[open]')!
+  await act(async () => {
+    [...dialog.querySelectorAll('button')].find((button) => button.textContent === label)!.click()
+    await new Promise((resolve) => setTimeout(resolve, 700))
+  })
+}
+
+function callsWith(method: string) {
+  return request.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === method)
+}
+
+function listFetches() {
+  return request.mock.calls.filter(([url, init]) => url === 'https://api.keysy.net/v0/orgs/org-1/invitations' && !(init as RequestInit | undefined)?.method)
+}
+
+function mockInvitationChange(method: string, response: () => Promise<Response>) {
+  request.mockImplementation((_url: string, init?: RequestInit) => init?.method === method
+    ? response()
+    : Promise.resolve(Response.json(apiInvitations)))
+}
+
+// Figma People · Invitations › Change invitation role and Resend invitation: the title names the action, so the Role legend is only for screen readers.
+test('the Change role and Resend dialogs keep the Role legend for screen readers only', async () => {
+  await renderInvitations('owner')
+  await chooseMenuItem('taylor@acme.dev', 'Change role')
+  expect(container.querySelector('dialog[open] legend')?.className).toBe('visually-hidden')
+  await clickDialogButton('Cancel')
+  await resend()
+  expect(container.querySelector('dialog[open] legend')?.className).toBe('visually-hidden')
+})
+
+test('the Owner changes the role of a pending invitation', async () => {
+  mockInvitationChange('PATCH', () => Promise.resolve(Response.json({ ...apiInvitations[0], role: 'developer' })))
+  await renderInvitations('owner')
+  await chooseMenuItem('taylor@acme.dev', 'Change role')
+  const dialog = container.querySelector<HTMLDialogElement>('dialog[open]')!
+  expect(dialog.querySelector('h2')?.textContent).toBe('Change role for taylor@acme.dev')
+  expect([...dialog.querySelectorAll<HTMLInputElement>('input[type="radio"]')].map((radio) => radio.checked)).toEqual([true, false])
+  await confirmResend('Developer', 'Change role')
+  expect(callsWith('PATCH')).toHaveLength(1)
+  expect(callsWith('PATCH')[0][0]).toBe('https://api.keysy.net/v0/orgs/org-1/invitations/invitation-taylor')
+  expect(JSON.parse((callsWith('PATCH')[0][1] as RequestInit).body as string)).toEqual({ role: 'developer' })
+  expect(listFetches()).toHaveLength(2)
+  expect(container.querySelector('dialog[open]')).toBeNull()
+})
+
+test('reopening Change role starts from the invitation role', async () => {
+  await renderInvitations('owner')
+  await chooseMenuItem('taylor@acme.dev', 'Change role')
+  await confirmResend('Developer', 'Cancel')
+  expect(callsWith('PATCH')).toHaveLength(0)
+  await chooseMenuItem('taylor@acme.dev', 'Change role')
+  expect([...container.querySelectorAll<HTMLInputElement>('dialog[open] input[type="radio"]')].map((radio) => radio.checked)).toEqual([true, false])
+})
+
+for (const kind of ['server', 'network'] as const) {
+  test(`a role change ${kind} failure keeps the dialog open with an error`, async () => {
+    mockInvitationChange('PATCH', () => kind === 'network' ? Promise.reject(new Error('offline')) : Promise.resolve(new Response(null, { status: 500 })))
+    await renderInvitations('owner')
+    await chooseMenuItem('taylor@acme.dev', 'Change role')
+    await confirmResend('Developer', 'Change role')
+    const dialog = container.querySelector<HTMLDialogElement>('dialog[open]')
+    expect(dialog?.querySelector('[role="alert"]')?.textContent).toBe('Could not change the role. Try again.')
+    expect(listFetches()).toHaveLength(1)
+  })
+}
+
+// Figma People · Invitations › Cancel invitation (Pending) and Delete invitation (Expired).
+test('the Owner cancels a pending invitation after confirming', async () => {
+  mockInvitationChange('DELETE', () => Promise.resolve(new Response(null, { status: 204 })))
+  await renderInvitations('owner')
+  await chooseMenuItem('casey@acme.dev', 'Cancel invitation')
+  const dialog = container.querySelector<HTMLDialogElement>('dialog[open]')!
+  expect(dialog.querySelector('h2')?.textContent).toBe('Cancel invitation?')
+  expect(dialog.querySelector('p')?.textContent).toBe('The invitation for casey@acme.dev will be cancelled, and its link will stop working. You can invite this email again.')
+  expect([...dialog.querySelectorAll('button')].map((button) => button.textContent)).toEqual(['Cancel', 'Confirm'])
+  expect(callsWith('DELETE')).toHaveLength(0)
+  await clickDialogButton('Confirm')
+  expect(callsWith('DELETE')).toHaveLength(1)
+  expect(callsWith('DELETE')[0][0]).toBe('https://api.keysy.net/v0/orgs/org-1/invitations/invitation-casey')
+  expect(listFetches()).toHaveLength(2)
+  expect(container.querySelector('dialog[open]')).toBeNull()
+})
+
+test('an Admin deletes an expired Developer invitation after confirming', async () => {
+  mockInvitationChange('DELETE', () => Promise.resolve(new Response(null, { status: 204 })))
+  await renderInvitations('admin')
+  await chooseMenuItem('morgan@acme.dev', 'Delete invitation')
+  const dialog = container.querySelector<HTMLDialogElement>('dialog[open]')!
+  expect(dialog.querySelector('h2')?.textContent).toBe('Delete invitation?')
+  expect(dialog.querySelector('p')?.textContent).toBe('The expired invitation for morgan@acme.dev will be deleted. You can invite this email again.')
+  await clickDialogButton('Delete')
+  expect(callsWith('DELETE')[0][0]).toBe('https://api.keysy.net/v0/orgs/org-1/invitations/invitation-morgan')
+  expect(container.querySelector('dialog[open]')).toBeNull()
+})
+
+test('closing the Cancel invitation dialog sends nothing', async () => {
+  await renderInvitations('owner')
+  await chooseMenuItem('casey@acme.dev', 'Cancel invitation')
+  await clickDialogButton('Cancel')
+  expect(callsWith('DELETE')).toHaveLength(0)
+  expect(container.querySelector('dialog[open]')).toBeNull()
+})
+
+for (const status of [403, 404]) {
+  test(`a ${status} cancel closes the dialog and refetches the invitations and organizations`, async () => {
+    mockInvitationChange('DELETE', () => Promise.resolve(Response.json({ error: { code: 'X', message: 'X' } }, { status })))
+    const client = new QueryClient()
+    const invalidate = mock(client.invalidateQueries.bind(client))
+    client.invalidateQueries = invalidate as never
+    await renderInvitations('owner', client)
+    await chooseMenuItem('casey@acme.dev', 'Cancel invitation')
+    await clickDialogButton('Confirm')
+    expect(container.querySelector('dialog[open]')).toBeNull()
+    expect(invalidate.mock.calls.map(([filters]) => (filters as { queryKey: unknown[] }).queryKey)).toEqual([
+      ['invitations', 'user-id', 'org-1'],
+      ['organizations', 'user-id'],
+    ])
+  })
+}
+
+for (const kind of ['server', 'network'] as const) {
+  test(`a cancel ${kind} failure keeps the dialog open with an error`, async () => {
+    mockInvitationChange('DELETE', () => kind === 'network' ? Promise.reject(new Error('offline')) : Promise.resolve(new Response(null, { status: 500 })))
+    await renderInvitations('owner')
+    await chooseMenuItem('morgan@acme.dev', 'Delete invitation')
+    await clickDialogButton('Delete')
+    expect(container.querySelector('dialog[open] [role="alert"]')?.textContent).toBe('Could not delete the invitation. Try again.')
+  })
+}
+
+test('a cancel that finds the session gone signs out', async () => {
+  request.mockImplementation((url: string, init?: RequestInit) => {
+    if (url.includes('/refresh')) return Promise.resolve(new Response(null, { status: 401 }))
+    return init?.method === 'DELETE' ? Promise.resolve(new Response(null, { status: 401 })) : Promise.resolve(Response.json(apiInvitations))
+  })
+  await renderInvitations('owner')
+  await chooseMenuItem('casey@acme.dev', 'Cancel invitation')
+  await clickDialogButton('Confirm')
+  expect(onSignedOut).toHaveBeenCalledTimes(1)
+})

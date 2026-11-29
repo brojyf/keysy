@@ -30,7 +30,7 @@ export default function ResendInvitationDialog({ dialogRef, email, initialRole, 
     >
       <form id={formId} onSubmit={(event) => void resend(event)} noValidate>
         <div className="invite-fields">
-          <InvitationRoleField name={`${formId}-role`} role={role} onChange={setRole} />
+          <InvitationRoleField name={`${formId}-role`} role={role} legendHidden onChange={setRole} />
         </div>
       </form>
     </Dialog>
