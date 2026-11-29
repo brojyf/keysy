@@ -798,6 +798,7 @@ test('the Owner cancels a pending invitation after confirming', async () => {
   const dialog = container.querySelector<HTMLDialogElement>('dialog[open]')!
   expect(dialog.querySelector('h2')?.textContent).toBe('Cancel invitation?')
   expect(dialog.querySelector('p')?.textContent).toBe('The invitation for casey@acme.dev will be cancelled, and its link will stop working. You can invite this email again.')
+  expect(document.getElementById(dialog.getAttribute('aria-describedby') ?? '')).toBe(dialog.querySelector('p'))
   expect([...dialog.querySelectorAll('button')].map((button) => button.textContent)).toEqual(['Cancel', 'Confirm'])
   expect(callsWith('DELETE')).toHaveLength(0)
   await clickDialogButton('Confirm')
@@ -814,9 +815,26 @@ test('an Admin deletes an expired Developer invitation after confirming', async 
   const dialog = container.querySelector<HTMLDialogElement>('dialog[open]')!
   expect(dialog.querySelector('h2')?.textContent).toBe('Delete invitation?')
   expect(dialog.querySelector('p')?.textContent).toBe('The expired invitation for morgan@acme.dev will be deleted. You can invite this email again.')
+  expect(document.getElementById(dialog.getAttribute('aria-describedby') ?? '')).toBe(dialog.querySelector('p'))
   await clickDialogButton('Delete')
   expect(callsWith('DELETE')[0][0]).toBe('https://api.keysy.net/v0/orgs/org-1/invitations/invitation-morgan')
   expect(container.querySelector('dialog[open]')).toBeNull()
+})
+
+// The refetch after the delete never finishes here, so only the 204 can remove the row.
+test('a deleted invitation leaves the list before the refetch', async () => {
+  let listLoads = 0
+  request.mockImplementation((_url: string, init?: RequestInit) => {
+    if (init?.method === 'DELETE') return Promise.resolve(new Response(null, { status: 204 }))
+    listLoads += 1
+    return listLoads === 1 ? Promise.resolve(Response.json(apiInvitations)) : new Promise<Response>(() => {})
+  })
+  await renderInvitations('admin')
+  await chooseMenuItem('morgan@acme.dev', 'Delete invitation')
+  await clickDialogButton('Delete')
+  expect(container.querySelector('tbody')?.textContent).not.toContain('morgan@acme.dev')
+  expect(container.querySelector('#invitation-menu-invitation-morgan')).toBeNull()
+  expect(listLoads).toBe(2)
 })
 
 test('closing the Cancel invitation dialog sends nothing', async () => {

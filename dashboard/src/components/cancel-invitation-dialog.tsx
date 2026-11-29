@@ -1,5 +1,5 @@
 // Figma People · Invitations › Cancel invitation (pending) and Delete invitation (expired).
-import { useEffect, useRef, useState, type MouseEvent, type RefObject } from 'react'
+import { useEffect, useId, useRef, useState, type MouseEvent, type RefObject } from 'react'
 import { closeDialog } from '../lib/dialog-controls'
 import { useCancelInvitation, type Invitation } from '../lib/invitation-queries'
 import Button from './button'
@@ -18,6 +18,7 @@ export default function CancelInvitationDialog({ dialogRef, invitation }: {
   const mounted = useRef(false)
   useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
   const expired = invitation.status === 'expired'
+  const descriptionId = useId()
 
   async function confirm(event: MouseEvent<HTMLButtonElement>) {
     const dialog = event.currentTarget.closest('dialog')!
@@ -38,10 +39,11 @@ export default function CancelInvitationDialog({ dialogRef, invitation }: {
     <Dialog
       ref={dialogRef}
       title={expired ? 'Delete invitation?' : 'Cancel invitation?'}
+      describedBy={descriptionId}
       closable={!pending}
       action={<Button variant="danger" disabled={pending} onClick={confirm}>{expired ? 'Delete' : 'Confirm'}</Button>}
     >
-      <p>{expired
+      <p id={descriptionId}>{expired
         ? `The expired invitation for ${invitation.email} will be deleted. You can invite this email again.`
         : `The invitation for ${invitation.email} will be cancelled, and its link will stop working. You can invite this email again.`}</p>
       {error && <p className="dialog-error" role="alert">{error}</p>}

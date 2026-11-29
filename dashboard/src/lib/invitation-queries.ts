@@ -49,6 +49,8 @@ function useInvitationChange(userID: string, organizationID: string, onSignedOut
         const changed = await response.json().then((body) => parseInvitations([body])[0]).catch(() => null)
         if (changed) queryClient.setQueryData<Invitation[]>(queryKey, (current) => current?.map((invitation) => invitation.id === changed.id ? changed : invitation))
       }
+      // Only DELETE returns 204. Remove the row at once, so its menu cannot act on the deleted invitation.
+      if (response.status === 204) queryClient.setQueryData<Invitation[]>(queryKey, (current) => current?.filter((invitation) => invitation.id !== id))
       void queryClient.invalidateQueries({ queryKey, exact: true })
       if (response.status !== okStatus) void queryClient.invalidateQueries({ queryKey: ['organizations', userID], exact: true })
     },
