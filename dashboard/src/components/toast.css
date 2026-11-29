@@ -11,11 +11,13 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 12px 16px 12px 14px;
+  padding: 12px 16px;
+  /* The save bar look. */
+  border: 1px solid var(--color-line);
   border-radius: 12px;
   color: var(--color-text);
-  background: var(--color-menu);
-  box-shadow: var(--shadow-md);
+  background: var(--color-bg);
+  box-shadow: var(--shadow-bar);
   font: var(--text-body--font-weight) var(--text-body)/var(--text-body--line-height) var(--font-sans);
   white-space: nowrap;
   transition:
@@ -39,6 +41,10 @@
     opacity: 0;
     transform: translateY(8px);
   }
+}
+
+:root.dark .toast {
+  background: var(--color-raised);
 }
 
 @media (prefers-reduced-motion: reduce) {

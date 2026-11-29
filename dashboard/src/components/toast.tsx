@@ -1,4 +1,4 @@
-// Figma People · Invitations › Resent: a short confirmation at the bottom center of the window.
+// Figma People · Invitations › Resent: a short confirmation at the bottom center of the window, in the save bar look.
 import { Check } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import './toast.css'
