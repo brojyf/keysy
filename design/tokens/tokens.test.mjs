@@ -58,6 +58,12 @@ test('danger button and hover use the Figma colors and meet text contrast target
   }
 });
 
+test('dark danger uses the shadcn destructive red and its rings follow it', () => {
+  assert.equal(darkColors.danger, '#ff6467');
+  assert.equal(darkColors['danger-ring'], '#ff646773');
+  assert.equal(darkColors['danger-ring-focus'], '#ff6467a6');
+});
+
 test('every text style has a dark weight 40 lower than its light weight', () => {
   const weights = mode => Object.keys(mode).filter(name => /^--text-[\w-]+--font-weight$/.test(name)).sort();
   assert.deepEqual(weights(dark), weights(light));

@@ -37,3 +37,4 @@
 - Use `gcx` (Grafana's CLI) to query telemetry and manage Grafana resources.
 - Use `avn` (Aiven's CLI) to manage Aiven resources.
 - Use `vercel` to manage Vercel resources, such as the environment variables of `bot/`.
+- Use `resend` to manage Resend resources, such as email templates and sending domains.

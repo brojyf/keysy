@@ -7,8 +7,6 @@ description: "Keysy's email delivery service."
 It reads email requests from the `keysy.email` Kafka topic and sends them through Resend.
 It handles organization invitations and account deletion notices.
 
-The service retries network errors, 5xx responses, 429 `rate_limit_exceeded`, and 409
-`concurrent_idempotent_requests` up to three times, after 1, 2, and 4 seconds.
-It drops other failures, messages older than 24 hours, and malformed messages.
-Each drop writes a "notify email dropped" log line with the event ID, template, reason, and offset.
+The service retries temporary failures a few times and then drops the message.
+Each drop writes a "notify email dropped" log line.
 There is no dead-letter topic.

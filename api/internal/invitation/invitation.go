@@ -28,6 +28,10 @@ type Resender interface {
 	Resend(ctx context.Context, callerID, orgID, invitationID string) error
 }
 
+type Canceller interface {
+	Cancel(ctx context.Context, callerID, orgID, invitationID string) error
+}
+
 type RoleChanger interface {
 	ChangeRole(ctx context.Context, callerID, orgID, invitationID, role string) (Invitation, error)
 }
@@ -189,6 +193,34 @@ func Resend(invitations Resender) gin.HandlerFunc {
 			middleware.Error(c, http.StatusTooManyRequests, "INVITATION_LIMIT_REACHED", fmt.Sprintf("Your organization reached its limit of %d invitation emails per 24 hours. Try again later.", windowSends))
 		case err != nil:
 			middleware.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "The invitation could not be sent. Try again later.")
+		default:
+			c.Status(http.StatusNoContent)
+		}
+	}
+}
+
+func Cancel(invitations Canceller) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		c.Header("Cache-Control", "no-store")
+		orgID, orgErr := uuid.Parse(c.Param("orgId"))
+		invitationID, invitationErr := uuid.Parse(c.Param("invitationId"))
+		if orgErr != nil || invitationErr != nil || c.Request.URL.RawQuery != "" || c.Request.ContentLength != 0 || len(c.Request.TransferEncoding) != 0 {
+			middleware.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "Use valid organization and invitation IDs without a query string or request body.")
+			return
+		}
+		err := invitations.Cancel(c.Request.Context(), c.GetString("user_id"), orgID.String(), invitationID.String())
+		if c.Request.Context().Err() != nil {
+			return
+		}
+		switch {
+		case errors.Is(err, ErrOrgNotFound):
+			middleware.Error(c, http.StatusNotFound, "ORG_NOT_FOUND", "The organization was not found.")
+		case errors.Is(err, ErrInvitationNotFound):
+			middleware.Error(c, http.StatusNotFound, "INVITATION_NOT_FOUND", "The invitation was not found.")
+		case errors.Is(err, ErrForbidden):
+			middleware.Error(c, http.StatusForbidden, "INVITATION_FORBIDDEN", "You cannot cancel this invitation.")
+		case err != nil:
+			middleware.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "The invitation could not be cancelled. Try again later.")
 		default:
 			c.Status(http.StatusNoContent)
 		}
