@@ -109,10 +109,10 @@
   --color-menu: #313131;
   --color-menu-soft: #3d3d3d;
   --color-menu-line: #414141;
-  --color-danger: #f4aeae;
+  --color-danger: #ff6467;
   --color-danger-bg: #392424;
-  --color-danger-ring: #f4aeae73;
-  --color-danger-ring-focus: #f4aeaea6;
+  --color-danger-ring: #ff646773;
+  --color-danger-ring-focus: #ff6467a6;
   --color-danger-button: #cc3a30;
   --color-danger-button-hover: #b8342b;
   --color-avatar-bg: #dce6ff;
