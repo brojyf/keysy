@@ -749,6 +749,24 @@ test('reopening Change role starts from the invitation role', async () => {
   expect([...container.querySelectorAll<HTMLInputElement>('dialog[open] input[type="radio"]')].map((radio) => radio.checked)).toEqual([true, false])
 })
 
+// The refetch after the change never finishes here, so only the PATCH response can show the new role.
+test('a changed role shows at once and reopening Change role starts from it', async () => {
+  let listLoads = 0
+  request.mockImplementation((_url: string, init?: RequestInit) => {
+    if (init?.method === 'PATCH') return Promise.resolve(Response.json({ ...apiInvitations[0], role: 'developer' }))
+    listLoads += 1
+    return listLoads === 1 ? Promise.resolve(Response.json(apiInvitations)) : new Promise<Response>(() => {})
+  })
+  await renderInvitations('owner')
+  await chooseMenuItem('taylor@acme.dev', 'Change role')
+  await confirmResend('Developer', 'Change role')
+  const row = [...container.querySelectorAll('tbody tr')].find((item) => item.textContent?.includes('taylor@acme.dev'))!
+  expect(row.querySelectorAll('td')[2].textContent).toBe('Developer')
+  await chooseMenuItem('taylor@acme.dev', 'Change role')
+  expect([...container.querySelectorAll<HTMLInputElement>('dialog[open] input[type="radio"]')].map((radio) => radio.checked)).toEqual([false, true])
+  expect(listLoads).toBe(2)
+})
+
 // Each dialog counts its openings from 1, so the keys must also name the dialog.
 test('reopening Change role after a Cancel invitation dialog leaves one Change role dialog', async () => {
   await renderInvitations('owner')

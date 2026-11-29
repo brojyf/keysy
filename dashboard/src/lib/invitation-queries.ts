@@ -43,6 +43,12 @@ function useInvitationChange(userID: string, organizationID: string, onSignedOut
       const response = await apiFetch(`/v0/orgs/${encodeURIComponent(organizationID)}/invitations/${encodeURIComponent(id)}`, init).catch(() => { throw new Error(failure) })
       if (response.status === 401) { onSignedOut(); return }
       if (response.status !== okStatus && response.status !== 403 && response.status !== 404) throw new Error(failure)
+      // Only PATCH returns 200 with the changed invitation. Show it at once, so a reopened dialog
+      // never starts from the old role while the refetch runs.
+      if (response.status === 200) {
+        const changed = await response.json().then((body) => parseInvitations([body])[0]).catch(() => null)
+        if (changed) queryClient.setQueryData<Invitation[]>(queryKey, (current) => current?.map((invitation) => invitation.id === changed.id ? changed : invitation))
+      }
       void queryClient.invalidateQueries({ queryKey, exact: true })
       if (response.status !== okStatus) void queryClient.invalidateQueries({ queryKey: ['organizations', userID], exact: true })
     },
