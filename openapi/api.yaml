@@ -822,6 +822,63 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+    delete:
+      tags: [Invitations]
+      security:
+        - accessCookie: []
+      operationId: cancelInvitation
+      summary: Cancel an invitation
+      description: Deletes a pending or expired invitation, so its link stops working. The Owner cancels any invitation; Admins cancel only Developer invitations. No email is sent. A repeated request returns 404 INVITATION_NOT_FOUND. Send no request body.
+      responses:
+        '204':
+          description: The invitation was deleted. The response body is empty.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Access-Control-Allow-Origin:
+              $ref: '#/components/headers/AllowOrigin'
+            Access-Control-Allow-Credentials:
+              $ref: '#/components/headers/AllowCredentials'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: INVALID_ORIGIN, or INVITATION_FORBIDDEN when the caller is a Developer, or an Admin and the invitation is for an Admin.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Access-Control-Allow-Origin:
+              $ref: '#/components/headers/AllowOrigin'
+            Access-Control-Allow-Credentials:
+              $ref: '#/components/headers/AllowCredentials'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: ORG_NOT_FOUND if the org is missing, the caller is not a member, or the caller's account is scheduled for deletion. INVITATION_NOT_FOUND if the org has no invitation with this ID.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Access-Control-Allow-Origin:
+              $ref: '#/components/headers/AllowOrigin'
+            Access-Control-Allow-Credentials:
+              $ref: '#/components/headers/AllowCredentials'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /v0/orgs/{orgId}/invitations/{invitationId}/resend:
     parameters:
       - $ref: '#/components/parameters/OrgId'

@@ -370,3 +370,86 @@ func TestResend(t *testing.T) {
 		})
 	}
 }
+
+type cancelStore func(context.Context, string, string, string) error
+
+func (cancel cancelStore) Cancel(ctx context.Context, callerID, orgID, invitationID string) error {
+	return cancel(ctx, callerID, orgID, invitationID)
+}
+
+func TestCancel(t *testing.T) {
+	const (
+		orgID        = "20000000-0000-0000-0000-000000000001"
+		invitationID = "30000000-0000-0000-0000-000000000001"
+	)
+	for _, tc := range []struct {
+		name, orgID, invitationID, query, body, code string
+		storeErr                                     error
+		cancel, chunked                              bool
+		status                                       int
+	}{
+		{name: "cancelled", status: 204},
+		{name: "invalid org ID", orgID: "not-a-uuid", status: 400, code: "INVALID_REQUEST"},
+		{name: "invalid invitation ID", invitationID: "not-a-uuid", status: 400, code: "INVALID_REQUEST"},
+		{name: "query", query: "?force=true", status: 400, code: "INVALID_REQUEST"},
+		{name: "body", body: `{}`, status: 400, code: "INVALID_REQUEST"},
+		{name: "chunked", chunked: true, status: 400, code: "INVALID_REQUEST"},
+		{name: "not a member", storeErr: ErrOrgNotFound, status: 404, code: "ORG_NOT_FOUND"},
+		{name: "missing invitation", storeErr: ErrInvitationNotFound, status: 404, code: "INVITATION_NOT_FOUND"},
+		{name: "forbidden", storeErr: ErrForbidden, status: 403, code: "INVITATION_FORBIDDEN"},
+		{name: "database error", storeErr: errors.New("private database details"), status: 500, code: "INTERNAL_ERROR"},
+		{name: "canceled", cancel: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			called := false
+			store := cancelStore(func(got context.Context, callerID, gotOrgID, gotInvitationID string) error {
+				called = true
+				if got != ctx || callerID != "user-123" || gotOrgID != orgID || gotInvitationID != invitationID {
+					t.Fatalf("lost request context, caller, org, or invitation: %q %q %q", callerID, gotOrgID, gotInvitationID)
+				}
+				if tc.cancel {
+					cancel()
+					return ctx.Err()
+				}
+				return tc.storeErr
+			})
+			org, invitation := tc.orgID, tc.invitationID
+			if org == "" {
+				org = orgID
+			}
+			if invitation == "" {
+				invitation = invitationID
+			}
+			r := gin.New()
+			r.Use(func(c *gin.Context) { c.Set("user_id", "user-123") })
+			r.DELETE("/v0/orgs/:orgId/invitations/:invitationId", Cancel(store))
+			req := httptest.NewRequest(http.MethodDelete, "/v0/orgs/"+org+"/invitations/"+invitation+tc.query, strings.NewReader(tc.body)).WithContext(ctx)
+			if tc.chunked {
+				req.ContentLength = -1
+				req.TransferEncoding = []string{"chunked"}
+			}
+			w := httptest.NewRecorder()
+			r.ServeHTTP(w, req)
+			if w.Header().Get("Cache-Control") != "no-store" {
+				t.Fatal("missing no-store")
+			}
+			if tc.cancel {
+				if !called || w.Body.Len() != 0 || w.Flushed {
+					t.Fatal("handler wrote a canceled response")
+				}
+				return
+			}
+			if w.Code != tc.status || called != (tc.status != 400) || strings.Contains(w.Body.String(), "private") {
+				t.Fatalf("status=%d called=%v body=%s", w.Code, called, w.Body.String())
+			}
+			if tc.code != "" && !strings.Contains(w.Body.String(), `"code":"`+tc.code+`"`) {
+				t.Fatal(w.Body.String())
+			}
+			if tc.status == 204 && w.Body.Len() != 0 {
+				t.Fatal(w.Body.String())
+			}
+		})
+	}
+}
