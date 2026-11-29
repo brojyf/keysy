@@ -1,0 +1,48 @@
+/* Centered in the window like dialogs. */
+.toast-region {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px 12px 14px;
+  border-radius: 12px;
+  color: var(--color-text);
+  background: var(--color-menu);
+  box-shadow: var(--shadow-md);
+  font: var(--text-body--font-weight) var(--text-body)/var(--text-body--line-height) var(--font-sans);
+  white-space: nowrap;
+  transition:
+    opacity 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.toast svg {
+  flex-shrink: 0;
+}
+
+.toast[data-closing] {
+  opacity: 0;
+  transform: translateY(8px);
+  transition-duration: 160ms;
+  transition-timing-function: ease;
+}
+
+@starting-style {
+  .toast {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    transform: none !important;
+  }
+}
