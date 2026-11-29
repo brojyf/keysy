@@ -749,6 +749,17 @@ test('reopening Change role starts from the invitation role', async () => {
   expect([...container.querySelectorAll<HTMLInputElement>('dialog[open] input[type="radio"]')].map((radio) => radio.checked)).toEqual([true, false])
 })
 
+// Each dialog counts its openings from 1, so the keys must also name the dialog.
+test('reopening Change role after a Cancel invitation dialog leaves one Change role dialog', async () => {
+  await renderInvitations('owner')
+  await chooseMenuItem('taylor@acme.dev', 'Change role')
+  await clickDialogButton('Cancel')
+  await chooseMenuItem('casey@acme.dev', 'Cancel invitation')
+  await clickDialogButton('Cancel')
+  await chooseMenuItem('taylor@acme.dev', 'Change role')
+  expect([...container.querySelectorAll('dialog h2')].filter((title) => title.textContent === 'Change role for taylor@acme.dev')).toHaveLength(1)
+})
+
 for (const kind of ['server', 'network'] as const) {
   test(`a role change ${kind} failure keeps the dialog open with an error`, async () => {
     mockInvitationChange('PATCH', () => kind === 'network' ? Promise.reject(new Error('offline')) : Promise.resolve(new Response(null, { status: 500 })))

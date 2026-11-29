@@ -233,15 +233,15 @@ export default function InvitationList() {
       />
       {resendTarget && (
         <ResendInvitationDialog
-          key={resendTarget.opening}
+          key={`resend-${resendTarget.opening}`}
           dialogRef={resendDialog}
           email={resendTarget.email}
           initialRole={resendTarget.role}
           onResend={(role) => void renew(resendTarget.email, role)}
         />
       )}
-      {roleTarget && <ChangeInvitationRoleDialog key={roleTarget.opening} dialogRef={roleDialog} invitation={roleTarget.invitation} />}
-      {cancelTarget && <CancelInvitationDialog key={cancelTarget.opening} dialogRef={cancelDialog} invitation={cancelTarget.invitation} />}
+      {roleTarget && <ChangeInvitationRoleDialog key={`role-${roleTarget.opening}`} dialogRef={roleDialog} invitation={roleTarget.invitation} />}
+      {cancelTarget && <CancelInvitationDialog key={`cancel-${cancelTarget.opening}`}dialogRef={cancelDialog} invitation={cancelTarget.invitation} />}
       <Toast message={sentToast} onDone={dismissToast} />
     </SettingsLayout>
   )
