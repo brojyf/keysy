@@ -132,3 +132,57 @@ func TestStoreListExpiresAtIgnoresSessionTimeZonePostgres(t *testing.T) {
 		t.Fatalf("got=%v visible=%v err=%v, want expiresAt %v", got, visible, err, want)
 	}
 }
+
+func TestStoreListForInviteePostgres(t *testing.T) {
+	db := pgtest.Open(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	tx := db.WithContext(ctx).Begin()
+	if tx.Error != nil {
+		t.Fatal(tx.Error)
+	}
+	defer tx.Rollback()
+	// A transaction fixes now() for all expiry boundary cases.
+	if err := tx.Exec(`INSERT INTO auth.users (id, email) VALUES
+		('10000000-0000-0000-0000-000000000001', 'person@example.com'),
+		('10000000-0000-0000-0000-000000000002', 'other@example.com');
+		UPDATE public.profiles SET email = 'Person@EXAMPLE.com' WHERE id = '10000000-0000-0000-0000-000000000001';
+		INSERT INTO public.orgs (id, name) VALUES
+		('20000000-0000-0000-0000-000000000001', 'Acme'),
+		('20000000-0000-0000-0000-000000000002', 'Beta'),
+		('20000000-0000-0000-0000-000000000003', 'Gamma'),
+		('20000000-0000-0000-0000-000000000004', 'Delta'),
+		('20000000-0000-0000-0000-000000000005', 'Epsilon'),
+		('20000000-0000-0000-0000-000000000006', 'Zeta');
+		INSERT INTO public.invitations (id, org_id, email, role, started_at, invited_by_email) VALUES
+		('30000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000001', 'person@example.com', 'developer', now(), 'alex@example.com'),
+		('30000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000002', 'person@example.com', 'admin', now(), 'sam@example.com'),
+		('30000000-0000-0000-0000-000000000003', '20000000-0000-0000-0000-000000000003', 'person@example.com', 'developer', now() - interval '7 days' + interval '1 second', 'before@example.com'),
+		('30000000-0000-0000-0000-000000000004', '20000000-0000-0000-0000-000000000004', 'person@example.com', 'admin', now() - interval '7 days', 'boundary@example.com'),
+		('30000000-0000-0000-0000-000000000005', '20000000-0000-0000-0000-000000000005', 'person@example.com', 'admin', now() - interval '7 days' - interval '1 second', 'after@example.com'),
+		('30000000-0000-0000-0000-000000000006', '20000000-0000-0000-0000-000000000006', 'other@example.com', 'admin', now(), 'other-inviter@example.com')`).Error; err != nil {
+		t.Fatal(err)
+	}
+	store := Store{DB: tx}
+	const userID = "10000000-0000-0000-0000-000000000001"
+	got, err := store.ListForInvitee(ctx, userID)
+	want := []InviteeInvitation{
+		{ID: "30000000-0000-0000-0000-000000000001", OrgName: "Beta", Role: "admin", InvitedByEmail: "sam@example.com"},
+		{ID: "30000000-0000-0000-0000-000000000002", OrgName: "Acme", Role: "developer", InvitedByEmail: "alex@example.com"},
+		{ID: "30000000-0000-0000-0000-000000000003", OrgName: "Gamma", Role: "developer", InvitedByEmail: "before@example.com"},
+	}
+	if err != nil || !slices.Equal(got, want) {
+		t.Fatalf("got=%v err=%v, want %v", got, err, want)
+	}
+	got, err = store.ListForInvitee(ctx, "10000000-0000-0000-0000-000000000009")
+	if err != nil || got == nil || len(got) != 0 {
+		t.Fatalf("missing profile: got=%v err=%v", got, err)
+	}
+	if err := tx.Exec(`UPDATE public.profiles SET deleted_at = now() WHERE id = ?`, userID).Error; err != nil {
+		t.Fatal(err)
+	}
+	got, err = store.ListForInvitee(ctx, userID)
+	if err != nil || got == nil || len(got) != 0 {
+		t.Fatalf("deleted profile: got=%v err=%v", got, err)
+	}
+}

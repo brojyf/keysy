@@ -52,3 +52,22 @@ func (s Store) List(ctx context.Context, userID, orgID string) ([]Invitation, bo
 	}
 	return invitations, true, nil
 }
+
+type InviteeInvitation struct {
+	ID             string `json:"id"`
+	OrgName        string `json:"orgName"`
+	Role           string `json:"role"`
+	InvitedByEmail string `json:"invitedByEmail"`
+}
+
+func (s Store) ListForInvitee(ctx context.Context, userID string) ([]InviteeInvitation, error) {
+	invitations := make([]InviteeInvitation, 0)
+	err := s.DB.WithContext(ctx).Raw(`SELECT invitations.id, orgs.name AS org_name, invitations.role, invitations.invited_by_email
+		FROM public.profiles AS profiles
+		JOIN public.invitations AS invitations ON invitations.email = lower(profiles.email)
+		JOIN public.orgs AS orgs ON orgs.id = invitations.org_id
+		WHERE profiles.id = ? AND profiles.deleted_at IS NULL
+			AND invitations.started_at + make_interval(hours => ?) > now()
+		ORDER BY invitations.started_at DESC, invitations.id`, userID, expiryHours).Scan(&invitations).Error
+	return invitations, err
+}
