@@ -2,16 +2,18 @@ import './invite-member-dialog.css'
 
 export type InvitationRole = 'admin' | 'developer'
 
-// The Role radios of Invite member and Resend invitation.
-export default function InvitationRoleField({ name, role, disabled = false, onChange }: {
+// The Role radios of Invite member, Resend invitation, and Change invitation role.
+// Dialogs whose title already names the action keep the legend for screen readers only.
+export default function InvitationRoleField({ name, role, disabled = false, legendHidden = false, onChange }: {
   name: string
   role: InvitationRole
   disabled?: boolean
+  legendHidden?: boolean
   onChange: (role: InvitationRole) => void
 }) {
   return (
     <fieldset className="invite-role dialog-field">
-      <legend>Role</legend>
+      <legend className={legendHidden ? 'visually-hidden' : undefined}>Role</legend>
       <div className="invite-options">
         {(['admin', 'developer'] as const).map((option) => (
           <label key={option}>

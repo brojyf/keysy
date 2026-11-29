@@ -6,6 +6,8 @@ import Button from './button'
 type DialogProps = {
   ref: Ref<HTMLDialogElement>
   title: string
+  // The ID of the paragraph that says what the dialog will do; screen readers read it when the dialog opens.
+  describedBy?: string
   alert?: boolean
   closable?: boolean
   cancelLabel?: string
@@ -14,10 +16,10 @@ type DialogProps = {
   children: ReactNode
 }
 
-export default function Dialog({ ref, title, alert = false, closable = true, cancelLabel = 'Cancel', onClose, action, children }: DialogProps) {
+export default function Dialog({ ref, title, describedBy, alert = false, closable = true, cancelLabel = 'Cancel', onClose, action, children }: DialogProps) {
   const titleId = useId()
   return (
-    <dialog className="dialog" ref={ref} aria-labelledby={titleId} onClose={onClose} onCancel={(event) => {
+    <dialog className="dialog" ref={ref} aria-labelledby={titleId} aria-describedby={describedBy} onClose={onClose} onCancel={(event) => {
       event.preventDefault()
       if (closable) void closeDialog(event.currentTarget)
     }}>
