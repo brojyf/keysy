@@ -105,6 +105,14 @@
   font: var(--text-label--font-weight) var(--text-label)/var(--text-label--line-height) var(--font-sans);
 }
 
+.dialog-field .confirm-phrase {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--color-soft);
+  font: var(--text-code-small--font-weight) var(--text-code-small)/var(--text-code-small--line-height) var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
 .save-failed-body {
   display: flex;
   flex-direction: column;

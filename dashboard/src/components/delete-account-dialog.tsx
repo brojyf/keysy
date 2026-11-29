@@ -101,7 +101,7 @@ export default function DeleteAccountDialog({ ref }: { ref: Ref<HTMLDialogElemen
           <p>You’ll leave every organization. This can’t be undone.</p>
           <form id={formID} className="account-delete-form" onSubmit={remove} aria-busy={pending}>
             <div className="dialog-field">
-              <label htmlFor={confirmationID}>Type {user.email} to confirm</label>
+              <label htmlFor={confirmationID}>Type <code className="confirm-phrase">{user.email}</code> to confirm</label>
               <input id={confirmationID} className="account-name" autoComplete="off" value={confirmation} disabled={pending} onInput={(event) => { setConfirmation(event.currentTarget.value); setError('') }} />
             </div>
             {error && <p className="dialog-error" role="alert">{error}</p>}

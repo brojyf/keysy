@@ -3,13 +3,16 @@ package invitation
 import (
 	"context"
 	"errors"
+
+	"gorm.io/gorm"
 )
 
 var ErrInvitationNotFound = errors.New("invitation not found")
 
 // ChangeRole sets the role of a pending or expired invitation. Only the Owner can change it.
 // The 7-day period and the last send time stay the same, and no email is sent.
-// It runs without a transaction: the caller read takes no lock and the update is the only write.
+// The caller read takes no lock. The invitation row is locked in a transaction, so the
+// response matches one version of the row, even when the invitation is renewed at the same time.
 // A caller demoted at the same instant can still change one role, as in Create.
 func (s Store) ChangeRole(ctx context.Context, callerID, orgID, invitationID, role string) (Invitation, error) {
 	db := s.DB.WithContext(ctx)
@@ -36,15 +39,26 @@ func (s Store) ChangeRole(ctx context.Context, callerID, orgID, invitationID, ro
 	}
 
 	var changed Invitation
-	if err := db.Raw(`UPDATE public.invitations SET role = ? WHERE id = ? AND org_id = ?
-		RETURNING id, email, role,
-		CASE WHEN started_at + make_interval(hours => ?) <= now() THEN 'expired' ELSE 'pending' END AS status,
-		started_at + make_interval(hours => ?) AS expires_at`,
-		role, invitationID, orgID, expiryHours, expiryHours).Scan(&changed).Error; err != nil {
+	err := db.Transaction(func(tx *gorm.DB) error {
+		// Lock the row so the role check, the write, and the response all use one version of it.
+		if err := tx.Raw(`SELECT id, email, role,
+			CASE WHEN started_at + make_interval(hours => ?) <= now() THEN 'expired' ELSE 'pending' END AS status,
+			started_at + make_interval(hours => ?) AS expires_at
+			FROM public.invitations WHERE id = ? AND org_id = ? FOR NO KEY UPDATE`,
+			expiryHours, expiryHours, invitationID, orgID).Scan(&changed).Error; err != nil {
+			return err
+		}
+		if changed.ID == "" {
+			return ErrInvitationNotFound
+		}
+		if changed.Role == role {
+			return nil // Same role: leave the row unwritten.
+		}
+		changed.Role = role
+		return tx.Exec(`UPDATE public.invitations SET role = ? WHERE id = ?`, role, invitationID).Error
+	})
+	if err != nil {
 		return Invitation{}, err
-	}
-	if changed.ID == "" {
-		return Invitation{}, ErrInvitationNotFound
 	}
 	changed.ExpiresAt = changed.ExpiresAt.UTC()
 	return changed, nil

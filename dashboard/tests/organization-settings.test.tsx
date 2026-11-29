@@ -356,6 +356,8 @@ test('deletion requires the exact organization name and cancel resets confirmati
   await openDelete()
   expect(dialog().open).toBe(true)
   expect(document.activeElement === dialog().querySelector('input')).toBe(true)
+  expect(dialog().querySelector('label')?.textContent).toBe(`Type ${organization.name} to confirm`)
+  expect(dialog().querySelector('label code.confirm-phrase')?.textContent).toBe(organization.name)
   expect(confirmButton().disabled).toBe(true)
   for (const name of ['platform', ' Platform ', 'Other']) {
     await enterName(name)
