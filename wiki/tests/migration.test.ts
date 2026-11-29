@@ -64,18 +64,17 @@ for (const [service, model] of [['api', 'me'], ['auth', 'error']]) {
   });
 }
 
-test('Notify navigation opens all four email previews and redirects the former endpoints page', async () => {
+test('Notify navigation opens one tab per email template and redirects the former endpoints page', async () => {
   const html = await Bun.file(new URL('notify/email-preview.html', output)).text();
   expect((await matches(html, '#sidebar nav[aria-label="Notify"] a')).map(({ href }) => href)).toEqual([
     '/notify/overview', '/notify/email-preview',
   ]);
-  const sections = ['organization-invitation', 'account-deletion-scheduled', 'account-deletion-cancelled', 'account-deleted'];
-  expect((await matches(html, '#toc a')).map(({ href }) => href)).toEqual(sections.map((section) => `#${section}`));
   expect(await matches(html, '#content-area details')).toHaveLength(0);
-  const previews = await matches(html, '#content-area [data-sourcey-module] iframe[title]:not([scrolling])');
+  // Each tab holds the template's fields table, its variables table, and its preview.
+  expect(await matches(html, '#content-area [role="tabpanel"]')).toHaveLength(emailTemplates.length);
+  expect(await matches(html, '#content-area [role="tabpanel"] table')).toHaveLength(emailTemplates.length * 2);
+  const previews = await matches(html, '#content-area [role="tabpanel"] [data-sourcey-module] iframe[title]:not([scrolling])');
   expect(previews.map(({ src }) => src)).toEqual(emailTemplates.map((alias) => `/notify/email-templates/${alias}.html`));
-  expect(html).not.toContain('INVITER_NAME');
-  expect(html).not.toContain('DISPLAY_NAME');
   for (const { src } of previews) {
     const email = await Bun.file(new URL(src.slice(1), output)).text();
     expect(email).toContain('https://keysy.net/email/keysy-logo.png');

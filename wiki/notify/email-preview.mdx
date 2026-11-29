@@ -1,15 +1,27 @@
 ---
 title: "Email preview"
-description: "HTML previews of the Resend templates used by Keysy."
+description: "Fields and HTML previews of the Resend templates used by Keysy."
 ---
 
-These previews render Resend templates with sample values.
+Each tab shows one Resend template: its fields, its variables, and a preview with sample values.
+An email request names the template alias and fills its variables. The template sets the sender and the subject.
 
-## Organization invitation
+<Tabs>
 
-Resend alias `invitation`.
+<Tab title="Organization invitation">
 
-**Subject:** Unset in Resend
+| Field | Value |
+| --- | --- |
+| Alias | `invitation` |
+| From | `Keysy <notifications@mail.keysy.net>` |
+| Subject | `{{{INVITER_NAME}}} invited you to {{{ORG_NAME}}}` |
+
+| Variable | Value |
+| --- | --- |
+| `ORG_NAME` | The organization name. |
+| `INVITER_NAME` | The display name of the member who sent or resent the invitation. |
+| `INVITATION_URL` | The invitation link in the web app. |
+| `EXPIRY_DATE` | The date the invitation expires, in UTC. |
 
 <EmailTemplatePreview>
 
@@ -17,11 +29,20 @@ Resend alias `invitation`.
 
 </EmailTemplatePreview>
 
-## Account deletion scheduled
+</Tab>
 
-Resend alias `deletion-scheduled`.
+<Tab title="Deletion scheduled">
 
-**Subject:** Your Keysy account is scheduled for deletion
+| Field | Value |
+| --- | --- |
+| Alias | `deletion-scheduled` |
+| From | `Keysy <notifications@mail.keysy.net>` |
+| Subject | Your Keysy account is scheduled for deletion |
+
+| Variable | Value |
+| --- | --- |
+| `DISPLAY_NAME` | The account's display name. |
+| `PURGE_DATE` | The date Keysy permanently deletes the account, in UTC. |
 
 <EmailTemplatePreview>
 
@@ -29,11 +50,19 @@ Resend alias `deletion-scheduled`.
 
 </EmailTemplatePreview>
 
-## Account deletion cancelled
+</Tab>
 
-Resend alias `deletion-cancelled`.
+<Tab title="Deletion cancelled">
 
-**Subject:** Your Keysy account deletion is cancelled
+| Field | Value |
+| --- | --- |
+| Alias | `deletion-cancelled` |
+| From | `Keysy <notifications@mail.keysy.net>` |
+| Subject | Your Keysy account deletion is cancelled |
+
+| Variable | Value |
+| --- | --- |
+| `DISPLAY_NAME` | The account's display name. |
 
 <EmailTemplatePreview>
 
@@ -41,14 +70,26 @@ Resend alias `deletion-cancelled`.
 
 </EmailTemplatePreview>
 
-## Account deleted
+</Tab>
 
-Resend alias `account-deleted`.
+<Tab title="Account deleted">
 
-**Subject:** Your Keysy account is deleted
+| Field | Value |
+| --- | --- |
+| Alias | `account-deleted` |
+| From | `Keysy <notifications@mail.keysy.net>` |
+| Subject | Your Keysy account is deleted |
+
+| Variable | Value |
+| --- | --- |
+| `DISPLAY_NAME` | The account's display name. |
 
 <EmailTemplatePreview>
 
 <iframe src="/notify/email-templates/account-deleted.html" title="Account deleted email" width="100%" height="340"></iframe>
 
 </EmailTemplatePreview>
+
+</Tab>
+
+</Tabs>
