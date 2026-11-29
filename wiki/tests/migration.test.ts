@@ -80,6 +80,8 @@ test('Notify navigation opens all four email previews and redirects the former e
     const email = await Bun.file(new URL(src.slice(1), output)).text();
     expect(email).toContain('https://keysy.net/email/keysy-logo.png');
     expect(email).not.toContain('{{{');
+    // A link would navigate the preview iframe away from the email.
+    expect(email).not.toMatch(/<a\b[^>]*\bhref=/);
   }
   const redirects = await Bun.file(new URL('_redirects', output)).text();
   expect(redirects).toContain('/notify/endpoints /notify/overview 301');
