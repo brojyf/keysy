@@ -1,12 +1,19 @@
 package invitation
 
-import "context"
+import (
+	"context"
+	"errors"
+)
+
+var ErrInvitationChanged = errors.New("invitation status changed")
 
 // Cancel deletes a pending or expired invitation. The Owner cancels any invitation;
 // Admins cancel only Developer invitations. No email is sent.
-// The caller read takes no lock, as in ChangeRole. The role check is part of the DELETE,
-// so a concurrent role change finishes first and the check reads the current row.
-func (s Store) Cancel(ctx context.Context, callerID, orgID, invitationID string) error {
+// status is the status the caller saw ("pending" or "expired"). A renewal keeps the invitation ID,
+// so the DELETE also checks the status: a delete meant for an expired invitation never removes a renewed one.
+// The caller read takes no lock, as in ChangeRole. The role and status checks are part of the DELETE,
+// so a concurrent role change or renewal finishes first and the checks read the current row.
+func (s Store) Cancel(ctx context.Context, callerID, orgID, invitationID, status string) error {
 	db := s.DB.WithContext(ctx)
 	var caller struct{ Role string }
 	if err := db.Raw(`SELECT members.role FROM public.members AS members
@@ -19,7 +26,9 @@ func (s Store) Cancel(ctx context.Context, callerID, orgID, invitationID string)
 	}
 	if caller.Role != "developer" {
 		deleted := db.Exec(`DELETE FROM public.invitations
-			WHERE id = ? AND org_id = ? AND (? OR role = 'developer')`, invitationID, orgID, caller.Role == "owner")
+			WHERE id = ? AND org_id = ? AND (? OR role = 'developer')
+			AND (started_at + make_interval(hours => ?) <= now()) = ?`,
+			invitationID, orgID, caller.Role == "owner", expiryHours, status == "expired")
 		if deleted.Error != nil {
 			return deleted.Error
 		}
@@ -27,14 +36,17 @@ func (s Store) Cancel(ctx context.Context, callerID, orgID, invitationID string)
 			return nil
 		}
 	}
-	// Nothing was deleted: a missing invitation returns 404 before 403 for every caller.
-	var exists bool
-	if err := db.Raw(`SELECT EXISTS (SELECT 1 FROM public.invitations WHERE id = ? AND org_id = ?)`,
-		invitationID, orgID).Scan(&exists).Error; err != nil {
+	// Nothing was deleted: a missing invitation returns 404 before 403, and 403 before a changed status.
+	var current struct{ Role string }
+	if err := db.Raw(`SELECT role FROM public.invitations WHERE id = ? AND org_id = ?`,
+		invitationID, orgID).Scan(&current).Error; err != nil {
 		return err
 	}
-	if !exists {
+	if current.Role == "" {
 		return ErrInvitationNotFound
 	}
-	return ErrForbidden
+	if caller.Role == "developer" || caller.Role == "admin" && current.Role != "developer" {
+		return ErrForbidden
+	}
+	return ErrInvitationChanged
 }

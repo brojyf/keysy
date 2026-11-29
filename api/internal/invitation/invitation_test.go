@@ -371,10 +371,10 @@ func TestResend(t *testing.T) {
 	}
 }
 
-type cancelStore func(context.Context, string, string, string) error
+type cancelStore func(context.Context, string, string, string, string) error
 
-func (cancel cancelStore) Cancel(ctx context.Context, callerID, orgID, invitationID string) error {
-	return cancel(ctx, callerID, orgID, invitationID)
+func (cancel cancelStore) Cancel(ctx context.Context, callerID, orgID, invitationID, status string) error {
+	return cancel(ctx, callerID, orgID, invitationID, status)
 }
 
 func TestCancel(t *testing.T) {
@@ -389,14 +389,19 @@ func TestCancel(t *testing.T) {
 		status                                       int
 	}{
 		{name: "cancelled", status: 204},
+		{name: "pending", query: "?status=pending", status: 204},
 		{name: "invalid org ID", orgID: "not-a-uuid", status: 400, code: "INVALID_REQUEST"},
 		{name: "invalid invitation ID", invitationID: "not-a-uuid", status: 400, code: "INVALID_REQUEST"},
-		{name: "query", query: "?force=true", status: 400, code: "INVALID_REQUEST"},
+		{name: "no status", query: "?", status: 400, code: "INVALID_REQUEST"},
+		{name: "unknown status", query: "?status=accepted", status: 400, code: "INVALID_REQUEST"},
+		{name: "two statuses", query: "?status=expired&status=pending", status: 400, code: "INVALID_REQUEST"},
+		{name: "other query", query: "?status=expired&force=true", status: 400, code: "INVALID_REQUEST"},
 		{name: "body", body: `{}`, status: 400, code: "INVALID_REQUEST"},
 		{name: "chunked", chunked: true, status: 400, code: "INVALID_REQUEST"},
 		{name: "not a member", storeErr: ErrOrgNotFound, status: 404, code: "ORG_NOT_FOUND"},
 		{name: "missing invitation", storeErr: ErrInvitationNotFound, status: 404, code: "INVITATION_NOT_FOUND"},
 		{name: "forbidden", storeErr: ErrForbidden, status: 403, code: "INVITATION_FORBIDDEN"},
+		{name: "status changed", storeErr: ErrInvitationChanged, status: 409, code: "INVITATION_CHANGED"},
 		{name: "database error", storeErr: errors.New("private database details"), status: 500, code: "INTERNAL_ERROR"},
 		{name: "canceled", cancel: true},
 	} {
@@ -404,10 +409,14 @@ func TestCancel(t *testing.T) {
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
 			called := false
-			store := cancelStore(func(got context.Context, callerID, gotOrgID, gotInvitationID string) error {
+			query, wantStatus := tc.query, "pending"
+			if query == "" {
+				query, wantStatus = "?status=expired", "expired"
+			}
+			store := cancelStore(func(got context.Context, callerID, gotOrgID, gotInvitationID, gotStatus string) error {
 				called = true
-				if got != ctx || callerID != "user-123" || gotOrgID != orgID || gotInvitationID != invitationID {
-					t.Fatalf("lost request context, caller, org, or invitation: %q %q %q", callerID, gotOrgID, gotInvitationID)
+				if got != ctx || callerID != "user-123" || gotOrgID != orgID || gotInvitationID != invitationID || gotStatus != wantStatus {
+					t.Fatalf("lost request context, caller, org, invitation, or status: %q %q %q %q", callerID, gotOrgID, gotInvitationID, gotStatus)
 				}
 				if tc.cancel {
 					cancel()
@@ -425,7 +434,7 @@ func TestCancel(t *testing.T) {
 			r := gin.New()
 			r.Use(func(c *gin.Context) { c.Set("user_id", "user-123") })
 			r.DELETE("/v0/orgs/:orgId/invitations/:invitationId", Cancel(store))
-			req := httptest.NewRequest(http.MethodDelete, "/v0/orgs/"+org+"/invitations/"+invitation+tc.query, strings.NewReader(tc.body)).WithContext(ctx)
+			req := httptest.NewRequest(http.MethodDelete, "/v0/orgs/"+org+"/invitations/"+invitation+query, strings.NewReader(tc.body)).WithContext(ctx)
 			if tc.chunked {
 				req.ContentLength = -1
 				req.TransferEncoding = []string{"chunked"}
