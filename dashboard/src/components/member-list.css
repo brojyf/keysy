@@ -26,7 +26,7 @@
 }
 
 .invitation-status-pending {
-  background: var(--color-soft);
+  background: var(--color-line);
   color: var(--color-muted);
 }
 
