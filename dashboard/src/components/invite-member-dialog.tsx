@@ -107,8 +107,13 @@ export default function InviteMemberDialog({ ref, owner }: { ref: Ref<HTMLDialog
             <input
               id={emailId}
               className="account-name"
-              type="email"
+              // type="text": Safari ignores autocomplete="off" on type="email" and offers the user's own addresses.
+              // WebKit turns off autocorrect and autocapitalize only for type="email", so set them here.
+              type="text"
+              inputMode="email"
               autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="none"
               value={email}
               disabled={pending}
               aria-invalid={inlineError ? true : undefined}
