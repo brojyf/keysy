@@ -37,6 +37,7 @@ func TestNewRegistersEveryRoute(t *testing.T) {
 		"PATCH /v0/me",
 		"PATCH /v0/orgs/:orgId",
 		"PATCH /v0/orgs/:orgId/invitations/:invitationId",
+		"POST /v0/invitations/:invitationId/accept",
 		"POST /v0/me/cancel-deletion",
 		"POST /v0/orgs",
 		"POST /v0/orgs/:orgId/invitations",
