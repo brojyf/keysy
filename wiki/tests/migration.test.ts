@@ -71,10 +71,15 @@ test('Notify navigation opens one tab per email template and redirects the forme
   ]);
   expect(await matches(html, '#content-area details')).toHaveLength(0);
   // Each tab holds the template's fields table, its variables table, and its preview.
-  expect(await matches(html, '#content-area [role="tabpanel"]')).toHaveLength(emailTemplates.length);
-  expect(await matches(html, '#content-area [role="tabpanel"] table')).toHaveLength(emailTemplates.length * 2);
-  const previews = await matches(html, '#content-area [role="tabpanel"] [data-sourcey-module] iframe[title]:not([scrolling])');
-  expect(previews.map(({ src }) => src)).toEqual(emailTemplates.map((alias) => `/notify/email-templates/${alias}.html`));
+  const panel = '#content-area [role="tabpanel"]';
+  const preview = '[data-sourcey-module] iframe[title]:not([scrolling])';
+  expect(await matches(html, panel)).toHaveLength(emailTemplates.length);
+  for (const [index, alias] of emailTemplates.entries()) {
+    const tab = `${panel}[data-tab-index="${index}"]`;
+    expect(await matches(html, `${tab} table`)).toHaveLength(2);
+    expect((await matches(html, `${tab} ${preview}`)).map(({ src }) => src)).toEqual([`/notify/email-templates/${alias}.html`]);
+  }
+  const previews = await matches(html, `${panel} ${preview}`);
   for (const { src } of previews) {
     const email = await Bun.file(new URL(src.slice(1), output)).text();
     expect(email).toContain('https://keysy.net/email/keysy-logo.png');
