@@ -34,9 +34,11 @@ func TestNewRegistersEveryRoute(t *testing.T) {
 		"GET /v0/orgs/:orgId/members",
 		"PATCH /v0/me",
 		"PATCH /v0/orgs/:orgId",
+		"PATCH /v0/orgs/:orgId/invitations/:invitationId",
 		"POST /v0/me/cancel-deletion",
 		"POST /v0/orgs",
 		"POST /v0/orgs/:orgId/invitations",
+		"POST /v0/orgs/:orgId/invitations/:invitationId/resend",
 		"POST /v0/orgs/:orgId/leave",
 	}
 	var got []string

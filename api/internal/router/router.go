@@ -66,5 +66,7 @@ func New(d Deps) *gin.Engine {
 	v0.POST("/orgs/:orgId/leave", member.Leave(members))
 	v0.GET("/orgs/:orgId/invitations", invitation.List(invitations))
 	v0.POST("/orgs/:orgId/invitations", invitation.Create(invitations))
+	v0.PATCH("/orgs/:orgId/invitations/:invitationId", invitation.ChangeRole(invitations))
+	v0.POST("/orgs/:orgId/invitations/:invitationId/resend", invitation.Resend(invitations))
 	return router
 }
