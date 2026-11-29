@@ -5,6 +5,7 @@ import (
 	"log/slog"
 
 	"github.com/brojyf/keysy/api/internal/health"
+	"github.com/brojyf/keysy/api/internal/inbox"
 	"github.com/brojyf/keysy/api/internal/invitation"
 	"github.com/brojyf/keysy/api/internal/me"
 	"github.com/brojyf/keysy/api/internal/member"
@@ -55,6 +56,7 @@ func New(d Deps) *gin.Engine {
 	v0.PATCH("/me", me.Patch(profiles))
 	v0.DELETE("/me", me.Delete(profiles))
 	v0.POST("/me/cancel-deletion", me.CancelDeletion(profiles))
+	v0.GET("/me/inbox", inbox.List(invitations))
 	v0.GET("/me/sessions", session.List(sessions))
 	v0.DELETE("/me/sessions/:sessionId", session.Revoke(sessions))
 	v0.GET("/orgs", org.List(orgs))

@@ -37,6 +37,10 @@ Permanent resource cleanup is tracked in
 [issue #120](https://github.com/brojyf/keysy/issues/120).
 All org routes reject query strings; GET and DELETE also reject request bodies.
 
+`GET /v0/me/inbox` returns pending invitations for the current user, newest first.
+It returns an empty array while account deletion is pending. There is no pagination.
+The route rejects query strings and request bodies.
+
 `GET /v0/me/sessions` returns an array of `{id, client, device, lastUsedAt, current}`
 for the current user's unexpired sessions in `auth.sessions`, newest first.
 `client` is always `web`. `device` is `<Browser> on <OS>` from the user agent,

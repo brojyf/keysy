@@ -167,6 +167,42 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /v0/me/inbox:
+    get:
+      tags: [Account]
+      security:
+        - accessCookie: []
+      operationId: listMyInbox
+      summary: List the signed-in user's inbox
+      description: Returns pending invitations only, newest first, with no pagination. Returns an empty array while account deletion is pending. Clients must ignore item types they do not know.
+      responses:
+        '200':
+          description: The signed-in user's actionable inbox items.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Access-Control-Allow-Origin:
+              $ref: '#/components/headers/AllowOrigin'
+            Access-Control-Allow-Credentials:
+              $ref: '#/components/headers/AllowCredentials'
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InboxItem'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/InvalidOrigin'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /v0/me/sessions:
     get:
       tags: [Account]
@@ -1069,6 +1105,38 @@ components:
           type: string
           format: date-time
           description: Present only while an account deletion is pending. The account is permanently deleted after this time.
+    InboxItem:
+      description: "An actionable item in the signed-in user's inbox; `type` names the object that holds the item."
+      oneOf:
+        - $ref: '#/components/schemas/InboxInvitationItem'
+      discriminator:
+        propertyName: type
+        mapping:
+          invitation: '#/components/schemas/InboxInvitationItem'
+    InboxInvitationItem:
+      type: object
+      required: [type, invitation]
+      properties:
+        type:
+          type: string
+          enum: [invitation]
+        invitation:
+          $ref: '#/components/schemas/InboxInvitation'
+    InboxInvitation:
+      type: object
+      required: [id, orgName, role, invitedByEmail]
+      properties:
+        id:
+          type: string
+          format: uuid
+        orgName:
+          type: string
+        role:
+          type: string
+          enum: [admin, developer]
+        invitedByEmail:
+          type: string
+          format: email
     Session:
       type: object
       description: An active Supabase Auth session of the signed-in user.
