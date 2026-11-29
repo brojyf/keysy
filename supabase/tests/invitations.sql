@@ -21,6 +21,10 @@ begin
     'Invitations must enable RLS';
   assert (select bool_and(last_sent_at is not null) from public.invitations),
     'The first send must set last_sent_at';
+  assert exists (select from pg_index
+    join pg_attribute on attrelid = indrelid and attnum = indkey[0]
+    where indrelid = 'public.invitations'::regclass and attname = 'email'),
+    'Invitee lookups need an index that starts with email';
   assert (select invitation_window_sends = 0 and invitation_window_started_at is null
     from public.orgs where id = '60000000-0000-0000-0000-000000000001'),
     'A new org must start without an invitation window';
