@@ -107,7 +107,9 @@ export default function InviteMemberDialog({ ref, owner }: { ref: Ref<HTMLDialog
             <input
               id={emailId}
               className="account-name"
-              type="email"
+              // type="text": Safari ignores autocomplete="off" on type="email" and offers the user's own addresses.
+              type="text"
+              inputMode="email"
               autoComplete="off"
               value={email}
               disabled={pending}
