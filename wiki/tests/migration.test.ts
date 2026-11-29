@@ -4,6 +4,12 @@ import config from '../sourcey.config';
 
 const output = new URL('../dist/', import.meta.url);
 const stylesheet = await Bun.file(new URL('../style.css', import.meta.url)).text();
+const emailTemplates = [
+  ['invitation', 'Organization invitation'],
+  ['deletion-scheduled', 'Deletion scheduled'],
+  ['deletion-cancelled', 'Deletion cancelled'],
+  ['account-deleted', 'Account deleted'],
+];
 const routes = [
   ['index', 'Introduction'],
   ['prd', 'PRD'],
@@ -16,7 +22,7 @@ const routes = [
   ['api', 'Keysy API'],
   ['auth', 'Keysy Auth API'],
   ['notify/overview', 'Introduction'],
-  ['notify/email-preview', 'Email preview'],
+  ...emailTemplates.map(([alias, title]) => [`notify/templates/${alias}`, title]),
   ['audit/overview', 'Introduction'],
   ['cli/overview', 'Introduction'],
   ['cli/endpoints', 'Endpoint overview'],
@@ -48,7 +54,6 @@ test('the public origin is the confirmed documentation domain', () => {
 
 // API and Auth publish one page per operation and model beside their overviews.
 const referencePage = /^(api|auth)\/(operations|models)\//;
-const emailTemplates = ['invitation', 'deletion-scheduled', 'deletion-cancelled', 'account-deleted'];
 
 async function operationCount(spec: 'api' | 'auth', includeOptions = true) {
   const yaml = await Bun.file(new URL(`../../openapi/${spec}.yaml`, import.meta.url)).text();
@@ -64,31 +69,41 @@ for (const [service, model] of [['api', 'me'], ['auth', 'error']]) {
   });
 }
 
-test('Notify navigation opens one tab per email template and redirects the former endpoints page', async () => {
-  const html = await Bun.file(new URL('notify/email-preview.html', output)).text();
-  expect((await matches(html, '#sidebar nav[aria-label="Notify"] a')).map(({ href }) => href)).toEqual([
-    '/notify/overview', '/notify/email-preview',
-  ]);
-  expect(await matches(html, '#content-area details')).toHaveLength(0);
-  // Each tab holds the template's fields table, its variables table, and its preview.
-  const panel = '#content-area [role="tabpanel"]';
-  const preview = '[data-sourcey-module] iframe[title]:not([scrolling])';
-  expect(await matches(html, panel)).toHaveLength(emailTemplates.length);
-  for (const [index, alias] of emailTemplates.entries()) {
-    const tab = `${panel}[data-tab-index="${index}"]`;
-    expect(await matches(html, `${tab} table`)).toHaveLength(2);
-    expect((await matches(html, `${tab} ${preview}`)).map(({ src }) => src)).toEqual([`/notify/email-templates/${alias}.html`]);
+test('Notify lists each email template in the sidebar and marks the current page', async () => {
+  const sidebar = '#sidebar nav[aria-label="Notify"]';
+  const links = ['/notify/overview', ...emailTemplates.map(([alias]) => `/notify/templates/${alias}`)];
+  for (const link of links) {
+    const html = await Bun.file(new URL(`${link.slice(1)}.html`, output)).text();
+    expect((await matches(html, `${sidebar} a`)).map(({ href }) => href)).toEqual(links);
+    expect((await matches(html, `${sidebar} a[aria-current="page"]`)).map(({ href }) => href)).toEqual([link]);
   }
-  const previews = await matches(html, `${panel} ${preview}`);
-  for (const { src } of previews) {
+});
+
+test('each Notify template page shows its own fields, variables, and email preview without tabs', async () => {
+  for (const [alias] of emailTemplates) {
+    const html = await Bun.file(new URL(`notify/templates/${alias}.html`, output)).text();
+    expect(await matches(html, '#content-area [role="tablist"]')).toHaveLength(0);
+    expect(await matches(html, '#content-area table')).toHaveLength(2);
+    const src = `/notify/email-templates/${alias}.html`;
+    expect((await matches(html, '#content-area [data-sourcey-module] iframe[title]:not([scrolling])')).map((iframe) => iframe.src)).toEqual([src]);
     const email = await Bun.file(new URL(src.slice(1), output)).text();
     expect(email).toContain('https://keysy.net/email/keysy-logo.png');
     expect(email).not.toContain('{{{');
     // A link would navigate the preview iframe away from the email.
     expect(email).not.toMatch(/<a\b[^>]*\bhref=/);
   }
+});
+
+test('Notify redirects its former endpoints and email preview pages', async () => {
   const redirects = await Bun.file(new URL('_redirects', output)).text();
   expect(redirects).toContain('/notify/endpoints /notify/overview 301');
+  expect(redirects).toContain('/notify/email-preview /notify/templates/invitation 301');
+});
+
+test('the former Notify Markdown page links to all four template exports', async () => {
+  const markdown = await Bun.file(new URL('notify/email-preview.md', output)).text();
+  const links = [...markdown.matchAll(/\]\(([^)]+)\)/g)].map(([, href]) => href);
+  expect(links).toEqual(emailTemplates.map(([alias]) => `/notify/templates/${alias}.md`));
 });
 
 test('the sitemap uses absolute URLs on the documentation domain', async () => {
@@ -105,8 +120,8 @@ test('only documentation pages and declared HTML assets are published', async ()
   expect(files.filter((file) => !referencePage.test(file)).sort()).toEqual([
     ...routes.map(([route]) => `${route}.html`),
     'architecture/system-architecture.html', 'architecture/system-architecture-vertical.html', '404.html',
-    'notify/endpoints/index.html',
-    ...emailTemplates.map((alias) => `notify/email-templates/${alias}.html`),
+    'notify/endpoints/index.html', 'notify/email-preview/index.html',
+    ...emailTemplates.map(([alias]) => `notify/email-templates/${alias}.html`),
   ].sort());
   for (const spec of ['api', 'auth'] as const) {
     expect(files.filter((file) => file.startsWith(`${spec}/operations/`))).toHaveLength(await operationCount(spec));

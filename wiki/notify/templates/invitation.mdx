@@ -1,0 +1,23 @@
+---
+title: "Organization invitation"
+description: "Fields, variables, and preview of the organization invitation email."
+---
+
+| Field | Value |
+| --- | --- |
+| Alias | `invitation` |
+| From | `Keysy <notifications@mail.keysy.net>` |
+| Subject | `{{{INVITER_NAME}}} invited you to {{{ORG_NAME}}}` |
+
+| Variable | Value |
+| --- | --- |
+| `ORG_NAME` | The organization name. |
+| `INVITER_NAME` | The display name of the member who sent or resent the invitation. |
+| `INVITATION_URL` | The invitation link in the web app. |
+| `EXPIRY_DATE` | The date the invitation expires, in UTC. |
+
+<EmailTemplatePreview>
+
+<iframe src="/notify/email-templates/invitation.html" title="Organization invitation email" width="100%" height="480"></iframe>
+
+</EmailTemplatePreview>

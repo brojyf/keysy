@@ -37,7 +37,10 @@ export default defineConfig({
   codeSamples: ['curl'],
   publicDir: './public',
   prettyUrls: 'strip',
-  redirects: { '/notify/endpoints': '/notify/overview' },
+  redirects: {
+    '/notify/endpoints': '/notify/overview',
+    '/notify/email-preview': '/notify/templates/invitation',
+  },
   components: { ArchitectureDiagram: architectureDiagram, EmailTemplatePreview: emailTemplatePreview, ThemedImage: themedImage },
   theme: {
     name: 'default',
@@ -84,7 +87,10 @@ export default defineConfig({
           slugs: 'file',
           groups: [
             { group: 'General', pages: ['overview'] },
-            { group: 'Email templates', pages: ['email-preview'] },
+            {
+              group: 'Email templates',
+              pages: ['templates/invitation', 'templates/deletion-scheduled', 'templates/deletion-cancelled', 'templates/account-deleted'],
+            },
           ],
         }),
       },
