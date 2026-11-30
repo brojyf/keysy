@@ -8,6 +8,7 @@ import SessionGate from '../src/components/session-gate'
 import { Route as signInRoute } from '../src/routes/signin'
 import { Route as accountDeletedRoute } from '../src/routes/account-deleted'
 import { Route as rootRoute } from '../src/routes/__root'
+import { Route as landingRoute } from '../src/routes/index'
 import { Route as generalRoute } from '../src/routes/account/index'
 import * as secretsPage from '../src/routes/secrets'
 import * as servicesPage from '../src/routes/services'
@@ -805,6 +806,29 @@ function setOrganizationName(value: string) {
 function submitOrganization() {
   container.querySelector('dialog[open] form')!.dispatchEvent(new browser.Event('submit', { bubbles: true, cancelable: true }))
 }
+
+test('a stored invitation survives the signed-in landing redirects', async () => {
+  browser.sessionStorage.setItem('keysy-invitation-link', 'invite-1')
+  const invitationRequest = mock(() => Promise.resolve(Response.json({ id: 'invite-1', orgName: 'acme', role: 'developer', invitedByEmail: 'sender@example.com' })))
+  sessionRequest.mockImplementation((url: string) => url.endsWith('/v0/invitations/invite-1') ? invitationRequest() : Promise.resolve(Response.json(validUser)))
+  try {
+    landingRoute.options.beforeLoad!({} as never)
+    throw new Error('Expected a redirect')
+  } catch (error) {
+    expect((error as { options: object }).options).toMatchObject({ to: '/secrets', replace: true })
+  }
+  currentPathname = '/secrets'
+  await renderSessionGate()
+  await settleOrganizationRequests()
+  expect(router.replace).toHaveBeenCalledWith('/orgs/org-id/secrets')
+  expect(browser.sessionStorage.getItem('keysy-invitation-link')).toBe('invite-1')
+  currentPathname = '/orgs/org-id/secrets'
+  await renderSessionGate()
+  await settleOrganizationRequests()
+  expect(invitationRequest).toHaveBeenCalledTimes(1)
+  expect(container.textContent).toContain('This is the Secrets page.')
+  expect(container.querySelector('dialog[open]')?.textContent).toContain('Join acme')
+})
 
 test('checks organizations after the user with credentials and a combined signal', async () => {
   currentPathname = '/secrets'
