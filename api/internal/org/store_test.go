@@ -124,20 +124,34 @@ func TestStoreCanceledContext(t *testing.T) {
 }
 
 func TestStoreDelete(t *testing.T) {
-	for _, scenario := range []string{"owner", "not owner or missing", "database error"} {
+	for _, scenario := range []string{"owner", "not owner or missing", "lock error", "database error", "commit error"} {
 		t.Run(scenario, func(t *testing.T) {
 			store, mock := testStore(t)
 			failure := errors.New("database unavailable")
-			exec := mock.ExpectExec(`DELETE FROM public.orgs AS orgs WHERE orgs.id = $1 AND EXISTS (SELECT 1 FROM public.members AS members WHERE members.org_id = orgs.id AND members.user_id = $2 AND members.role = 'owner')`).WithArgs("org-123", "user-123")
-			if scenario == "database error" {
-				exec.WillReturnError(failure)
-			} else if scenario == "owner" {
-				exec.WillReturnResult(sqlmock.NewResult(0, 1))
+			mock.ExpectBegin()
+			lock := mock.ExpectExec(`SELECT 1 FROM public.orgs WHERE id = $1 FOR UPDATE`).WithArgs("org-123")
+			if scenario == "lock error" {
+				lock.WillReturnError(failure)
+				mock.ExpectRollback()
 			} else {
-				exec.WillReturnResult(sqlmock.NewResult(0, 0))
+				lock.WillReturnResult(sqlmock.NewResult(0, 1))
+				exec := mock.ExpectExec(`DELETE FROM public.orgs AS orgs WHERE orgs.id = $1 AND EXISTS (SELECT 1 FROM public.members AS members WHERE members.org_id = orgs.id AND members.user_id = $2 AND members.role = 'owner')`).WithArgs("org-123", "user-123")
+				if scenario == "database error" {
+					exec.WillReturnError(failure)
+					mock.ExpectRollback()
+				} else if scenario == "not owner or missing" {
+					exec.WillReturnResult(sqlmock.NewResult(0, 0))
+					mock.ExpectCommit()
+				} else {
+					exec.WillReturnResult(sqlmock.NewResult(0, 1))
+					commit := mock.ExpectCommit()
+					if scenario == "commit error" {
+						commit.WillReturnError(failure)
+					}
+				}
 			}
 			deleted, err := store.Delete(context.Background(), "user-123", "org-123")
-			if scenario == "database error" {
+			if scenario != "owner" && scenario != "not owner or missing" {
 				if !errors.Is(err, failure) || deleted {
 					t.Fatalf("deleted=%v err=%v", deleted, err)
 				}

@@ -345,3 +345,87 @@ func TestChangeRole(t *testing.T) {
 		})
 	}
 }
+
+type ownershipTransferStore func(context.Context, string, string, string) error
+
+func (transfer ownershipTransferStore) TransferOwnership(ctx context.Context, callerID, orgID, targetID string) error {
+	return transfer(ctx, callerID, orgID, targetID)
+}
+
+func TestTransferOwnership(t *testing.T) {
+	const orgID = "20000000-0000-0000-0000-000000000001"
+	const targetID = "30000000-0000-0000-0000-000000000001"
+	for _, tc := range []struct {
+		name, org, query, contentType, body, code string
+		storeErr                                  error
+		called, cancel                            bool
+		status                                    int
+	}{
+		{name: "transferred", body: `{"userId":"30000000-0000-0000-0000-000000000001"}`, called: true, status: 204},
+		{name: "invalid org ID", org: "not-a-uuid", body: `{"userId":"30000000-0000-0000-0000-000000000001"}`, status: 400, code: "INVALID_REQUEST"},
+		{name: "query", query: "?userId=x", body: `{"userId":"30000000-0000-0000-0000-000000000001"}`, status: 400, code: "INVALID_REQUEST"},
+		{name: "not JSON", contentType: "text/plain", body: `{"userId":"30000000-0000-0000-0000-000000000001"}`, status: 415, code: "UNSUPPORTED_MEDIA_TYPE"},
+		{name: "malformed", body: `{"userId":`, status: 400, code: "INVALID_REQUEST"},
+		{name: "empty object", body: `{}`, status: 400, code: "INVALID_REQUEST"},
+		{name: "extra field", body: `{"userId":"30000000-0000-0000-0000-000000000001","role":"owner"}`, status: 400, code: "INVALID_REQUEST"},
+		{name: "wrong field", body: `{"user_id":"30000000-0000-0000-0000-000000000001"}`, status: 400, code: "INVALID_REQUEST"},
+		{name: "null user ID", body: `{"userId":null}`, status: 400, code: "INVALID_REQUEST"},
+		{name: "number user ID", body: `{"userId":1}`, status: 400, code: "INVALID_REQUEST"},
+		{name: "invalid user ID", body: `{"userId":"not-a-uuid"}`, status: 400, code: "INVALID_REQUEST"},
+		{name: "missing org", body: `{"userId":"30000000-0000-0000-0000-000000000001"}`, called: true, storeErr: ErrOrgNotFound, status: 404, code: "ORG_NOT_FOUND"},
+		{name: "missing member", body: `{"userId":"30000000-0000-0000-0000-000000000001"}`, called: true, storeErr: ErrMemberNotFound, status: 404, code: "MEMBER_NOT_FOUND"},
+		{name: "forbidden", body: `{"userId":"30000000-0000-0000-0000-000000000001"}`, called: true, storeErr: ErrTransferForbidden, status: 403, code: "OWNER_TRANSFER_FORBIDDEN"},
+		{name: "deleting", body: `{"userId":"30000000-0000-0000-0000-000000000001"}`, called: true, storeErr: ErrMemberDeleting, status: 409, code: "MEMBER_DELETING"},
+		{name: "database error", body: `{"userId":"30000000-0000-0000-0000-000000000001"}`, called: true, storeErr: errors.New("private database details"), status: 500, code: "INTERNAL_ERROR"},
+		{name: "canceled", body: `{"userId":"30000000-0000-0000-0000-000000000001"}`, called: true, cancel: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			called := false
+			store := ownershipTransferStore(func(got context.Context, caller, org, target string) error {
+				called = true
+				if got != ctx || caller != "user-123" || org != orgID || target != targetID {
+					t.Fatalf("lost request context or IDs: %q %q %q", caller, org, target)
+				}
+				if tc.cancel {
+					cancel()
+					return ctx.Err()
+				}
+				return tc.storeErr
+			})
+			org, contentType := tc.org, tc.contentType
+			if org == "" {
+				org = orgID
+			}
+			if contentType == "" {
+				contentType = "application/json"
+			}
+			r := gin.New()
+			r.Use(func(c *gin.Context) { c.Set("user_id", "user-123") })
+			r.POST("/v0/orgs/:orgId/transfer-ownership", TransferOwnership(store))
+			req := httptest.NewRequest(http.MethodPost, "/v0/orgs/"+org+"/transfer-ownership"+tc.query, strings.NewReader(tc.body)).WithContext(ctx)
+			req.Header.Set("Content-Type", contentType)
+			w := httptest.NewRecorder()
+			r.ServeHTTP(w, req)
+			if w.Header().Get("Cache-Control") != "no-store" {
+				t.Fatal("missing no-store")
+			}
+			if tc.cancel {
+				if !called || w.Body.Len() != 0 || w.Flushed {
+					t.Fatal("handler wrote a canceled response")
+				}
+				return
+			}
+			if w.Code != tc.status || called != tc.called || strings.Contains(w.Body.String(), "private") {
+				t.Fatalf("status=%d called=%v body=%s", w.Code, called, w.Body.String())
+			}
+			if tc.code != "" && !strings.Contains(w.Body.String(), `"code":"`+tc.code+`"`) {
+				t.Fatal(w.Body.String())
+			}
+			if tc.status == 204 && w.Body.Len() != 0 {
+				t.Fatal(w.Body.String())
+			}
+		})
+	}
+}

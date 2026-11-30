@@ -25,6 +25,9 @@ Non-owner callers and the owner target return 403 MEMBER_ROLE_FORBIDDEN; targets
 the same role returns the member unchanged. One transaction locks the target's profile FOR SHARE, the org row, then both member rows in user_id order.
 `POST /v0/orgs/{orgId}/leave` lets admins and developers leave; owners get 409 ORG_OWNER. Missing orgs, non-members, callers scheduled for deletion, and repeat requests return 404 ORG_NOT_FOUND.
 One transaction locks the caller's member row and deletes it without locking the org. A successful leave queues a `member_left` audit event.
+`POST /v0/orgs/{orgId}/transfer-ownership` with `{"userId"}` lets the owner make another member the owner and become an admin; it returns 204.
+Non-owner callers and the caller as target return 403 OWNER_TRANSFER_FORBIDDEN; targets scheduled for deletion return 409 MEMBER_DELETING.
+It takes the role change locks, then demotes the caller before promoting the target, because `members_one_owner_per_org` is checked per statement.
 Owner transfer, role changes, and scope changes must reject members scheduled for deletion: in the write transaction,
 select the target's profile with `deleted_at IS NULL FOR SHARE`, as `POST /v0/orgs` does. Test both orders against
 account deletion.
