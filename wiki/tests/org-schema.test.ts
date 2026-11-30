@@ -14,11 +14,11 @@ test('the implemented schema shows the diagram of the implemented tables', () =>
   }
 });
 
-test('the audit database section shows the diagram of the audit table', async () => {
+test('the audit database section shows the diagram of the audit tables', async () => {
   expect(schema).toContain('## Audit database\n\n<ThemedImage src="/architecture/audit-schema.svg" darkSrc="/architecture/audit-schema-dark.svg" alt="Implemented audit database tables" />\n\n## ERD');
   for (const name of ['audit-schema.svg', 'audit-schema-dark.svg']) {
     const diagram = await Bun.file(new URL(`../public/architecture/${name}`, import.meta.url)).text();
-    for (const column of ['audit_events', 'event_id', 'org_id', 'occurred_at', 'action', 'details', 'actor_email']) {
+    for (const column of ['audit_events', 'event_id', 'org_id', 'occurred_at', 'action', 'details', 'actor_email', 'deleted_orgs']) {
       expect(diagram).toContain(`>${column}</text>`);
     }
   }
