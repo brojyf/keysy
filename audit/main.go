@@ -61,13 +61,16 @@ func main() {
 		}
 	}()
 	consumer.Consumer{Client: client, Store: database, Logger: logger, Backoff: []time.Duration{time.Second, 2 * time.Second, 4 * time.Second}}.Run(ctx)
-	client.Close()
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	// s6 stops the collector 10 s after SIGTERM, so every step shares one 9 s deadline.
+	// Leaving the group and stopping HTTP get at most 6 s, which leaves time to send telemetry.
+	deadline, cancel := context.WithTimeout(context.Background(), 9*time.Second)
 	defer cancel()
-	_ = server.Shutdown(shutdownCtx)
-	telemetryCtx, telemetryCancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer telemetryCancel()
-	if err := shutdown(telemetryCtx); err != nil {
+	stopCtx, stopCancel := context.WithTimeout(deadline, 6*time.Second)
+	defer stopCancel()
+	_ = client.LeaveGroupContext(stopCtx)
+	client.Close()
+	_ = server.Shutdown(stopCtx)
+	if err := shutdown(deadline); err != nil {
 		logger.Warn("telemetry shutdown failed", "error", err)
 	}
 }
