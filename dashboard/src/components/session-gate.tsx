@@ -11,6 +11,7 @@ import { serviceURLs } from '../lib/service-urls'
 import { CurrentUserContext } from './current-user'
 import Rail from './rail'
 import SignOutDialog from './sign-out-dialog'
+import InvitationLinkDialog from './invitation-link-dialog'
 import { openDialog } from '../lib/dialog-controls'
 import Topbar from './topbar'
 import LoadingSkeleton from './loading-skeleton'
@@ -201,6 +202,7 @@ function SessionGateContent({ children }: { children: ReactNode }) {
             </main>
           </div>
         </div>
+        <InvitationLinkDialog />
         <SignOutDialog ref={signOutDialog} status={logoutStatus} onConfirm={logout} />
       </CurrentUserContext.Provider>
     )

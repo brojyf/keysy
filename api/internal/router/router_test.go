@@ -28,6 +28,7 @@ func TestNewRegistersEveryRoute(t *testing.T) {
 		"DELETE /v0/orgs/:orgId/invitations/:invitationId",
 		"DELETE /v0/orgs/:orgId/members/:userId",
 		"GET /health",
+		"GET /v0/invitations/:invitationId",
 		"GET /v0/me",
 		"GET /v0/me/inbox",
 		"GET /v0/me/sessions",

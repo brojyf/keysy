@@ -6,17 +6,21 @@ import { parseOrganizations, type Organization } from './organization'
 export type InboxInvitation = { id: string; orgName: string; role: 'admin' | 'developer'; invitedByEmail: string }
 export type InboxItem = { type: 'invitation'; invitation: InboxInvitation }
 
+export function parseInvitation(value: unknown): InboxInvitation {
+  const invitation = (value ?? {}) as Record<string, unknown>
+  if (typeof invitation.id !== 'string' || !invitation.id || typeof invitation.orgName !== 'string' || !invitation.orgName
+    || typeof invitation.invitedByEmail !== 'string' || !invitation.invitedByEmail
+    || (invitation.role !== 'admin' && invitation.role !== 'developer')) throw new Error('Invalid invitation')
+  return { id: invitation.id, orgName: invitation.orgName, role: invitation.role, invitedByEmail: invitation.invitedByEmail }
+}
+
 export function parseInbox(value: unknown): InboxItem[] {
   if (!Array.isArray(value)) throw new Error('Invalid inbox')
   return value.flatMap((item: unknown) => {
     if (!item || typeof item !== 'object' || typeof (item as Record<string, unknown>).type !== 'string') throw new Error('Invalid inbox item')
     const entry = item as Record<string, unknown>
     if (entry.type !== 'invitation') return []
-    const invitation = (entry.invitation ?? {}) as Record<string, unknown>
-    if (typeof invitation.id !== 'string' || !invitation.id || typeof invitation.orgName !== 'string' || !invitation.orgName
-      || typeof invitation.invitedByEmail !== 'string' || !invitation.invitedByEmail
-      || (invitation.role !== 'admin' && invitation.role !== 'developer')) throw new Error('Invalid invitation')
-    return [{ type: 'invitation' as const, invitation: { id: invitation.id, orgName: invitation.orgName, role: invitation.role, invitedByEmail: invitation.invitedByEmail } }]
+    return [{ type: 'invitation' as const, invitation: parseInvitation(entry.invitation) }]
   })
 }
 

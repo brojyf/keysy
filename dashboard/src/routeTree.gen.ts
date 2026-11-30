@@ -22,6 +22,7 @@ import { Route as SigninRouteImport } from './routes/signin'
 import { Route as AccountIndexRouteImport } from './routes/account/index'
 import { Route as AccountOrganizationsRouteImport } from './routes/account/organizations'
 import { Route as AccountSessionsRouteImport } from './routes/account/sessions'
+import { Route as InvitationsInvitationIdRouteImport } from './routes/invitations.$invitationId'
 import { Route as OrgsOrgIdAuditLogRouteImport } from './routes/orgs/$orgId/audit-log'
 import { Route as OrgsOrgIdMembersRouteImport } from './routes/orgs/$orgId/members'
 import { Route as OrgsOrgIdSecretsRouteImport } from './routes/orgs/$orgId/secrets'
@@ -95,6 +96,11 @@ const AccountSessionsRoute = AccountSessionsRouteImport.update({
   path: '/sessions',
   getParentRoute: () => AccountRoute,
 } as any)
+const InvitationsInvitationIdRoute = InvitationsInvitationIdRouteImport.update({
+  id: '/invitations/$invitationId',
+  path: '/invitations/$invitationId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const OrgsOrgIdAuditLogRoute = OrgsOrgIdAuditLogRouteImport.update({
   id: '/orgs/$orgId/audit-log',
   path: '/orgs/$orgId/audit-log',
@@ -145,6 +151,7 @@ export interface FileRoutesByFullPath {
   '/signin': typeof SigninRoute
   '/account/organizations': typeof AccountOrganizationsRoute
   '/account/sessions': typeof AccountSessionsRoute
+  '/invitations/$invitationId': typeof InvitationsInvitationIdRoute
   '/account/': typeof AccountIndexRoute
   '/orgs/$orgId/audit-log': typeof OrgsOrgIdAuditLogRoute
   '/orgs/$orgId/members': typeof OrgsOrgIdMembersRoute
@@ -166,6 +173,7 @@ export interface FileRoutesByTo {
   '/signin': typeof SigninRoute
   '/account/organizations': typeof AccountOrganizationsRoute
   '/account/sessions': typeof AccountSessionsRoute
+  '/invitations/$invitationId': typeof InvitationsInvitationIdRoute
   '/account': typeof AccountIndexRoute
   '/orgs/$orgId/audit-log': typeof OrgsOrgIdAuditLogRoute
   '/orgs/$orgId/members': typeof OrgsOrgIdMembersRoute
@@ -189,6 +197,7 @@ export interface FileRoutesById {
   '/signin': typeof SigninRoute
   '/account/organizations': typeof AccountOrganizationsRoute
   '/account/sessions': typeof AccountSessionsRoute
+  '/invitations/$invitationId': typeof InvitationsInvitationIdRoute
   '/account/': typeof AccountIndexRoute
   '/orgs/$orgId/audit-log': typeof OrgsOrgIdAuditLogRoute
   '/orgs/$orgId/members': typeof OrgsOrgIdMembersRoute
@@ -213,6 +222,7 @@ export interface FileRouteTypes {
     | '/signin'
     | '/account/organizations'
     | '/account/sessions'
+    | '/invitations/$invitationId'
     | '/account/'
     | '/orgs/$orgId/audit-log'
     | '/orgs/$orgId/members'
@@ -234,6 +244,7 @@ export interface FileRouteTypes {
     | '/signin'
     | '/account/organizations'
     | '/account/sessions'
+    | '/invitations/$invitationId'
     | '/account'
     | '/orgs/$orgId/audit-log'
     | '/orgs/$orgId/members'
@@ -256,6 +267,7 @@ export interface FileRouteTypes {
     | '/signin'
     | '/account/organizations'
     | '/account/sessions'
+    | '/invitations/$invitationId'
     | '/account/'
     | '/orgs/$orgId/audit-log'
     | '/orgs/$orgId/members'
@@ -277,6 +289,7 @@ export interface RootRouteChildren {
   ServicesRoute: typeof ServicesRoute
   SettingsRoute: typeof SettingsRoute
   SigninRoute: typeof SigninRoute
+  InvitationsInvitationIdRoute: typeof InvitationsInvitationIdRoute
   OrgsOrgIdAuditLogRoute: typeof OrgsOrgIdAuditLogRoute
   OrgsOrgIdMembersRoute: typeof OrgsOrgIdMembersRoute
   OrgsOrgIdSecretsRoute: typeof OrgsOrgIdSecretsRoute
@@ -379,6 +392,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AccountSessionsRouteImport
       parentRoute: typeof AccountRoute
     }
+    '/invitations/$invitationId': {
+      id: '/invitations/$invitationId'
+      path: '/invitations/$invitationId'
+      fullPath: '/invitations/$invitationId'
+      preLoaderRoute: typeof InvitationsInvitationIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/orgs/$orgId/audit-log': {
       id: '/orgs/$orgId/audit-log'
       path: '/orgs/$orgId/audit-log'
@@ -457,6 +477,7 @@ const rootRouteChildren: RootRouteChildren = {
   ServicesRoute: ServicesRoute,
   SettingsRoute: SettingsRoute,
   SigninRoute: SigninRoute,
+  InvitationsInvitationIdRoute: InvitationsInvitationIdRoute,
   OrgsOrgIdAuditLogRoute: OrgsOrgIdAuditLogRoute,
   OrgsOrgIdMembersRoute: OrgsOrgIdMembersRoute,
   OrgsOrgIdSecretsRoute: OrgsOrgIdSecretsRoute,
