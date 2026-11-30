@@ -309,6 +309,16 @@ test('changing a member role sends PATCH, updates the row, and refetches', async
   expect(memberRequests()).toEqual(['GET https://api.keysy.net/v0/orgs/org-1/members', 'PATCH https://api.keysy.net/v0/orgs/org-1/members/user-sam', 'GET https://api.keysy.net/v0/orgs/org-1/members'])
 })
 
+test('submitting an unchanged role closes the dialog without a request', async () => {
+  changeRoleAPI(() => Promise.resolve(Response.json(apiMembers[0])))
+  await renderMembers('owner')
+  await openChangeRole()
+  await act(async () => dialogButton('Change role').click())
+  await settleMembers()
+  expect(container.querySelector('dialog[open]')).toBeNull()
+  expect(memberRequests()).toEqual(['GET https://api.keysy.net/v0/orgs/org-1/members'])
+})
+
 test('a role change disables the dialog while pending and updates the cached member before refetch', async () => {
   let finish!: (response: Response) => void
   let finishList!: (response: Response) => void
@@ -344,6 +354,7 @@ for (const status of [403, 404]) test(`a ${status} role change closes the dialog
   await settleMembers()
   await renderMembers('owner', client)
   await openChangeRole()
+  await act(() => memberDialog().querySelector<HTMLInputElement>('input[value="admin"]')!.click())
   await act(async () => dialogButton('Change role').click())
   await settleMembers()
   expect(container.querySelector('dialog[open]')).toBeNull()
@@ -356,6 +367,7 @@ test('a 409 role change keeps the dialog open, explains the deletion, and refetc
   changeRoleAPI(() => Promise.resolve(new Response(null, { status: 409 })))
   await renderMembers('owner')
   await openChangeRole()
+  await act(() => memberDialog().querySelector<HTMLInputElement>('input[value="admin"]')!.click())
   await act(async () => dialogButton('Change role').click())
   await settleMembers()
   expect(memberDialog().open).toBe(true)
@@ -370,6 +382,7 @@ for (const [label, change] of [
   changeRoleAPI(change)
   await renderMembers('owner')
   await openChangeRole()
+  await act(() => memberDialog().querySelector<HTMLInputElement>('input[value="admin"]')!.click())
   await act(async () => dialogButton('Change role').click())
   expect(memberDialog().open).toBe(true)
   expect(memberDialog().querySelector('.dialog-error')?.textContent).toBe('Could not change the role. Try again.')
@@ -379,6 +392,7 @@ test('an expired session during a role change signs out', async () => {
   changeRoleAPI(() => Promise.resolve(new Response(null, { status: 401 })))
   await renderMembers('owner')
   await openChangeRole()
+  await act(() => memberDialog().querySelector<HTMLInputElement>('input[value="admin"]')!.click())
   await act(async () => dialogButton('Change role').click())
   expect(onSignedOut).toHaveBeenCalledTimes(1)
 })

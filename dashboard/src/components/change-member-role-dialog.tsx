@@ -15,7 +15,8 @@ export default function ChangeMemberRoleDialog({ dialogRef, member }: {
   const { user, organization, onSignedOut } = useCurrentUser()
   const changeRole = useChangeMemberRole(user.id, organization?.id ?? '', onSignedOut)
   const formId = useId()
-  const [role, setRole] = useState<InvitationRole>(member.role === 'admin' ? 'admin' : 'developer')
+  const openedRole: InvitationRole = member.role === 'admin' ? 'admin' : 'developer'
+  const [role, setRole] = useState(openedRole)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const mounted = useRef(false)
@@ -25,6 +26,8 @@ export default function ChangeMemberRoleDialog({ dialogRef, member }: {
     event.preventDefault()
     const dialog = dialogRef.current
     if (!dialog || pending || dialog.hasAttribute('data-closing')) return
+    // An unchanged role would write back a role that another tab may have changed since opening.
+    if (role === openedRole) return void closeDialog(dialog)
     setPending(true)
     setError('')
     try {
