@@ -485,6 +485,93 @@ test('an expired session during removal signs out', async () => {
   expect(onSignedOut).toHaveBeenCalledTimes(1)
 })
 
+function transferAPI(transfer: () => Promise<Response>) {
+  let members = apiMembers.map((member) => ({ ...member, role: member.userId === 'user-id' ? 'owner' : member.userId === 'user-alex' ? 'admin' : member.role }))
+  request.mockImplementation((url: string, init: RequestInit = {}) => {
+    if (url === 'https://api.keysy.net/v0/orgs/org-1/members' && !init.method) return Promise.resolve(Response.json(members))
+    if (url === 'https://api.keysy.net/v0/orgs/org-1/transfer-ownership' && init.method === 'POST') return transfer().then((response) => {
+      if (response.status === 204) members = members.map((member) => ({ ...member, role: member.userId === 'user-id' ? 'admin' : member.userId === JSON.parse(init.body as string).userId ? 'owner' : member.role }))
+      return response
+    })
+    if (url === 'https://auth.keysy.net/v0/auth/refresh') return Promise.resolve(new Response(null, { status: 401 }))
+    return Promise.reject(new Error(`Unexpected request ${init.method ?? 'GET'} ${url}`))
+  })
+}
+function transferDialog() { return [...container.querySelectorAll<HTMLDialogElement>('dialog')].find((dialog) => dialog.querySelector('h2')?.textContent?.startsWith('Transfer ownership'))! }
+function transferButton(label: string) { return [...transferDialog().querySelectorAll<HTMLButtonElement>('button')].find((item) => item.textContent === label)! }
+async function openTransfer() {
+  const menu = document.getElementById('member-menu-user-alex')!
+  await act(() => [...menu.querySelectorAll('button')].find((item) => item.textContent === 'Transfer ownership')!.click())
+  expect(transferDialog().open).toBe(true)
+}
+
+test('transferring ownership confirms, posts the member, and refetches with the viewer as an Admin', async () => {
+  let finish!: (response: Response) => void
+  transferAPI(() => new Promise<Response>((resolve) => { finish = resolve }))
+  const client = new QueryClient()
+  client.setQueryData(['organizations', 'user-id'], [{ ...organization, role: 'owner' }])
+  await renderMembers('owner', client)
+  await openTransfer()
+  expect(transferDialog().querySelector('h2')?.textContent).toBe('Transfer ownership to Alex Kim?')
+  expect(document.getElementById(transferDialog().getAttribute('aria-describedby') ?? '')?.textContent).toBe('Alex Kim can rename and delete platform. You stay in platform as an Admin.')
+  expect(transferButton('Transfer ownership').classList.contains('button-danger')).toBe(true)
+  await act(async () => transferButton('Transfer ownership').click())
+  expect([...transferDialog().querySelectorAll('button')].map((item) => [item.textContent, item.disabled])).toEqual([['Cancel', true], ['Transferring...', true]])
+  await act(async () => finish(new Response(null, { status: 204 })))
+  await settleMembers()
+  expect(transferDialog().open).toBe(false)
+  expect(memberRequests()).toEqual(['GET https://api.keysy.net/v0/orgs/org-1/members', 'POST https://api.keysy.net/v0/orgs/org-1/transfer-ownership', 'GET https://api.keysy.net/v0/orgs/org-1/members'])
+  expect(JSON.parse(request.mock.calls[1][1].body)).toEqual({ userId: 'user-alex' })
+  expect(client.getQueryState(['organizations', 'user-id'])?.isInvalidated).toBe(true)
+  // As an Admin, the viewer manages only Developers.
+  expect(rowMenus()).toEqual({ 'More actions for Sam Rivera': ['Remove'] })
+})
+
+test('a 409 transfer keeps the dialog open, explains the deletion, and refetches members', async () => {
+  transferAPI(() => Promise.resolve(new Response(null, { status: 409 })))
+  await renderMembers('owner')
+  await openTransfer()
+  await act(async () => transferButton('Transfer ownership').click())
+  await settleMembers()
+  expect(transferDialog().open).toBe(true)
+  expect(transferDialog().querySelector('.dialog-error')?.textContent).toBe("Alex Kim's account is being deleted. You can only remove them.")
+  expect(memberRequests().filter((item) => item.startsWith('GET '))).toHaveLength(2)
+})
+
+for (const [status, code] of [[404, 'MEMBER_NOT_FOUND'], [403, 'OWNER_TRANSFER_FORBIDDEN']] as const) test(`a ${status} transfer closes the dialog and refetches members`, async () => {
+  transferAPI(() => Promise.resolve(Response.json({ error: { code } }, { status })))
+  await renderMembers('owner')
+  await openTransfer()
+  await act(async () => transferButton('Transfer ownership').click())
+  await settleMembers()
+  expect(transferDialog().open).toBe(false)
+  expect(memberRequests()).toEqual(['GET https://api.keysy.net/v0/orgs/org-1/members', 'POST https://api.keysy.net/v0/orgs/org-1/transfer-ownership', 'GET https://api.keysy.net/v0/orgs/org-1/members'])
+})
+
+for (const [label, transfer] of [
+  ['500', () => Promise.resolve(Response.json({ error: { message: 'Private API detail' } }, { status: 500 }))],
+  ['network error', () => Promise.reject(new Error('Network error'))],
+] as const) test(`a ${label} transfer shows a fixed error and clears it on close`, async () => {
+  transferAPI(transfer)
+  await renderMembers('owner')
+  await openTransfer()
+  await act(async () => transferButton('Transfer ownership').click())
+  expect(transferDialog().open).toBe(true)
+  expect(transferDialog().querySelector('[role="alert"]')?.textContent).toBe('Could not transfer ownership. Try again.')
+  expect([...transferDialog().querySelectorAll('button')].map((item) => item.disabled)).toEqual([false, false])
+  await act(async () => transferButton('Cancel').click())
+  await openTransfer()
+  expect(transferDialog().querySelector('[role="alert"]')).toBeNull()
+})
+
+test('an expired session during a transfer signs out', async () => {
+  transferAPI(() => Promise.resolve(new Response(null, { status: 401 })))
+  await renderMembers('owner')
+  await openTransfer()
+  await act(async () => transferButton('Transfer ownership').click())
+  expect(onSignedOut).toHaveBeenCalledTimes(1)
+})
+
 for (const role of ['owner', 'admin', 'developer'] as const) test(`Members invite button follows ${role} role`, async () => {
   respondWithMembers({ 'user-id': role })
   await renderMembers(role)

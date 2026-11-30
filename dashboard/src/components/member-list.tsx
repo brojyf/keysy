@@ -12,6 +12,7 @@ import { MemberTableSkeleton } from './loading-skeleton'
 import { usePeopleNav } from './people-nav'
 import RemoveMemberDialog from './remove-member-dialog'
 import SettingsLayout from './settings-layout'
+import TransferOwnershipDialog from './transfer-ownership-dialog'
 import { openDialog } from '../lib/dialog-controls'
 import { memberQueryOptions, type Member } from '../lib/member-queries'
 
@@ -23,8 +24,7 @@ function canManage(viewerRole: Member['role'] | undefined, memberRole: Member['r
   return (viewerRole === 'owner' && memberRole !== 'owner') || (viewerRole === 'admin' && memberRole === 'developer')
 }
 
-// Figma People · Members. Transfer ownership does nothing until its API exists.
-// The member page comes later.
+// Figma People · Members. The member page comes later.
 export default function MemberList() {
   const { user, organization, onSignedOut } = useCurrentUser()
   const memberQuery = useQuery({ ...memberQueryOptions(user.id, organization?.id ?? '', onSignedOut), enabled: !!organization })
@@ -32,7 +32,9 @@ export default function MemberList() {
   const dialog = useRef<HTMLDialogElement>(null)
   const inviteDialog = useRef<HTMLDialogElement>(null)
   const roleDialog = useRef<HTMLDialogElement>(null)
+  const transferDialog = useRef<HTMLDialogElement>(null)
   const [removing, setRemoving] = useState<Member>()
+  const [transferring, setTransferring] = useState<Member>()
   const [roleTarget, setRoleTarget] = useState<{ member: Member; opening: number } | null>(null)
   const [query, setQuery] = useState('')
   const [direction, setDirection] = useState<'ascending' | 'descending'>('ascending')
@@ -52,6 +54,12 @@ export default function MemberList() {
     // Render the dialog for this target before opening it.
     flushSync(() => setRemoving(member))
     if (dialog.current) openDialog(dialog.current)
+  }
+
+  function requestTransfer(member: Member) {
+    document.getElementById(`member-menu-${member.userId}`)?.hidePopover()
+    flushSync(() => setTransferring(member))
+    if (transferDialog.current) openDialog(transferDialog.current)
   }
 
   function openInviteDialog() {
@@ -102,7 +110,7 @@ export default function MemberList() {
                           {!deleting && viewerRole === 'owner' && (
                             <>
                               <button className="account-menu-item" type="button" onClick={() => openRoleDialog({ userId, name, email, role, deleting })}>Change role</button>
-                              <button className="account-menu-item" type="button">Transfer ownership</button>
+                              <button className="account-menu-item" type="button" onClick={() => requestTransfer({ userId, name, email, role, deleting })}>Transfer ownership</button>
                               <hr className="account-menu-divider" />
                             </>
                           )}
@@ -120,6 +128,7 @@ export default function MemberList() {
         </div>
       )}
       <RemoveMemberDialog ref={dialog} member={removing} />
+      <TransferOwnershipDialog ref={transferDialog} member={transferring} />
       <InviteMemberDialog ref={inviteDialog} owner={viewerRole === 'owner'} />
       {roleTarget && <ChangeMemberRoleDialog key={`role-${roleTarget.opening}`} dialogRef={roleDialog} member={roleTarget.member} />}
     </SettingsLayout>
