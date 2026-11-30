@@ -124,7 +124,7 @@ func TestStoreCanceledContext(t *testing.T) {
 }
 
 func TestStoreDelete(t *testing.T) {
-	for _, scenario := range []string{"owner", "not owner or missing", "lock error", "database error", "commit error"} {
+	for _, scenario := range []string{"owner", "not owner or missing", "lock error", "database error", "outbox error", "commit error"} {
 		t.Run(scenario, func(t *testing.T) {
 			store, mock := testStore(t)
 			failure := errors.New("database unavailable")
@@ -144,9 +144,19 @@ func TestStoreDelete(t *testing.T) {
 					mock.ExpectCommit()
 				} else {
 					exec.WillReturnResult(sqlmock.NewResult(0, 1))
-					commit := mock.ExpectCommit()
-					if scenario == "commit error" {
-						commit.WillReturnError(failure)
+					if scenario == "outbox error" {
+						mock.ExpectExec(`INSERT INTO public.outbox (type, payload) VALUES ('audit', jsonb_build_object(
+							'org_id', CAST($1 AS text), 'action', 'org_deleted'))`).
+							WithArgs("org-123").WillReturnError(failure)
+						mock.ExpectRollback()
+					} else {
+						mock.ExpectExec(`INSERT INTO public.outbox (type, payload) VALUES ('audit', jsonb_build_object(
+							'org_id', CAST($1 AS text), 'action', 'org_deleted'))`).
+							WithArgs("org-123").WillReturnResult(sqlmock.NewResult(0, 1))
+						commit := mock.ExpectCommit()
+						if scenario == "commit error" {
+							commit.WillReturnError(failure)
+						}
 					}
 				}
 			}

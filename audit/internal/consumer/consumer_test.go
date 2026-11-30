@@ -24,14 +24,25 @@ type fakeStore struct {
 	calls    []Event
 	failures []error
 	signal   chan struct{}
+	deleted  []uuid.UUID
+	skipped  bool
 }
 
-func (s *fakeStore) Insert(_ context.Context, event Event) error {
+func (s *fakeStore) Insert(_ context.Context, event Event) (bool, error) {
 	s.calls = append(s.calls, event)
 	if s.signal != nil {
 		s.signal <- struct{}{}
 	}
 	i := len(s.calls) - 1
+	if i < len(s.failures) {
+		return false, s.failures[i]
+	}
+	return !s.skipped, nil
+}
+
+func (s *fakeStore) DeleteOrg(_ context.Context, id uuid.UUID) error {
+	s.deleted = append(s.deleted, id)
+	i := len(s.deleted) - 1
 	if i < len(s.failures) {
 		return s.failures[i]
 	}
@@ -99,14 +110,16 @@ func TestCancelBackoff(t *testing.T) {
 type stuckStore struct{ calls int }
 
 // Insert blocks on the first call until its context ends, like a locked row or a dead connection.
-func (s *stuckStore) Insert(ctx context.Context, _ Event) error {
+func (s *stuckStore) Insert(ctx context.Context, _ Event) (bool, error) {
 	s.calls++
 	if s.calls == 1 {
 		<-ctx.Done()
-		return ctx.Err()
+		return false, ctx.Err()
 	}
-	return nil
+	return true, nil
 }
+
+func (s *stuckStore) DeleteOrg(context.Context, uuid.UUID) error { return nil }
 
 func TestInsertTimeout(t *testing.T) {
 	var logs bytes.Buffer
@@ -116,5 +129,38 @@ func TestInsertTimeout(t *testing.T) {
 	defer cancel()
 	if !c.handle(ctx, &kgo.Record{Headers: []kgo.RecordHeader{{Key: "id", Value: []byte(eventID)}}, Value: []byte(payload)}) || store.calls != 2 || !strings.Contains(logs.String(), "audit insert failed") {
 		t.Fatalf("calls=%d logs=%s", store.calls, logs.String())
+	}
+}
+
+func TestHandleDeleteAndSkip(t *testing.T) {
+	tests := []struct {
+		name, value, want string
+		failures          []error
+		skipped           bool
+		inserts, deletes  int
+	}{
+		{"delete", `{"org_id":"` + orgID + `","action":"org_deleted"}`, "audit org events deleted", nil, false, 0, 1},
+		{"invalid org", `{"org_id":"bad","action":"org_deleted"}`, "invalid_payload", nil, false, 0, 0},
+		{"delete retry", `{"org_id":"` + orgID + `","action":"org_deleted"}`, "audit org events deleted", []error{errors.New("unavailable"), errors.New("unavailable")}, false, 0, 3},
+		{"skip", payload, "audit event skipped", nil, true, 1, 0},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			var logs bytes.Buffer
+			store := &fakeStore{failures: tc.failures, skipped: tc.skipped}
+			c := Consumer{Store: store, Logger: slog.New(slog.NewJSONHandler(&logs, nil)), Backoff: []time.Duration{time.Microsecond}, InsertTimeout: time.Second}
+			r := &kgo.Record{Headers: []kgo.RecordHeader{{Key: "id", Value: []byte(eventID)}}, Value: []byte(tc.value)}
+			if !c.handle(context.Background(), r) || len(store.calls) != tc.inserts || len(store.deleted) != tc.deletes || !strings.Contains(logs.String(), tc.want) || strings.Contains(logs.String(), email) {
+				t.Fatalf("inserts=%d deletes=%v logs=%s", len(store.calls), store.deleted, logs.String())
+			}
+			if tc.skipped && strings.Contains(logs.String(), "audit event dropped") {
+				t.Fatalf("logs=%s", logs.String())
+			}
+			for _, id := range store.deleted {
+				if id != uuid.MustParse(orgID) {
+					t.Fatalf("deleted org=%s", id)
+				}
+			}
+		})
 	}
 }

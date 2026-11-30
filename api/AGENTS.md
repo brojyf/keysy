@@ -36,7 +36,7 @@ account deletion.
 Each item contains id, email, role, and status. Seven days after started_at, status becomes expired.
 The order is not specified. No invitations returns an empty array. Missing and deleted orgs,
 non-members, and callers with soft-deleted profiles return 404.
-`DELETE /v0/orgs/{orgId}` permanently deletes an org and its memberships only for an owner.
+`DELETE /v0/orgs/{orgId}` permanently deletes an org and its memberships only for an owner. A successful deletion queues an `org_deleted` audit event.
 User accounts and profiles remain. Missing, deleted, and non-owner targets return 404.
 `DATABASE_URL` needs SELECT and UPDATE on `public.profiles`, plus SELECT and
 INSERT on `public.orgs` and `public.members`, UPDATE and DELETE on `public.orgs` and `public.members`, SELECT on `public.invitations`, and
