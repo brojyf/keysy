@@ -152,6 +152,35 @@ func TestStoreChangeRolePostgres(t *testing.T) {
 			t.Fatalf("role %q", role)
 		}
 	})
+	// Remove reads the caller's role under FOR UPDATE, so it sees a demotion committed while it waits.
+	t.Run("admin demotion before member removal", func(t *testing.T) {
+		reset(t)
+		blocker := db.Begin()
+		if err := blocker.Exec("SELECT 1 FROM public.members WHERE org_id = ? AND user_id = ? FOR UPDATE", orgID, adminID).Error; err != nil {
+			blocker.Rollback()
+			t.Fatal(err)
+		}
+		var changeErr, removeErr error
+		var wg sync.WaitGroup
+		wg.Add(2)
+		go func() { defer wg.Done(); _, changeErr = store.ChangeRole(ctx, ownerID, orgID, adminID, "developer") }()
+		waitForLockWaiters(t, db, blocker, 1)
+		go func() { defer wg.Done(); removeErr = store.Remove(ctx, adminID, orgID, devID) }()
+		waitForLockWaiters(t, db, blocker, 2)
+		if err := blocker.Commit().Error; err != nil {
+			t.Fatal(err)
+		}
+		wg.Wait()
+		if changeErr != nil || !errors.Is(removeErr, ErrRemoveForbidden) {
+			t.Fatalf("change=%v remove=%v", changeErr, removeErr)
+		}
+		if role := roleOf(t, orgID, adminID); role != "developer" {
+			t.Fatalf("admin role %q", role)
+		}
+		if role := roleOf(t, orgID, devID); role != "developer" {
+			t.Fatalf("target role %q", role)
+		}
+	})
 	// Org deletion cascades to member rows in its own order, so role changes lock the org row before member rows.
 	// The org deletion queues for the owner's row first, then the role change queues behind the org deletion.
 	t.Run("org deletion and role change at the same time", func(t *testing.T) {
