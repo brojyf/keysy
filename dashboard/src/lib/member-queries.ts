@@ -44,7 +44,12 @@ export function useChangeMemberRole(userID: string, organizationID: string, onSi
         method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role }),
       }).catch(() => { throw new Error(message) })
       if (response.status === 401) { onSignedOut(); return }
-      if (response.status !== 200 && response.status !== 403 && response.status !== 404 && response.status !== 409) throw new Error(message)
+      // The member stays in the list with a Deleting badge, so the dialog explains why the role did not change.
+      if (response.status === 409) {
+        void queryClient.invalidateQueries({ queryKey, exact: true })
+        throw new Error(`${member.name}'s account is being deleted. You can only remove them.`)
+      }
+      if (response.status !== 200 && response.status !== 403 && response.status !== 404) throw new Error(message)
       if (response.status === 200) {
         const changed = await response.json().then((body) => parseMembers([body])[0]).catch(() => null)
         if (changed) queryClient.setQueryData<Member[]>(queryKey, (current) => current?.map((item) => item.userId === changed.userId ? changed : item))

@@ -335,7 +335,7 @@ test('a role change disables the dialog while pending and updates the cached mem
   await act(async () => finishList(Response.json(members.map((member) => member.userId === 'user-sam' ? { ...member, role: 'admin' } : member))))
 })
 
-for (const status of [403, 404, 409]) test(`a ${status} role change closes the dialog and refetches members and organizations`, async () => {
+for (const status of [403, 404]) test(`a ${status} role change closes the dialog and refetches members and organizations`, async () => {
   changeRoleAPI(() => Promise.resolve(new Response(null, { status })))
   const client = new QueryClient()
   const fetchOrganizations = mock(() => Promise.resolve([{ ...organization, role: 'owner' }]))
@@ -350,6 +350,17 @@ for (const status of [403, 404, 409]) test(`a ${status} role change closes the d
   expect(memberRequests().filter((item) => item.startsWith('GET '))).toHaveLength(2)
   expect(fetchOrganizations).toHaveBeenCalledTimes(2)
   unsubscribe()
+})
+
+test('a 409 role change keeps the dialog open, explains the deletion, and refetches members', async () => {
+  changeRoleAPI(() => Promise.resolve(new Response(null, { status: 409 })))
+  await renderMembers('owner')
+  await openChangeRole()
+  await act(async () => dialogButton('Change role').click())
+  await settleMembers()
+  expect(memberDialog().open).toBe(true)
+  expect(memberDialog().querySelector('.dialog-error')?.textContent).toBe("Sam Rivera's account is being deleted. You can only remove them.")
+  expect(memberRequests().filter((item) => item.startsWith('GET '))).toHaveLength(2)
 })
 
 for (const [label, change] of [
