@@ -21,6 +21,9 @@ test('the audit database section shows the diagram of the audit tables', async (
     for (const column of ['audit_events', 'event_id', 'org_id', 'occurred_at', 'action', 'details', 'actor_email', 'deleted_orgs']) {
       expect(diagram).toContain(`>${column}</text>`);
     }
+    const deletedOrgs = diagram.slice(diagram.indexOf('>deleted_orgs</text>'), diagram.indexOf('class="legend"'));
+    expect(deletedOrgs).toContain('>org_id</text>');
+    expect(deletedOrgs).toContain('>uuid</text>');
   }
 });
 
