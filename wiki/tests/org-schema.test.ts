@@ -14,6 +14,16 @@ test('the implemented schema shows the diagram of the implemented tables', () =>
   }
 });
 
+test('the audit database section shows the diagram of the audit table', async () => {
+  expect(schema).toContain('## Audit database\n\n<ThemedImage src="/architecture/audit-schema.svg" darkSrc="/architecture/audit-schema-dark.svg" alt="Implemented audit database tables" />\n\n## ERD');
+  for (const name of ['audit-schema.svg', 'audit-schema-dark.svg']) {
+    const diagram = await Bun.file(new URL(`../public/architecture/${name}`, import.meta.url)).text();
+    for (const column of ['audit_events', 'event_id', 'org_id', 'occurred_at', 'action', 'details', 'actor_email']) {
+      expect(diagram).toContain(`>${column}</text>`);
+    }
+  }
+});
+
 test('the scheduled jobs document invitation cleanup and account purging', () => {
   expect(schema).toContain('| `delete-old-invitations` | Daily | Deletes invitations that expired more than 30 days ago. |');
   expect(schema).toContain('| `purge-deleted-accounts` | Daily | Permanently deletes accounts 30 days after their deletion was scheduled. |');
