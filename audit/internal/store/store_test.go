@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"reflect"
 	"testing"
@@ -12,12 +13,20 @@ import (
 	"github.com/google/uuid"
 )
 
+func TestOpenCanceled(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := Open(ctx, "postgres://audit@127.0.0.1:1/audit"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("err=%v", err)
+	}
+}
+
 func TestInsert(t *testing.T) {
 	url := os.Getenv("AUDIT_TEST_DATABASE_URL")
 	if url == "" {
 		t.Skip("AUDIT_TEST_DATABASE_URL is not set")
 	}
-	s, err := Open(url)
+	s, err := Open(context.Background(), url)
 	if err != nil {
 		t.Fatal(err)
 	}

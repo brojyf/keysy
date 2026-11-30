@@ -12,9 +12,17 @@ import (
 
 type Store struct{ db *gorm.DB }
 
-func Open(url string) (Store, error) {
-	db, err := gorm.Open(postgres.Open(url), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
-	return Store{db: db}, err
+// Open pings with ctx instead of GORM's automatic ping, which ignores cancellation.
+func Open(ctx context.Context, url string) (Store, error) {
+	db, err := gorm.Open(postgres.Open(url), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent), DisableAutomaticPing: true})
+	if err != nil {
+		return Store{}, err
+	}
+	sqlDB, err := db.DB()
+	if err != nil {
+		return Store{}, err
+	}
+	return Store{db: db}, sqlDB.PingContext(ctx)
 }
 
 func (s Store) Insert(ctx context.Context, event consumer.Event) error {

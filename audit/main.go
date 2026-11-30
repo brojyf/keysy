@@ -36,7 +36,7 @@ func main() {
 	}
 	logger := slog.New(slog.NewMultiHandler(slog.NewJSONHandler(os.Stdout, nil), otelslog.NewHandler("github.com/brojyf/keysy/audit")))
 	slog.SetDefault(logger)
-	database, err := store.Open(c.DatabaseURL)
+	database, err := store.Open(ctx, c.DatabaseURL)
 	if err != nil {
 		log.Fatal("database initialization failed")
 	}
@@ -71,6 +71,6 @@ func main() {
 	client.Close()
 	_ = server.Shutdown(stopCtx)
 	if err := shutdown(deadline); err != nil {
-		logger.Warn("telemetry shutdown failed", "error", err)
+		logger.WarnContext(deadline, "telemetry shutdown failed", "error", err)
 	}
 }

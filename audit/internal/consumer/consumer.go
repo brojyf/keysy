@@ -37,7 +37,7 @@ func (c Consumer) Run(ctx context.Context) {
 			return
 		}
 		for _, e := range fetches.Errors() {
-			c.Logger.Warn("audit fetch failed", "topic", e.Topic, "partition", e.Partition, "error", e.Err)
+			c.Logger.WarnContext(ctx, "audit fetch failed", "topic", e.Topic, "partition", e.Partition, "error", e.Err)
 		}
 		iter := fetches.RecordIter()
 		for !iter.Done() {
@@ -46,7 +46,7 @@ func (c Consumer) Run(ctx context.Context) {
 				return
 			}
 			if err := c.Client.CommitRecords(ctx, r); err != nil {
-				c.Logger.Warn("audit commit failed", "topic", r.Topic, "partition", r.Partition, "offset", r.Offset, "error", err)
+				c.Logger.WarnContext(ctx, "audit commit failed", "topic", r.Topic, "partition", r.Partition, "offset", r.Offset, "error", err)
 			}
 		}
 	}
@@ -67,7 +67,7 @@ func (c Consumer) handle(ctx context.Context, r *kgo.Record) bool {
 		if ctx.Err() != nil {
 			return false
 		}
-		c.Logger.Error("audit event dropped", "event_id", id, "partition", r.Partition, "offset", r.Offset, "reason", reason)
+		c.Logger.ErrorContext(ctx, "audit event dropped", "event_id", id, "partition", r.Partition, "offset", r.Offset, "reason", reason)
 		return true
 	}
 	eventID, err := uuid.Parse(id)
@@ -99,10 +99,10 @@ func (c Consumer) handle(ctx context.Context, r *kgo.Record) bool {
 			return false
 		}
 		if err == nil {
-			c.Logger.Info("audit event stored", "event_id", id, "action", event.Action, "attempts", attempt)
+			c.Logger.InfoContext(ctx, "audit event stored", "event_id", id, "action", event.Action, "attempts", attempt)
 			return true
 		}
-		c.Logger.Warn("audit insert failed", "event_id", id, "attempt", attempt, "error", err)
+		c.Logger.WarnContext(ctx, "audit insert failed", "event_id", id, "attempt", attempt, "error", err)
 		delay := c.Backoff[min(attempt-1, len(c.Backoff)-1)]
 		timer := time.NewTimer(delay)
 		select {
