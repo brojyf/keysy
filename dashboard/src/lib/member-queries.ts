@@ -63,6 +63,42 @@ export function useChangeMemberRole(userID: string, organizationID: string, onSi
   return (member: Member, role: 'admin' | 'developer') => change.mutateAsync({ member, role })
 }
 
+// The target member is being deleted, so another try fails the same way.
+export class MemberDeletingError extends Error {}
+
+export function useTransferOwnership(userID: string, organizationID: string, onSignedOut: () => void) {
+  const queryClient = useQueryClient()
+  const { queryKey } = memberQueryOptions(userID, organizationID, onSignedOut)
+  const transfer = useMutation({
+    mutationFn: async (member: Member) => {
+      const message = 'Could not transfer ownership. Try again.'
+      const response = await apiFetch(`/v0/orgs/${encodeURIComponent(organizationID)}/transfer-ownership`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId: member.userId }),
+      }).catch(() => { throw new Error(message) })
+      if (response.status === 401) { onSignedOut(); return }
+      // The member stays in the list with a Deleting badge, so the dialog explains why ownership did not move.
+      if (response.status === 409) {
+        void queryClient.invalidateQueries({ queryKey, exact: true })
+        throw new MemberDeletingError(`${member.name}'s account is being deleted. You can only remove them.`)
+      }
+      if (response.status !== 204 && response.status !== 403 && response.status !== 404) throw new Error(message)
+      // Both roles are known after a 204, so a failed refetch cannot keep showing the viewer as the Owner.
+      if (response.status === 204) {
+        queryClient.setQueryData<Member[]>(queryKey, (current) => current?.map((item) =>
+          item.userId === member.userId ? { ...item, role: 'owner' } : item.userId === userID ? { ...item, role: 'admin' } : item))
+        queryClient.setQueryData<Organization[]>(['organizations', userID], (current) => current?.map((item) =>
+          item.id === organizationID ? { ...item, role: 'admin' } : item))
+      }
+      // The viewer's own role changes, so the org list is stale too.
+      void queryClient.invalidateQueries({ queryKey, exact: true })
+      void queryClient.invalidateQueries({ queryKey: ['organizations', userID], exact: true })
+    },
+    retry: false,
+    networkMode: 'always',
+  })
+  return (member: Member) => transfer.mutateAsync(member)
+}
+
 export function memberQueryOptions(userID: string, organizationID: string, onSignedOut: () => void) {
   return queryOptions({
     queryKey: ['members', userID, organizationID],
