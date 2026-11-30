@@ -30,6 +30,8 @@ func main() {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	signaledAt := make(chan time.Time, 1)
+	context.AfterFunc(ctx, func() { signaledAt <- time.Now() })
 	shutdown, err := telemetry.Start(ctx, "keysy-audit")
 	if err != nil {
 		log.Fatal("telemetry initialization failed")
@@ -61,14 +63,22 @@ func main() {
 		}
 	}()
 	consumer.Consumer{Client: client, Store: database, Logger: logger, Backoff: []time.Duration{time.Second, 2 * time.Second, 4 * time.Second}}.Run(ctx)
-	// s6 stops the collector 10 s after SIGTERM, so every step shares one 9 s deadline.
+	// s6 stops the collector 10 s after SIGTERM, so every step shares one deadline, 9 s after the signal.
 	// Leaving the group and stopping HTTP get at most 6 s, which leaves time to send telemetry.
-	deadline, cancel := context.WithTimeout(context.Background(), 9*time.Second)
+	stop() // Run returns only after the signal, so this keeps the signal time.
+	at := <-signaledAt
+	deadline, cancel := context.WithDeadline(context.Background(), at.Add(9*time.Second))
 	defer cancel()
-	stopCtx, stopCancel := context.WithTimeout(deadline, 6*time.Second)
+	stopCtx, stopCancel := context.WithDeadline(deadline, at.Add(6*time.Second))
 	defer stopCancel()
 	_ = client.LeaveGroupContext(stopCtx)
-	client.Close()
+	// Close has no context and can keep waiting for Kafka, so stop waiting at the stop deadline.
+	closed := make(chan struct{})
+	go func() { client.Close(); close(closed) }()
+	select {
+	case <-closed:
+	case <-stopCtx.Done():
+	}
 	_ = server.Shutdown(stopCtx)
 	if err := shutdown(deadline); err != nil {
 		logger.WarnContext(deadline, "telemetry shutdown failed", "error", err)
