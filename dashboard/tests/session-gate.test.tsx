@@ -85,7 +85,7 @@ beforeEach(() => {
   Object.assign(globalThis, {
     window: browser,
     document: browser.document,
-    fetch: (url: string, init: RequestInit) => url.endsWith('/v0/orgs') ? organizationsRequest(url, init) : sessionRequest(url, init),
+    fetch: (url: string, init: RequestInit) => url.endsWith('/v0/me/inbox') ? Promise.resolve(Response.json([])) : url.endsWith('/v0/orgs') ? organizationsRequest(url, init) : sessionRequest(url, init),
     IS_REACT_ACT_ENVIRONMENT: true,
   })
   container = document.createElement('div')
@@ -601,12 +601,14 @@ test('shows the top bar with the mock organization and action buttons', async ()
     'Search',
     'Report issue',
     'Support',
+    'Inbox',
     'Open agent',
   ])
   const iconButtons = [...topbar!.querySelectorAll<HTMLButtonElement>('.icon-button-round')]
   expect(iconButtons.map((button) => [button.getAttribute('aria-label'), button.getAttribute('data-tooltip'), button.hasAttribute('title')])).toEqual([
     ['Report issue', 'Report issue', false],
     ['Support', 'Support', false],
+    ['Inbox', 'Inbox', false],
     ['Open agent', 'Open agent', false],
   ])
 })
@@ -912,9 +914,9 @@ test('a create timeout shows the form error and sends one POST', async () => {
     init.method === 'POST' ? rejectWhenAborted(url, init) : Promise.resolve(Response.json([])))
   await act(() => setOrganizationName('Keep this name'))
   await act(() => submitOrganization())
-  controllers[2].abort(new DOMException('Timed out', 'TimeoutError'))
+  controllers[3].abort(new DOMException('Timed out', 'TimeoutError'))
   await settleOrganizationRequests()
-  expect(durations).toEqual([20_000, 20_000, 20_000])
+  expect(durations).toEqual([20_000, 20_000, 20_000, 20_000])
   expect(organizationsRequest.mock.calls.filter(([, init]) => init.method === 'POST')).toHaveLength(1)
   expect(container.querySelector('[role="alert"]')?.textContent).toBe('Could not create the organization. Try again.')
   expect(container.querySelector<HTMLInputElement>('dialog[open] input.account-name')?.value).toBe('Keep this name')
@@ -1095,7 +1097,7 @@ test('empty account shell hides organization controls and shows empty organizati
   expect(container.querySelector('button.topbar-org')).toBeNull()
   expect(container.querySelector('[aria-label="Search"]')).toBeNull()
   expect(container.querySelector('[aria-label="Open agent"]')).toBeNull()
-  expect([...container.querySelectorAll('.topbar button')].map((button) => button.getAttribute('aria-label'))).toEqual(['Report issue', 'Support'])
+  expect([...container.querySelectorAll('.topbar button')].map((button) => button.getAttribute('aria-label'))).toEqual(['Report issue', 'Support', 'Inbox'])
   expect([...container.querySelectorAll('h2')].map((node) => node.textContent)).toEqual(['Profile', 'Appearance', 'Danger zone', 'Delete account?', "Couldn't save changes", 'Sign out of Keysy?'])
   sessionRequest.mockImplementation(() => Promise.resolve(new Response(null, { status: 204 })))
   await act(() => styledButton(container.querySelector('.account-sections')!, 'Sign out', 'button-danger-outline').click())
@@ -1164,7 +1166,7 @@ test('pending session shows an accessible shell without page content for an unma
   expect(container.querySelector('[data-skeleton-page]')).toBeNull()
   const topbarRight = [...container.querySelector('.skeleton-topbar-right')!.children]
   const beforeDivider = topbarRight.slice(0, topbarRight.findIndex((node) => node.classList.contains('skeleton-topbar-divider')))
-  expect(beforeDivider.filter((node) => !node.classList.contains('skeleton-search'))).toHaveLength(2)
+  expect(beforeDivider.filter((node) => !node.classList.contains('skeleton-search'))).toHaveLength(3)
   expect(container.querySelector('[aria-busy="true"]')).not.toBeNull()
   expect(container.querySelectorAll('[role="status"]')).toHaveLength(1)
   expect(container.querySelector('[role="status"]')?.textContent).toBe('Checking your session...')

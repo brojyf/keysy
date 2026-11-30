@@ -1,6 +1,7 @@
 import { Bug, Search } from 'lucide-react'
 import { useCurrentUser } from './current-user'
 import IconButton from './icon-button'
+import InboxMenu from './inbox-menu'
 import OrganizationMenu from './organization-menu'
 import KeysySymbol from './keysy-symbol'
 import { useTooltipDismissal } from '../lib/use-tooltip-dismissal'
@@ -48,6 +49,7 @@ export default function Topbar() {
       <IconButton aria-label="Support" data-tooltip="Support">
         <QuestionMarkIcon />
       </IconButton>
+      <InboxMenu />
       {organizationName && (
         <>
           <hr className="topbar-divider" />

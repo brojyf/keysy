@@ -84,6 +84,7 @@ beforeEach(() => {
     if (init?.method === 'DELETE') return deleteRequest(url, init)
     if (init?.method === 'PATCH' && String(url).includes('/v0/orgs/')) return renameRequest(url, init)
     if (String(url).endsWith('/v0/orgs')) return listOrganizations(url, init)
+    if (String(url).endsWith('/v0/me/inbox')) return Promise.resolve(Response.json([]))
     if (String(url).endsWith('/v0/me')) return Promise.resolve(Response.json(user))
     return Promise.resolve(new Response(null, { status: 401 }))
   }) as typeof fetch
