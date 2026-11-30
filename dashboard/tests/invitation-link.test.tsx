@@ -111,6 +111,9 @@ for (const [name, response, message, requestId] of [
   ['malformed invitation', () => Promise.resolve(Response.json({ ...invitation, role: 'owner' })), "Keysy couldn't load this invitation. Try again in a moment.", null],
   ['invalid JSON', () => Promise.resolve(new Response('{', { status: 200 })), "Keysy couldn't load this invitation. Try again in a moment.", null],
   ['other forbidden error', () => Promise.resolve(Response.json({ error: { code: 'OTHER' } }, { status: 403 })), "Keysy couldn't load this invitation. Try again in a moment.", null],
+  ['session refresh failure', (url: string) => Promise.resolve(url.endsWith('/v0/auth/refresh')
+    ? new Response(null, { status: 503, headers: { 'X-Request-ID': 'req-2' } })
+    : new Response(null, { status: 401 })), "Keysy couldn't load this invitation. Try again in a moment.", 'req-2'],
 ] as const) {
   test(`${name} opens the load failure dialog`, async () => {
     request.mockImplementation(response)
@@ -136,6 +139,23 @@ test('retry loads the same invitation and opens the join dialog', async () => {
   expect(container.textContent).toContain('Join acme')
 })
 
+test('a fast retry failure keeps the load failure dialog open', async () => {
+  request.mockImplementationOnce(() => Promise.resolve(new Response(null, { status: 500 })))
+    .mockImplementationOnce(() => Promise.reject(new TypeError('Network error')))
+  await render()
+  const failureDialog = container.querySelector('dialog')!
+  // Browsers fire close in a later task; happy-dom fires it inside close().
+  failureDialog.close = () => {
+    failureDialog.removeAttribute('open')
+    setTimeout(() => failureDialog.dispatchEvent(new browser.Event('close')))
+  }
+  await settle(() => button('Retry').click())
+  await settle()
+  expect(request).toHaveBeenCalledTimes(2)
+  expect(container.querySelector('dialog')?.open).toBe(true)
+  expect(container.textContent).toContain("Couldn't reach Keysy. Check your connection and try again.")
+})
+
 test('no stored id makes no request', async () => {
   await render(null)
   expect(request).not.toHaveBeenCalled()
@@ -151,11 +171,17 @@ test('unmount aborts the invitation request', async () => {
 })
 
 test('sign out cannot be dismissed while pending', async () => {
-  request.mockImplementation((url: string) => url.endsWith('/logout') ? new Promise(() => {})
+  let finishLogout = (_response: Response) => {}
+  request.mockImplementation((url: string) => url.endsWith('/logout') ? new Promise((resolve) => { finishLogout = resolve })
     : Promise.resolve(Response.json({ error: { code: 'INVITATION_ACCOUNT_MISMATCH' } }, { status: 403 })))
   await render()
-  await settle(() => button('Sign out').click())
-  expect(button('Signing out...').disabled).toBe(true)
-  expect(button('Cancel').disabled).toBe(true)
-  expect(browser.sessionStorage.getItem(key)).toBe('invite-1')
+  try {
+    await settle(() => button('Sign out').click())
+    expect(button('Signing out...').disabled).toBe(true)
+    expect(button('Cancel').disabled).toBe(true)
+    expect(browser.sessionStorage.getItem(key)).toBe('invite-1')
+  } finally {
+    // A pending logout keeps shared session state that blocks refreshes in later tests.
+    await settle(() => finishLogout(new Response(null, { status: 500 })))
+  }
 })

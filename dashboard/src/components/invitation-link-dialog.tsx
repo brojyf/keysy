@@ -3,12 +3,15 @@ import { apiFetch } from '../lib/api-client'
 import { closeDialog, openDialog } from '../lib/dialog-controls'
 import { parseInvitation, type InboxInvitation } from '../lib/inbox-queries'
 import { readInvitationLink, removeInvitationLink, writeInvitationLink } from '../lib/invitation-link'
+import { SaveRequestError } from '../lib/save-request-error'
 import { logoutSession } from '../lib/session-refresh'
 import { serviceURLs } from '../lib/service-urls'
 import Button from './button'
 import { useCurrentUser } from './current-user'
 import Dialog from './dialog'
 import JoinInvitationDialog from './join-invitation-dialog'
+
+const serverFailureMessage = "Keysy couldn't load this invitation. Try again in a moment."
 
 export default function InvitationLinkDialog() {
   const { user, onSignedOut } = useCurrentUser()
@@ -22,6 +25,7 @@ export default function InvitationLinkDialog() {
   const [failure, setFailure] = useState({ message: '', requestId: null as string | null })
   const [status, setStatus] = useState<'idle' | 'pending' | 'error'>('idle')
   const signingOut = useRef(false)
+  const retrying = useRef(false)
 
   async function load(id: string) {
     const current = new AbortController()
@@ -29,9 +33,12 @@ export default function InvitationLinkDialog() {
     let response: Response
     try {
       response = await apiFetch(`/v0/invitations/${encodeURIComponent(id)}`, { signal: current.signal })
-    } catch {
+    } catch (error) {
       if (!current.signal.aborted) {
-        setFailure({ message: "Couldn't reach Keysy. Check your connection and try again.", requestId: null })
+        // A failed session refresh is a server error, so keep its request ID.
+        setFailure(error instanceof SaveRequestError
+          ? { message: serverFailureMessage, requestId: error.requestId }
+          : { message: "Couldn't reach Keysy. Check your connection and try again.", requestId: null })
         setResult('load-failed')
       }
       return
@@ -53,7 +60,7 @@ export default function InvitationLinkDialog() {
       // Invalid response bodies are server failures.
     }
     if (!current.signal.aborted) {
-      setFailure({ message: "Keysy couldn't load this invitation. Try again in a moment.", requestId: response.headers.get('X-Request-ID') })
+      setFailure({ message: serverFailureMessage, requestId: response.headers.get('X-Request-ID') })
       setResult('load-failed')
     }
   }
@@ -67,10 +74,18 @@ export default function InvitationLinkDialog() {
     return () => controller.current?.abort()
   }, [])
 
-  async function retry() {
-    if (!dialog.current || dialog.current.hasAttribute('data-closing') || !invitationID.current) return
-    await closeDialog(dialog.current)
-    if (!controller.current?.signal.aborted) void load(invitationID.current)
+  function retry() {
+    if (!dialog.current || dialog.current.hasAttribute('data-closing')) return
+    retrying.current = true
+    void closeDialog(dialog.current)
+  }
+
+  // Browsers fire close in a later task, so the retry waits for it; an earlier result would be cleared.
+  function closeLoadFailure() {
+    setResult(null)
+    if (!retrying.current) return
+    retrying.current = false
+    if (invitationID.current && !controller.current?.signal.aborted) void load(invitationID.current)
   }
 
   useEffect(() => { if (result && dialog.current) openDialog(dialog.current) }, [result])
@@ -92,8 +107,8 @@ export default function InvitationLinkDialog() {
 
   if (!result) return null
   if (typeof result !== 'string') return <JoinInvitationDialog dialogRef={dialog} invitation={result} onClose={() => setResult(null)} />
-  if (result === 'load-failed') return <Dialog ref={dialog} title="Couldn't load invitation" describedBy={descriptionID} alert cancelLabel="Close" onClose={() => setResult(null)}
-    action={<Button variant="primary" onClick={() => void retry()}>Retry</Button>}>
+  if (result === 'load-failed') return <Dialog ref={dialog} title="Couldn't load invitation" describedBy={descriptionID} alert cancelLabel="Close" onClose={closeLoadFailure}
+    action={<Button variant="primary" onClick={retry}>Retry</Button>}>
     <div className="save-failed-body">
       <p id={descriptionID}>{failure.message}</p>
       {failure.requestId && <div className="save-failed-request-id"><span>Request ID</span><code>{failure.requestId}</code></div>}
