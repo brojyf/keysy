@@ -41,7 +41,7 @@ func TestRunCommits(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		(Consumer{Client: client, Store: store, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}).Run(ctx)
+		(Consumer{Client: client, Store: store, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), InsertTimeout: time.Second}).Run(ctx)
 	}()
 	defer func() { cancel(); <-done }()
 	for range 2 {

@@ -62,7 +62,7 @@ func TestHandle(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			var logs bytes.Buffer
 			store := &fakeStore{failures: tc.failures}
-			c := Consumer{Store: store, Logger: slog.New(slog.NewJSONHandler(&logs, nil)), Backoff: []time.Duration{time.Microsecond}}
+			c := Consumer{Store: store, Logger: slog.New(slog.NewJSONHandler(&logs, nil)), Backoff: []time.Duration{time.Microsecond}, InsertTimeout: time.Second}
 			r := &kgo.Record{Timestamp: now, Value: []byte(tc.value)}
 			if tc.id != "" {
 				r.Headers = []kgo.RecordHeader{{Key: "id", Value: []byte(tc.id)}}
@@ -83,7 +83,7 @@ func TestCancelBackoff(t *testing.T) {
 	var logs bytes.Buffer
 	signal := make(chan struct{}, 1)
 	store := &fakeStore{failures: []error{errors.New("unavailable")}, signal: signal}
-	c := Consumer{Store: store, Logger: slog.New(slog.NewJSONHandler(&logs, nil)), Backoff: []time.Duration{time.Hour}}
+	c := Consumer{Store: store, Logger: slog.New(slog.NewJSONHandler(&logs, nil)), Backoff: []time.Duration{time.Hour}, InsertTimeout: time.Second}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan bool, 1)
 	go func() {
@@ -93,5 +93,28 @@ func TestCancelBackoff(t *testing.T) {
 	cancel()
 	if <-done || strings.Contains(logs.String(), "audit event dropped") || strings.Contains(logs.String(), email) {
 		t.Fatalf("logs=%s", logs.String())
+	}
+}
+
+type stuckStore struct{ calls int }
+
+// Insert blocks on the first call until its context ends, like a locked row or a dead connection.
+func (s *stuckStore) Insert(ctx context.Context, _ Event) error {
+	s.calls++
+	if s.calls == 1 {
+		<-ctx.Done()
+		return ctx.Err()
+	}
+	return nil
+}
+
+func TestInsertTimeout(t *testing.T) {
+	var logs bytes.Buffer
+	store := &stuckStore{}
+	c := Consumer{Store: store, Logger: slog.New(slog.NewJSONHandler(&logs, nil)), Backoff: []time.Duration{time.Microsecond}, InsertTimeout: 10 * time.Millisecond}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	if !c.handle(ctx, &kgo.Record{Headers: []kgo.RecordHeader{{Key: "id", Value: []byte(eventID)}}, Value: []byte(payload)}) || store.calls != 2 || !strings.Contains(logs.String(), "audit insert failed") {
+		t.Fatalf("calls=%d logs=%s", store.calls, logs.String())
 	}
 }

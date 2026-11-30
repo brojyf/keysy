@@ -28,6 +28,8 @@ type Consumer struct {
 	Store   Store
 	Logger  *slog.Logger
 	Backoff []time.Duration
+	// InsertTimeout bounds each insert attempt, so a locked row or a dead connection leads to a retry.
+	InsertTimeout time.Duration
 }
 
 func (c Consumer) Run(ctx context.Context) {
@@ -94,7 +96,9 @@ func (c Consumer) handle(ctx context.Context, r *kgo.Record) bool {
 		if ctx.Err() != nil {
 			return false
 		}
-		err := c.Store.Insert(ctx, event)
+		insertCtx, cancel := context.WithTimeout(ctx, c.InsertTimeout)
+		err := c.Store.Insert(insertCtx, event)
+		cancel()
 		if ctx.Err() != nil {
 			return false
 		}
