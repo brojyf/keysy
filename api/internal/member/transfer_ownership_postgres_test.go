@@ -223,4 +223,33 @@ func TestStoreTransferOwnershipPostgres(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
+	// The org deletion starts while the caller is the Owner and waits for the org row.
+	// The transfer shares the blocker's row lock, so it commits before the deletion continues.
+	t.Run("transfer before org deletion", func(t *testing.T) {
+		reset(t)
+		blocker := db.Begin()
+		if err := blocker.Exec("SELECT 1 FROM public.orgs WHERE id = ? FOR KEY SHARE", orgID).Error; err != nil {
+			blocker.Rollback()
+			t.Fatal(err)
+		}
+		var deleted bool
+		var deleteErr error
+		deleteDone := make(chan struct{})
+		go func() { defer close(deleteDone); deleted, deleteErr = org.Store{DB: db}.Delete(ctx, ownerID, orgID) }()
+		waitForLockWaiters(t, db, blocker, 1)
+		if err := store.TransferOwnership(ctx, ownerID, orgID, devID); err != nil {
+			blocker.Rollback()
+			t.Fatal(err)
+		}
+		if err := blocker.Commit().Error; err != nil {
+			t.Fatal(err)
+		}
+		<-deleteDone
+		if deleted || deleteErr != nil {
+			t.Fatalf("deleted=%v err=%v", deleted, deleteErr)
+		}
+		if got := roles(t, orgID); !sameRoles(got, with(map[string]string{ownerID: "admin", devID: "owner"})) {
+			t.Fatalf("roles %v", got)
+		}
+	})
 }

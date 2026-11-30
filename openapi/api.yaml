@@ -699,7 +699,7 @@ paths:
         - accessCookie: []
       operationId: transferOwnership
       summary: Transfer the Owner role
-      description: The Owner makes another member, Admin or Developer, the Owner and becomes an Admin. The change takes effect at once. Members whose accounts are scheduled for deletion can only be removed. A repeated request returns 403 OWNER_TRANSFER_FORBIDDEN because the caller is no longer the Owner.
+      description: The Owner makes another member, Admin or Developer, the Owner and becomes an Admin. The change takes effect at once. Members whose accounts are scheduled for deletion can only be removed. While both are still members, a repeated request returns 403 OWNER_TRANSFER_FORBIDDEN because the caller is no longer the Owner.
       requestBody:
         required: true
         content:
