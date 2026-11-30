@@ -8,6 +8,7 @@ import (
 )
 
 var ErrInvitationNotFound = errors.New("invitation not found")
+var ErrInvitationAccountMismatch = errors.New("invitation account mismatch")
 
 // ChangeRole sets the role of a pending or expired invitation. Only the Owner can change it.
 // The 7-day period and the last send time stay the same, and no email is sent.
