@@ -38,6 +38,8 @@ var (
 	ErrMemberNotFound   = errors.New("member not found")
 	ErrRemoveForbidden  = errors.New("member removal forbidden")
 	ErrOwnerCannotLeave = errors.New("owner cannot leave")
+	ErrRoleForbidden    = errors.New("member role change forbidden")
+	ErrMemberDeleting   = errors.New("member scheduled for deletion")
 )
 
 func canRemove(callerRole, targetRole string) bool {
