@@ -51,9 +51,9 @@ func (s Store) Remove(ctx context.Context, callerID, orgID, targetID string) err
 		if err := tx.Exec("SELECT 1 FROM public.orgs WHERE id = ? FOR KEY SHARE", orgID).Error; err != nil {
 			return err
 		}
-		var members []struct{ UserID, Role string }
+		var members []struct{ UserID, Role, Email string }
 		// Consistent order prevents deadlocks. Lock rows because deletion and future role or owner changes write them.
-		if err := tx.Raw(`SELECT members.user_id, members.role
+		if err := tx.Raw(`SELECT members.user_id, members.role, profiles.email
 			FROM public.members AS members
 			JOIN public.profiles AS profiles ON profiles.id = members.user_id
 			WHERE members.org_id = ? AND members.user_id IN (?, ?)
@@ -61,13 +61,15 @@ func (s Store) Remove(ctx context.Context, callerID, orgID, targetID string) err
 			ORDER BY members.user_id FOR UPDATE OF members`, orgID, callerID, targetID, callerID).Scan(&members).Error; err != nil {
 			return err
 		}
-		var callerRole, targetRole string
+		var callerRole, targetRole, callerEmail, targetEmail string
 		for _, member := range members {
 			if member.UserID == callerID {
 				callerRole = member.Role
+				callerEmail = member.Email
 			}
 			if member.UserID == targetID {
 				targetRole = member.Role
+				targetEmail = member.Email
 			}
 		}
 		if callerRole == "" {
@@ -82,16 +84,22 @@ func (s Store) Remove(ctx context.Context, callerID, orgID, targetID string) err
 		if !canRemove(callerRole, targetRole) {
 			return ErrRemoveForbidden
 		}
-		return tx.Exec("DELETE FROM public.members WHERE org_id = ? AND user_id = ?", orgID, targetID).Error
+		if err := tx.Exec("DELETE FROM public.members WHERE org_id = ? AND user_id = ?", orgID, targetID).Error; err != nil {
+			return err
+		}
+		return tx.Exec(`INSERT INTO public.outbox (type, payload) VALUES ('audit', jsonb_build_object(
+			'org_id', CAST(? AS text), 'action', 'member_removed', 'actor_email', CAST(? AS text),
+			'details', jsonb_build_object('member_email', CAST(? AS text), 'role', CAST(? AS text))))`,
+			orgID, callerEmail, targetEmail, targetRole).Error
 	})
 }
 
 func (s Store) Leave(ctx context.Context, callerID, orgID string) error {
 	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		var member struct{ Role string }
+		var member struct{ Role, Email string }
 		// Lock only this member row, so org deletion and member removal cannot deadlock with leave.
 		// A committed owner transfer is seen when this lock is acquired.
-		if err := tx.Raw(`SELECT members.role FROM public.members AS members
+		if err := tx.Raw(`SELECT members.role, profiles.email FROM public.members AS members
 			JOIN public.profiles AS profiles ON profiles.id = members.user_id AND profiles.deleted_at IS NULL
 			WHERE members.org_id = ? AND members.user_id = ? FOR UPDATE OF members`, orgID, callerID).Scan(&member).Error; err != nil {
 			return err
@@ -102,6 +110,12 @@ func (s Store) Leave(ctx context.Context, callerID, orgID string) error {
 		if member.Role == "owner" {
 			return ErrOwnerCannotLeave
 		}
-		return tx.Exec("DELETE FROM public.members WHERE org_id = ? AND user_id = ?", orgID, callerID).Error
+		if err := tx.Exec("DELETE FROM public.members WHERE org_id = ? AND user_id = ?", orgID, callerID).Error; err != nil {
+			return err
+		}
+		return tx.Exec(`INSERT INTO public.outbox (type, payload) VALUES ('audit', jsonb_build_object(
+			'org_id', CAST(? AS text), 'action', 'member_left', 'actor_email', CAST(? AS text),
+			'details', jsonb_build_object('member_email', CAST(? AS text), 'role', CAST(? AS text))))`,
+			orgID, member.Email, member.Email, member.Role).Error
 	})
 }

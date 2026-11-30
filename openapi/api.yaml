@@ -511,7 +511,7 @@ paths:
         - accessCookie: []
       operationId: removeMember
       summary: Remove a member from an org
-      description: Owners can remove admins and developers. Admins can remove developers. Developers cannot remove members. No one can remove the owner or themselves. Members whose accounts are scheduled for deletion can be removed. A repeated request returns 404 MEMBER_NOT_FOUND.
+      description: Owners can remove admins and developers. Admins can remove developers. Developers cannot remove members. No one can remove the owner or themselves. Members whose accounts are scheduled for deletion can be removed. A member_removed audit event is queued. A repeated request returns 404 MEMBER_NOT_FOUND.
       responses:
         '204':
           description: The member was removed. The response body is empty.
@@ -558,7 +558,7 @@ paths:
         - accessCookie: []
       operationId: leaveOrg
       summary: Leave an org
-      description: Admins and Developers can leave. The Owner must transfer the Owner role or delete the org first. A repeated request returns 404 ORG_NOT_FOUND.
+      description: Admins and Developers can leave. The Owner must transfer the Owner role or delete the org first. A member_left audit event is queued. A repeated request returns 404 ORG_NOT_FOUND.
       responses:
         '204':
           description: The caller left the org. The response body is empty.
