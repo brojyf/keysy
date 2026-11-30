@@ -946,7 +946,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthenticated'
         '403':
-          description: INVITATION_ACCOUNT_MISMATCH when the invitation was sent to a different email address.
+          description: INVALID_ORIGIN, or INVITATION_ACCOUNT_MISMATCH when the invitation was sent to a different email address.
           headers:
             X-Request-ID:
               $ref: '#/components/headers/RequestID'
