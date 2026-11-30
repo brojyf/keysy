@@ -32,7 +32,8 @@ func TestStoreTransferOwnershipPostgres(t *testing.T) {
 	}
 	reset := func(t *testing.T) {
 		t.Helper()
-		if err := db.Exec(`DELETE FROM public.members WHERE org_id = '20000000-0000-0000-0000-000000000001';
+		if err := db.Exec(`DELETE FROM public.outbox;
+			DELETE FROM public.members WHERE org_id = '20000000-0000-0000-0000-000000000001';
 			UPDATE public.profiles SET deleted_at = NULL WHERE id <> '10000000-0000-0000-0000-000000000003';
 			INSERT INTO public.members (org_id, user_id, role) VALUES
 				('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000007', 'owner'),
@@ -83,12 +84,13 @@ func TestStoreTransferOwnershipPostgres(t *testing.T) {
 	for _, tc := range []struct {
 		name, caller, org, target string
 		want                      error
+		previousRole              string
 		roles                     map[string]string
 	}{
 		{name: "owner transfers to developer", caller: ownerID, org: orgID, target: devID,
-			roles: with(map[string]string{ownerID: "admin", devID: "owner"})},
+			previousRole: "developer", roles: with(map[string]string{ownerID: "admin", devID: "owner"})},
 		{name: "owner transfers to admin", caller: ownerID, org: orgID, target: adminID,
-			roles: with(map[string]string{ownerID: "admin", adminID: "owner"})},
+			previousRole: "admin", roles: with(map[string]string{ownerID: "admin", adminID: "owner"})},
 		{name: "owner cannot transfer to self", caller: ownerID, org: orgID, target: ownerID, want: ErrTransferForbidden},
 		{name: "admin cannot transfer", caller: adminID, org: orgID, target: devID, want: ErrTransferForbidden},
 		{name: "developer cannot transfer", caller: devID, org: orgID, target: adminID, want: ErrTransferForbidden},
@@ -101,8 +103,24 @@ func TestStoreTransferOwnershipPostgres(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			reset(t)
-			if err := store.TransferOwnership(ctx, tc.caller, tc.org, tc.target); !errors.Is(err, tc.want) {
+			err := store.TransferOwnership(ctx, tc.caller, tc.org, tc.target)
+			if !errors.Is(err, tc.want) {
 				t.Fatalf("got %v, want %v", err, tc.want)
+			}
+			var wantPayload map[string]any
+			if tc.want == nil {
+				emails := map[string]string{ownerID: "owner@example.com", adminID: "admin@example.com", devID: "dev@example.com"}
+				wantPayload = map[string]any{"org_id": tc.org, "action": "owner_transferred", "actor_email": emails[tc.caller], "details": map[string]any{"member_email": emails[tc.target], "previous_role": tc.previousRole}}
+			}
+			assertAuditOutbox(t, db, wantPayload)
+			if tc.want == nil {
+				if err := db.Exec("DELETE FROM public.outbox").Error; err != nil {
+					t.Fatal(err)
+				}
+				if err := store.TransferOwnership(ctx, tc.caller, tc.org, tc.target); !errors.Is(err, ErrTransferForbidden) {
+					t.Fatalf("repeat request: got %v, want %v", err, ErrTransferForbidden)
+				}
+				assertAuditOutbox(t, db, nil)
 			}
 			want := tc.roles
 			if want == nil {
