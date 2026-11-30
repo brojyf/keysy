@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClient, QueryClientProvider, QueryObserver } from '@tanstack/react-query'
 import { Window } from 'happy-dom'
 import { afterEach, beforeEach, expect, mock, test } from 'bun:test'
 import { act } from 'react'
@@ -175,7 +175,8 @@ test('parseMembers requires a boolean deleting field', () => {
 test('an Admin gets a row menu on Developers only', async () => {
   respondWithMembers({ 'user-id': 'admin' })
   await renderMembers('admin')
-  expect(rowMenus()).toEqual({ 'More actions for Sam Rivera': ['Change role', 'Remove'] })
+  expect(rowMenus()).toEqual({ 'More actions for Sam Rivera': ['Remove'] })
+  expect(document.getElementById('member-menu-user-sam')?.querySelector('hr')).toBeNull()
 })
 
 test('a Developer gets no row menu column', async () => {
@@ -252,7 +253,7 @@ function membersAPI(remove: () => Promise<Response>, deleting = false) {
     return Promise.reject(new Error(`Unexpected request ${init.method ?? 'GET'} ${url}`))
   })
 }
-function memberDialog() { return container.querySelector<HTMLDialogElement>('dialog')! }
+function memberDialog() { return container.querySelector<HTMLDialogElement>('dialog[open]') ?? container.querySelector<HTMLDialogElement>('dialog')! }
 function dialogButton(label: string) { return [...memberDialog().querySelectorAll<HTMLButtonElement>('button')].find((item) => item.textContent === label)! }
 async function openRemove() {
   const menu = document.getElementById('member-menu-user-alex')!
@@ -261,6 +262,150 @@ async function openRemove() {
 }
 async function settleMembers() { await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) }) }
 function memberRequests() { return request.mock.calls.map(([url, init]) => `${(init as RequestInit | undefined)?.method ?? 'GET'} ${url}`) }
+
+function changeRoleAPI(change: () => Promise<Response>) {
+  let members = apiMembers.map((member) => ({ ...member, role: member.userId === 'user-id' ? 'owner' : member.userId === 'user-alex' ? 'admin' : member.role }))
+  request.mockImplementation((url: string, init: RequestInit = {}) => {
+    if (url === 'https://api.keysy.net/v0/orgs/org-1/members' && !init.method) return Promise.resolve(Response.json(members))
+    if (url === 'https://api.keysy.net/v0/orgs/org-1/members/user-sam' && init.method === 'PATCH') return change().then((response) => {
+      if (response.status === 200) members = members.map((member) => member.userId === 'user-sam' ? { ...member, role: JSON.parse(init.body as string).role } : member)
+      return response
+    })
+    if (url === 'https://auth.keysy.net/v0/auth/refresh') return Promise.resolve(new Response(null, { status: 401 }))
+    return Promise.reject(new Error(`Unexpected request ${init.method ?? 'GET'} ${url}`))
+  })
+}
+
+async function openChangeRole() {
+  const menu = document.getElementById('member-menu-user-sam')!
+  await act(() => [...menu.querySelectorAll('button')].find((item) => item.textContent === 'Change role')!.click())
+  expect(memberDialog().open).toBe(true)
+}
+
+test('an Owner opens the change role dialog with the current role', async () => {
+  changeRoleAPI(() => Promise.resolve(new Response(null, { status: 500 })))
+  await renderMembers('owner')
+  await openChangeRole()
+  expect(memberDialog().querySelector('h2')?.textContent).toBe("Change Sam Rivera's role")
+  expect(memberDialog().querySelector('legend')?.textContent).toBe('Role')
+  expect(memberDialog().querySelector('legend')?.className).toBe('visually-hidden')
+  expect([...memberDialog().querySelectorAll<HTMLInputElement>('input[type="radio"]')].map((input) => [input.value, input.checked])).toEqual([['admin', false], ['developer', true]])
+  expect([...memberDialog().querySelectorAll('button')].map((button) => button.textContent)).toEqual(['Cancel', 'Change role'])
+})
+
+test('changing a member role sends PATCH, updates the row, and refetches', async () => {
+  changeRoleAPI(() => Promise.resolve(Response.json({ ...apiMembers[0], role: 'admin' })))
+  await renderMembers('owner')
+  await openChangeRole()
+  await act(() => memberDialog().querySelector<HTMLInputElement>('input[value="admin"]')!.click())
+  await act(async () => dialogButton('Change role').click())
+  await settleMembers()
+  const patch = request.mock.calls.find(([, init]) => (init as RequestInit | undefined)?.method === 'PATCH')!
+  expect(patch[0]).toBe('https://api.keysy.net/v0/orgs/org-1/members/user-sam')
+  expect((patch[1] as RequestInit).headers).toEqual({ 'Content-Type': 'application/json' })
+  expect((patch[1] as RequestInit).body).toBe('{"role":"admin"}')
+  expect(container.querySelector('dialog[open]')).toBeNull()
+  expect(tableRows().find((row) => row[0] === 'Sam Rivera')?.[2]).toBe('Admin')
+  expect(memberRequests()).toEqual(['GET https://api.keysy.net/v0/orgs/org-1/members', 'PATCH https://api.keysy.net/v0/orgs/org-1/members/user-sam', 'GET https://api.keysy.net/v0/orgs/org-1/members'])
+})
+
+test('submitting an unchanged role closes the dialog without a request', async () => {
+  changeRoleAPI(() => Promise.resolve(Response.json(apiMembers[0])))
+  await renderMembers('owner')
+  await openChangeRole()
+  await act(async () => dialogButton('Change role').click())
+  await settleMembers()
+  expect(container.querySelector('dialog[open]')).toBeNull()
+  expect(memberRequests()).toEqual(['GET https://api.keysy.net/v0/orgs/org-1/members'])
+})
+
+test('a role change disables the dialog while pending and updates the cached member before refetch', async () => {
+  let finish!: (response: Response) => void
+  let finishList!: (response: Response) => void
+  let listRequests = 0
+  const members = apiMembers.map((member) => ({ ...member, role: member.userId === 'user-id' ? 'owner' : member.userId === 'user-alex' ? 'admin' : member.role }))
+  request.mockImplementation((url: string, init: RequestInit = {}) => {
+    if (url.endsWith('/members') && !init.method) {
+      if (++listRequests === 1) return Promise.resolve(Response.json(members))
+      return new Promise<Response>((resolve) => { finishList = resolve })
+    }
+    if (init.method === 'PATCH') return new Promise<Response>((resolve) => { finish = resolve })
+    return Promise.reject(new Error(`Unexpected request ${url}`))
+  })
+  await renderMembers('owner')
+  await openChangeRole()
+  await act(() => memberDialog().querySelector<HTMLInputElement>('input[value="admin"]')!.click())
+  await act(async () => dialogButton('Change role').click())
+  expect([...memberDialog().querySelectorAll('button')].map((button) => [button.textContent, button.disabled])).toEqual([['Cancel', true], ['Change role', true]])
+  expect([...memberDialog().querySelectorAll<HTMLInputElement>('input')].every((input) => input.disabled)).toBe(true)
+  await act(async () => finish(Response.json({ ...apiMembers[0], role: 'admin' })))
+  await settleMembers()
+  expect(tableRows().find((row) => row[0] === 'Sam Rivera')?.[2]).toBe('Admin')
+  expect(listRequests).toBe(2)
+  await act(async () => finishList(Response.json(members.map((member) => member.userId === 'user-sam' ? { ...member, role: 'admin' } : member))))
+})
+
+for (const status of [403, 404]) test(`a ${status} role change closes the dialog and refetches members and organizations`, async () => {
+  changeRoleAPI(() => Promise.resolve(new Response(null, { status })))
+  const client = new QueryClient()
+  const fetchOrganizations = mock(() => Promise.resolve([{ ...organization, role: 'owner' }]))
+  const observer = new QueryObserver(client, { queryKey: ['organizations', 'user-id'], queryFn: fetchOrganizations })
+  const unsubscribe = observer.subscribe(() => {})
+  await settleMembers()
+  await renderMembers('owner', client)
+  await openChangeRole()
+  await act(() => memberDialog().querySelector<HTMLInputElement>('input[value="admin"]')!.click())
+  await act(async () => dialogButton('Change role').click())
+  await settleMembers()
+  expect(container.querySelector('dialog[open]')).toBeNull()
+  expect(memberRequests().filter((item) => item.startsWith('GET '))).toHaveLength(2)
+  expect(fetchOrganizations).toHaveBeenCalledTimes(2)
+  unsubscribe()
+})
+
+test('a 409 role change keeps the dialog open, explains the deletion, and refetches members', async () => {
+  changeRoleAPI(() => Promise.resolve(new Response(null, { status: 409 })))
+  await renderMembers('owner')
+  await openChangeRole()
+  await act(() => memberDialog().querySelector<HTMLInputElement>('input[value="admin"]')!.click())
+  await act(async () => dialogButton('Change role').click())
+  await settleMembers()
+  expect(memberDialog().open).toBe(true)
+  expect(memberDialog().querySelector('.dialog-error')?.textContent).toBe("Sam Rivera's account is being deleted. You can only remove them.")
+  expect(memberRequests().filter((item) => item.startsWith('GET '))).toHaveLength(2)
+})
+
+for (const [label, change] of [
+  ['500', () => Promise.resolve(new Response(null, { status: 500 }))],
+  ['network error', () => Promise.reject(new Error('Network error'))],
+] as const) test(`a ${label} role change keeps the dialog open with an error`, async () => {
+  changeRoleAPI(change)
+  await renderMembers('owner')
+  await openChangeRole()
+  await act(() => memberDialog().querySelector<HTMLInputElement>('input[value="admin"]')!.click())
+  await act(async () => dialogButton('Change role').click())
+  expect(memberDialog().open).toBe(true)
+  expect(memberDialog().querySelector('.dialog-error')?.textContent).toBe('Could not change the role. Try again.')
+})
+
+test('an expired session during a role change signs out', async () => {
+  changeRoleAPI(() => Promise.resolve(new Response(null, { status: 401 })))
+  await renderMembers('owner')
+  await openChangeRole()
+  await act(() => memberDialog().querySelector<HTMLInputElement>('input[value="admin"]')!.click())
+  await act(async () => dialogButton('Change role').click())
+  expect(onSignedOut).toHaveBeenCalledTimes(1)
+})
+
+test('reopening change role resets an unsubmitted choice', async () => {
+  changeRoleAPI(() => Promise.resolve(new Response(null, { status: 500 })))
+  await renderMembers('owner')
+  await openChangeRole()
+  await act(() => memberDialog().querySelector<HTMLInputElement>('input[value="admin"]')!.click())
+  await act(async () => dialogButton('Cancel').click())
+  await openChangeRole()
+  expect(memberDialog().querySelector<HTMLInputElement>('input[value="developer"]')?.checked).toBe(true)
+})
 
 test('removing a member confirms, deletes, and refetches the list', async () => {
   let finish!: (response: Response) => void
