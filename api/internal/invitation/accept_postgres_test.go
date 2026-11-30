@@ -101,7 +101,7 @@ func TestStoreAcceptPostgres(t *testing.T) {
 	if err := json.Unmarshal(rows[0].Payload, &payload); err != nil {
 		t.Fatal(err)
 	}
-	want := map[string]any{"org_id": orgID, "action": "member_joined", "actor_email": "Sam@example.com", "details": map[string]any{"member_email": "Sam@example.com", "role": "admin", "invited_by_email": "owner@example.com"}}
+	want := map[string]any{"org_id": orgID, "action": "member_joined", "actor_email": "Sam@example.com", "details": map[string]any{"role": "admin", "invited_by_email": "owner@example.com"}}
 	if !reflect.DeepEqual(payload, want) {
 		t.Fatalf("payload=%v", payload)
 	}

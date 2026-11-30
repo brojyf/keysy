@@ -511,7 +511,7 @@ paths:
         - accessCookie: []
       operationId: changeMemberRole
       summary: Change a member's role
-      description: Changes an Admin to a Developer or a Developer to an Admin. Only the Owner can change roles. No one can change the Owner's role; transfer the Owner role instead. Members whose accounts are scheduled for deletion can only be removed. Changing to the current role returns the member unchanged.
+      description: Changes an Admin to a Developer or a Developer to an Admin. Only the Owner can change roles. No one can change the Owner's role; transfer the Owner role instead. Members whose accounts are scheduled for deletion can only be removed. Changing to the current role returns the member unchanged. A member_role_changed audit event is queued when the role changes.
       requestBody:
         required: true
         content:

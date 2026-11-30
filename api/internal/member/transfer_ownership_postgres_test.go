@@ -84,13 +84,12 @@ func TestStoreTransferOwnershipPostgres(t *testing.T) {
 	for _, tc := range []struct {
 		name, caller, org, target string
 		want                      error
-		previousRole              string
 		roles                     map[string]string
 	}{
 		{name: "owner transfers to developer", caller: ownerID, org: orgID, target: devID,
-			previousRole: "developer", roles: with(map[string]string{ownerID: "admin", devID: "owner"})},
+			roles: with(map[string]string{ownerID: "admin", devID: "owner"})},
 		{name: "owner transfers to admin", caller: ownerID, org: orgID, target: adminID,
-			previousRole: "admin", roles: with(map[string]string{ownerID: "admin", adminID: "owner"})},
+			roles: with(map[string]string{ownerID: "admin", adminID: "owner"})},
 		{name: "owner cannot transfer to self", caller: ownerID, org: orgID, target: ownerID, want: ErrTransferForbidden},
 		{name: "admin cannot transfer", caller: adminID, org: orgID, target: devID, want: ErrTransferForbidden},
 		{name: "developer cannot transfer", caller: devID, org: orgID, target: adminID, want: ErrTransferForbidden},
@@ -110,7 +109,7 @@ func TestStoreTransferOwnershipPostgres(t *testing.T) {
 			var wantPayload map[string]any
 			if tc.want == nil {
 				emails := map[string]string{ownerID: "owner@example.com", adminID: "admin@example.com", devID: "dev@example.com"}
-				wantPayload = map[string]any{"org_id": tc.org, "action": "owner_transferred", "actor_email": emails[tc.caller], "details": map[string]any{"member_email": emails[tc.target], "previous_role": tc.previousRole}}
+				wantPayload = map[string]any{"org_id": tc.org, "action": "owner_transferred", "actor_email": emails[tc.caller], "details": map[string]any{"member_email": emails[tc.target]}}
 			}
 			assertAuditOutbox(t, db, wantPayload)
 			if tc.want == nil {

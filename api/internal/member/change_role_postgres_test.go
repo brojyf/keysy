@@ -34,7 +34,8 @@ func TestStoreChangeRolePostgres(t *testing.T) {
 	}
 	reset := func(t *testing.T) {
 		t.Helper()
-		if err := db.Exec(`DELETE FROM public.members WHERE org_id = '20000000-0000-0000-0000-000000000001';
+		if err := db.Exec(`DELETE FROM public.outbox;
+			DELETE FROM public.members WHERE org_id = '20000000-0000-0000-0000-000000000001';
 			UPDATE public.profiles SET deleted_at = NULL WHERE id <> '10000000-0000-0000-0000-000000000003';
 			INSERT INTO public.members (org_id, user_id, role) VALUES
 				('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000007', 'owner'),
@@ -94,6 +95,11 @@ func TestStoreChangeRolePostgres(t *testing.T) {
 			if role := roleOf(t, orgID, tc.target); role != wantRole {
 				t.Fatalf("stored role %q, want %q", role, wantRole)
 			}
+			var wantPayload map[string]any
+			if tc.want == nil && before != tc.role {
+				wantPayload = map[string]any{"org_id": tc.org, "action": "member_role_changed", "actor_email": "owner@example.com", "details": map[string]any{"member_email": tc.changed.Email, "role": tc.role}}
+			}
+			assertAuditOutbox(t, db, wantPayload)
 			if role := roleOf(t, otherOrgID, devID); role != "developer" {
 				t.Fatalf("other org role %q", role)
 			}

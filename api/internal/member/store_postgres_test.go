@@ -358,7 +358,7 @@ func TestStoreLeavePostgres(t *testing.T) {
 			if tc.want == nil {
 				emails := map[string]string{adminID: "admin@example.com", devID: "dev@example.com"}
 				roles := map[string]string{adminID: "admin", devID: "developer"}
-				wantPayload = map[string]any{"org_id": tc.org, "action": "member_left", "actor_email": emails[tc.caller], "details": map[string]any{"member_email": emails[tc.caller], "role": roles[tc.caller]}}
+				wantPayload = map[string]any{"org_id": tc.org, "action": "member_left", "actor_email": emails[tc.caller], "details": map[string]any{"role": roles[tc.caller]}}
 			}
 			assertAuditOutbox(t, db, wantPayload)
 			var count int64

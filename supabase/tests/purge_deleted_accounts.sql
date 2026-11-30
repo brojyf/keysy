@@ -56,8 +56,8 @@ begin
     'Purging an account must write one audit event per removed membership';
   assert (
     select jsonb_agg(payload order by payload ->> 'org_id') = '[
-      {"org_id": "61000000-0000-0000-0000-000000000001", "action": "member_left", "actor_email": "purged@example.com", "details": {"member_email": "purged@example.com", "role": "developer", "account_deleted": true}},
-      {"org_id": "61000000-0000-0000-0000-000000000002", "action": "member_left", "actor_email": "purged@example.com", "details": {"member_email": "purged@example.com", "role": "admin", "account_deleted": true}}
+      {"org_id": "61000000-0000-0000-0000-000000000001", "action": "member_left", "actor_email": "purged@example.com", "details": {"role": "developer", "account_deleted": true}},
+      {"org_id": "61000000-0000-0000-0000-000000000002", "action": "member_left", "actor_email": "purged@example.com", "details": {"role": "admin", "account_deleted": true}}
     ]'::jsonb
     from public.outbox where type = 'audit'
   ), 'Both orgs must receive the account deletion audit payload with the deleted user as actor';
