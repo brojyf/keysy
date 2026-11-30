@@ -55,19 +55,12 @@ begin
   assert (select count(*) = 2 from public.outbox where type = 'audit'),
     'Purging an account must write one audit event per removed membership';
   assert (
-    select count(distinct payload ->> 'org_id') = 2
-    from public.outbox
-    where type = 'audit'
-      and payload ->> 'org_id' in (
-        '61000000-0000-0000-0000-000000000001',
-        '61000000-0000-0000-0000-000000000002')
-      and payload - 'org_id' = '{
-        "action": "member_removed",
-        "user_id": "62000000-0000-0000-0000-000000000001",
-        "email": "purged@example.com",
-        "reason": "account_deleted"
-      }'::jsonb
-  ), 'Both orgs must receive the account deletion audit payload without an actor';
+    select jsonb_agg(payload order by payload ->> 'org_id') = '[
+      {"org_id": "61000000-0000-0000-0000-000000000001", "action": "member_left", "actor_email": "purged@example.com", "details": {"member_email": "purged@example.com", "role": "developer", "account_deleted": true}},
+      {"org_id": "61000000-0000-0000-0000-000000000002", "action": "member_left", "actor_email": "purged@example.com", "details": {"member_email": "purged@example.com", "role": "admin", "account_deleted": true}}
+    ]'::jsonb
+    from public.outbox where type = 'audit'
+  ), 'Both orgs must receive the account deletion audit payload with the deleted user as actor';
 
   assert not exists (select from auth.users where id = '62000000-0000-0000-0000-000000000005'),
     'Purging must delete expired accounts without memberships';
