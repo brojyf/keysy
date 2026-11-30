@@ -21,7 +21,7 @@ export default function InboxMenu() {
   function placeMenu(event: ToggleEvent<HTMLDivElement>) {
     if (event.newState !== 'open' || !trigger.current) return
     const rect = trigger.current.getBoundingClientRect()
-    event.currentTarget.style.top = `${rect.bottom + 8}px`
+    event.currentTarget.style.setProperty('--inbox-menu-top', `${rect.bottom + 8}px`)
     event.currentTarget.style.right = `${window.innerWidth - rect.right}px`
     void inbox.refetch()
   }
@@ -34,13 +34,15 @@ export default function InboxMenu() {
     <div id={menuID} ref={menu} className="account-menu inbox-menu" popover="auto" onBeforeToggle={placeMenu}>
       <div className="inbox-menu-label">Inbox</div>
       {!inbox.isPending && <hr className="account-menu-divider" />}
-      {inbox.isPending ? null : inbox.isError ? <div className="inbox-menu-message">Couldn't load your inbox.</div> : inbox.data?.length === 0 ? <div className="inbox-menu-message">No pending items</div> : inbox.data?.map(({ invitation: item }, index) => <div className="inbox-menu-entry" key={item.id}>
-        {index > 0 && <hr className="account-menu-divider" />}
-        <button type="button" className="account-menu-item inbox-menu-item" onClick={() => { menu.current?.hidePopover(); setInvitation(item) }}>
-          <span>Join {item.orgName}</span>
-          <span>{item.invitedByEmail} invited you as {item.role === 'admin' ? 'an Admin' : 'a Developer'}</span>
-        </button>
-      </div>)}
+      <div className="inbox-menu-list">
+        {inbox.isPending ? null : inbox.isError ? <div className="inbox-menu-message">Couldn't load your inbox.</div> : inbox.data?.length === 0 ? <div className="inbox-menu-message">No pending items</div> : inbox.data?.map(({ invitation: item }, index) => <div className="inbox-menu-entry" key={item.id}>
+          {index > 0 && <hr className="account-menu-divider" />}
+          <button type="button" className="account-menu-item inbox-menu-item" onClick={() => { menu.current?.hidePopover(); setInvitation(item) }}>
+            <span>Join {item.orgName}</span>
+            <span>{item.invitedByEmail} invited you as {item.role === 'admin' ? 'an Admin' : 'a Developer'}</span>
+          </button>
+        </div>)}
+      </div>
     </div>
     {invitation && <JoinInvitationDialog dialogRef={dialog} invitation={invitation} onClose={() => setInvitation(null)} />}
   </>

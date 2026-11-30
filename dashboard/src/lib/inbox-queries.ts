@@ -34,28 +34,41 @@ export function inboxQueryOptions(userID: string, onSignedOut: () => void) {
 }
 
 const joinFailed = 'Could not join this organization. Try again.'
-const invitationInvalid = 'This invitation is no longer valid. Ask the person who invited you to send a new one.'
 
 export function useAcceptInvitation(userID: string, onSignedOut: () => void) {
   const client = useQueryClient()
-  const inboxKey = inboxQueryOptions(userID, onSignedOut).queryKey
+  const inbox = { queryKey: inboxQueryOptions(userID, onSignedOut).queryKey, exact: true }
+  const organizations = { queryKey: organizationQueryOptions(userID, undefined, onSignedOut).queryKey, exact: true }
+
+  function refreshAfterUncertainAccept() {
+    void client.invalidateQueries(inbox)
+    void client.invalidateQueries(organizations)
+  }
+
   const accept = useMutation({
     mutationFn: async (id: string): Promise<Organization | null> => {
-      const response = await apiFetch(`/v0/invitations/${encodeURIComponent(id)}/accept`, { method: 'POST' }).catch(() => { throw new Error(joinFailed) })
+      const response = await apiFetch(`/v0/invitations/${encodeURIComponent(id)}/accept`, { method: 'POST' }).catch((cause: unknown) => {
+        refreshAfterUncertainAccept()
+        throw new Error(joinFailed, { cause })
+      })
       if (response.status === 401) { onSignedOut(); return null }
-      if (response.status === 404) { void client.invalidateQueries({ queryKey: inboxKey, exact: true }); throw new Error(invitationInvalid) }
+      if (response.status === 404 || response.status >= 500) refreshAfterUncertainAccept()
+      if (response.status === 404) throw new Error('This invitation is no longer available.')
       if (response.status !== 200) {
         const body = await response.json().catch(() => null) as { error?: { message?: unknown } } | null
         throw new Error(typeof body?.error?.message === 'string' && body.error.message ? body.error.message : joinFailed)
       }
-      return response.json().then((body) => parseOrganizations([body])[0]).catch(() => { throw new Error(joinFailed) })
+      return response.json().then((body) => parseOrganizations([body])[0]).catch((cause: unknown) => {
+        refreshAfterUncertainAccept()
+        throw new Error(joinFailed, { cause })
+      })
     },
-    onSuccess: (organization) => {
+    onSuccess: (organization, invitationID) => {
       if (!organization) return
-      void client.invalidateQueries({ queryKey: inboxKey, exact: true })
-      const options = organizationQueryOptions(userID, undefined, onSignedOut)
-      const revalidation = client.invalidateQueries({ queryKey: options.queryKey, exact: true }, { throwOnError: true })
-      client.setQueryData<Organization[]>(options.queryKey, (current = []) => current.some((item) => item.id === organization.id) ? current : [...current, organization])
+      client.setQueryData(inbox.queryKey, (current) => current?.filter(({ invitation }) => invitation.id !== invitationID))
+      void client.invalidateQueries(inbox)
+      const revalidation = client.invalidateQueries(organizations, { throwOnError: true })
+      client.setQueryData(organizations.queryKey, (current = []) => current.some((item) => item.id === organization.id) ? current : [...current, organization])
       void revalidation.catch(() => {})
     },
     retry: false, networkMode: 'always',
