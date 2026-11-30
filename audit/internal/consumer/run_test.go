@@ -31,7 +31,7 @@ func TestRunCommits(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	client, err := kgo.NewClient(kgo.SeedBrokers(cluster.ListenAddrs()...), kgo.ConsumerGroup("audit"), kgo.ConsumeTopics("keysy.audit"), kgo.DisableAutoCommit(), kgo.ConsumeResetOffset(kgo.NewOffset().AtStart()))
+	client, err := kgo.NewClient(consumeOptions(kgo.SeedBrokers(cluster.ListenAddrs()...))...)
 	if err != nil {
 		t.Fatal(err)
 	}

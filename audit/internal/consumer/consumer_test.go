@@ -46,6 +46,7 @@ func TestHandle(t *testing.T) {
 		{"success", eventID, payload, "audit event stored", nil, 1},
 		{"missing id", "", payload, "missing_event_id", nil, 0},
 		{"invalid id", "invalid", payload, "missing_event_id", nil, 0},
+		{"email id", email, payload, "missing_event_id", nil, 0},
 		{"invalid json", eventID, "{", "invalid_payload", nil, 0},
 		{"invalid org", eventID, strings.Replace(payload, orgID, "bad", 1), "invalid_payload", nil, 0},
 		{"empty action", eventID, strings.Replace(payload, "created", "", 1), "invalid_payload", nil, 0},

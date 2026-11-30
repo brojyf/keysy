@@ -72,6 +72,7 @@ func (c Consumer) handle(ctx context.Context, r *kgo.Record) bool {
 	}
 	eventID, err := uuid.Parse(id)
 	if err != nil {
+		id = "" // An invalid header can hold anything, such as an email, so it is not logged.
 		return drop("missing_event_id")
 	}
 	var payload struct {
