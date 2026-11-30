@@ -38,7 +38,7 @@ text{font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-se
 <text class="column" x="98" y="269.0">details</text>
 <text class="type" x="424" y="268.0" text-anchor="end">jsonb</text>
 <line class="divider" x1="40" y1="284" x2="440" y2="284"/>
-<rect class="diamond hollow" x="75.5" y="299.5" width="9" height="9" rx="1.5" transform="rotate(45 80 304.0)"/>
+<rect class="diamond" x="75.5" y="299.5" width="9" height="9" rx="1.5" transform="rotate(45 80 304.0)"/>
 <text class="column" x="98" y="309.0">actor_email</text>
 <text class="type" x="424" y="308.0" text-anchor="end">text</text>
 <g class="icon"><circle cx="52" cy="367" r="3.5"/><path d="M49.5 369.5 L43 376 M45 374 L47 376"/></g>
