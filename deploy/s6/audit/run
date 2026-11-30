@@ -1,0 +1,4 @@
+#!/bin/sh
+# audit exits at startup when a setting is missing. s6 restarts it every second.
+export PGSSLMODE=verify-full PGSSLROOTCERT=/etc/keysy/aiven-ca.pem
+exec /usr/local/bin/keysy-audit

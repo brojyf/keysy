@@ -1,0 +1,16 @@
+# AGENTS.md
+
+`audit` consumes audit events from Kafka, stores them in Postgres, and serves
+`/health`.
+
+Required environment variables are `KAFKA_BROKERS`, `AUDIT_KAFKA_USERNAME`,
+`AUDIT_KAFKA_PASSWORD`, `KAFKA_CA_FILE`, and `AUDIT_DATABASE_URL`.
+`PORT` and `OTEL_EXPORTER_OTLP_ENDPOINT` are optional.
+
+The service retries database errors forever and commits offsets after inserts.
+It drops malformed messages and commits their offsets. The "audit event dropped"
+log line is what the Grafana alert matches. Never log email addresses.
+
+Run `gofmt -l .`, `go vet ./...`, `go test -race ./...`, and `go build ./...`.
+The store integration test requires `AUDIT_TEST_DATABASE_URL` and applied goose
+migrations. Other tests must not call live services.

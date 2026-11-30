@@ -394,6 +394,7 @@ test('the API sidebar groups member endpoints under People', async () => {
     '/api/operations/operation-v0-orgs-orgid-members-userid-patch',
     '/api/operations/operation-v0-orgs-orgid-members-userid-delete',
     '/api/operations/operation-v0-orgs-orgid-leave-post',
+    '/api/operations/operation-v0-orgs-orgid-transfer-ownership-post',
   ]);
 });
 

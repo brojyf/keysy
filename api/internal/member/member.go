@@ -138,3 +138,51 @@ func Leave(members Members) gin.HandlerFunc {
 		}
 	}
 }
+
+type OwnershipTransferrer interface {
+	TransferOwnership(ctx context.Context, callerID, orgID, targetID string) error
+}
+
+func TransferOwnership(members OwnershipTransferrer) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		c.Header("Cache-Control", "no-store")
+		orgID, err := uuid.Parse(c.Param("orgId"))
+		if err != nil || c.Request.URL.RawQuery != "" {
+			middleware.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "Use a valid organization ID without a query string.")
+			return
+		}
+		fields, ok := middleware.ReadJSONFields(c, 1)
+		if !ok {
+			return
+		}
+		raw, ok := fields["userId"]
+		var userID string
+		if !ok || json.Unmarshal(raw, &userID) != nil {
+			middleware.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "Check your request body and try again.")
+			return
+		}
+		target, err := uuid.Parse(userID)
+		if err != nil {
+			middleware.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "Check your request body and try again.")
+			return
+		}
+		err = members.TransferOwnership(c.Request.Context(), c.GetString("user_id"), orgID.String(), target.String())
+		if c.Request.Context().Err() != nil {
+			return
+		}
+		switch {
+		case errors.Is(err, ErrOrgNotFound):
+			middleware.Error(c, http.StatusNotFound, "ORG_NOT_FOUND", "The organization was not found.")
+		case errors.Is(err, ErrMemberNotFound):
+			middleware.Error(c, http.StatusNotFound, "MEMBER_NOT_FOUND", "The member was not found.")
+		case errors.Is(err, ErrTransferForbidden):
+			middleware.Error(c, http.StatusForbidden, "OWNER_TRANSFER_FORBIDDEN", "Only the owner can transfer the Owner role to another member.")
+		case errors.Is(err, ErrMemberDeleting):
+			middleware.Error(c, http.StatusConflict, "MEMBER_DELETING", "This member's account is being deleted. You can only remove them.")
+		case err != nil:
+			middleware.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "The Owner role could not be transferred. Try again later.")
+		default:
+			c.Status(http.StatusNoContent)
+		}
+	}
+}
