@@ -67,7 +67,14 @@ func (s Store) Delete(ctx context.Context, userID, orgID string) (bool, error) {
 		}
 		result := tx.Exec(`DELETE FROM public.orgs AS orgs WHERE orgs.id = ? AND EXISTS (SELECT 1 FROM public.members AS members WHERE members.org_id = orgs.id AND members.user_id = ? AND members.role = 'owner')`, orgID, userID)
 		deleted = result.RowsAffected == 1
-		return result.Error
+		if result.Error != nil {
+			return result.Error
+		}
+		if !deleted {
+			return nil
+		}
+		return tx.Exec(`INSERT INTO public.outbox (type, payload) VALUES ('audit', jsonb_build_object(
+			'org_id', CAST(? AS text), 'action', 'org_deleted'))`, orgID).Error
 	})
 	if err != nil {
 		return false, err

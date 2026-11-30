@@ -422,7 +422,7 @@ paths:
         - accessCookie: []
       operationId: deleteOrg
       summary: Permanently delete an org
-      description: Permanently deletes an org and all its memberships. Only an owner can delete it. User accounts remain.
+      description: Permanently deletes an org and all its memberships. Only an owner can delete it. User accounts remain. An org_deleted audit event is queued.
       responses:
         '204':
           description: The org and its memberships are permanently deleted. User accounts and profiles remain. The response body is empty.

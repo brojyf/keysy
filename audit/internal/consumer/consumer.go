@@ -21,14 +21,15 @@ type Event struct {
 }
 
 type Store interface {
-	Insert(context.Context, Event) error
+	Insert(context.Context, Event) (bool, error)
+	DeleteOrg(context.Context, uuid.UUID) error
 }
 type Consumer struct {
 	Client  *kgo.Client
 	Store   Store
 	Logger  *slog.Logger
 	Backoff []time.Duration
-	// InsertTimeout bounds each insert attempt, so a locked row or a dead connection leads to a retry.
+	// InsertTimeout bounds each database attempt, so a locked row or a dead connection leads to a retry.
 	InsertTimeout time.Duration
 }
 
@@ -87,32 +88,60 @@ func (c Consumer) handle(ctx context.Context, r *kgo.Record) bool {
 		return drop("invalid_payload")
 	}
 	orgID, err := uuid.Parse(payload.OrgID)
+	if err != nil {
+		return drop("invalid_payload")
+	}
+	if payload.Action == "org_deleted" {
+		attempts, ok := c.retry(ctx, id, "audit delete org failed", func(ctx context.Context) error {
+			return c.Store.DeleteOrg(ctx, orgID)
+		})
+		if ok {
+			c.Logger.InfoContext(ctx, "audit org events deleted", "event_id", id, "org_id", orgID, "attempts", attempts)
+		}
+		return ok
+	}
 	var details map[string]json.RawMessage
-	if err != nil || payload.Action == "" || payload.ActorEmail == "" || json.Unmarshal(payload.Details, &details) != nil || details == nil {
+	if payload.Action == "" || payload.ActorEmail == "" || json.Unmarshal(payload.Details, &details) != nil || details == nil {
 		return drop("invalid_payload")
 	}
 	event := Event{EventID: eventID, OrgID: orgID, OccurredAt: r.Timestamp, Action: payload.Action, ActorEmail: payload.ActorEmail, Details: payload.Details}
+	var inserted bool
+	attempts, ok := c.retry(ctx, id, "audit insert failed", func(ctx context.Context) error {
+		var err error
+		inserted, err = c.Store.Insert(ctx, event)
+		return err
+	})
+	if ok {
+		message := "audit event stored"
+		if !inserted {
+			message = "audit event skipped"
+		}
+		c.Logger.InfoContext(ctx, message, "event_id", id, "action", event.Action, "attempts", attempts)
+	}
+	return ok
+}
+
+func (c Consumer) retry(ctx context.Context, id, failureMessage string, operation func(context.Context) error) (int, bool) {
 	for attempt := 1; ; attempt++ {
 		if ctx.Err() != nil {
-			return false
+			return attempt, false
 		}
-		insertCtx, cancel := context.WithTimeout(ctx, c.InsertTimeout)
-		err := c.Store.Insert(insertCtx, event)
+		attemptCtx, cancel := context.WithTimeout(ctx, c.InsertTimeout)
+		err := operation(attemptCtx)
 		cancel()
 		if ctx.Err() != nil {
-			return false
+			return attempt, false
 		}
 		if err == nil {
-			c.Logger.InfoContext(ctx, "audit event stored", "event_id", id, "action", event.Action, "attempts", attempt)
-			return true
+			return attempt, true
 		}
-		c.Logger.WarnContext(ctx, "audit insert failed", "event_id", id, "attempt", attempt, "error", err)
+		c.Logger.WarnContext(ctx, failureMessage, "event_id", id, "attempt", attempt, "error", err)
 		delay := c.Backoff[min(attempt-1, len(c.Backoff)-1)]
 		timer := time.NewTimer(delay)
 		select {
 		case <-ctx.Done():
 			timer.Stop()
-			return false
+			return attempt, false
 		case <-timer.C:
 		}
 	}
