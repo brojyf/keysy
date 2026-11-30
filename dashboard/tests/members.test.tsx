@@ -536,6 +536,31 @@ test('a 409 transfer keeps the dialog open, explains the deletion, and refetches
   expect(transferDialog().open).toBe(true)
   expect(transferDialog().querySelector('.dialog-error')?.textContent).toBe("Alex Kim's account is being deleted. You can only remove them.")
   expect(memberRequests().filter((item) => item.startsWith('GET '))).toHaveLength(2)
+  // Another try fails the same way, so only Cancel stays enabled.
+  expect([...transferDialog().querySelectorAll('button')].map((item) => [item.textContent, item.disabled])).toEqual([['Cancel', false], ['Transfer ownership', true]])
+  await act(async () => transferButton('Transfer ownership').click())
+  expect(memberRequests().filter((item) => item.startsWith('POST '))).toHaveLength(1)
+  await act(async () => transferButton('Cancel').click())
+  await openTransfer()
+  expect(transferDialog().querySelector('[role="alert"]')).toBeNull()
+  expect(transferButton('Transfer ownership').disabled).toBe(false)
+})
+
+test('a transfer shows the viewer as an Admin even when the organization refetch fails', async () => {
+  transferAPI(() => Promise.resolve(new Response(null, { status: 204 })))
+  const client = new QueryClient()
+  const fetchOrganizations = mock(() => fetchOrganizations.mock.calls.length > 1 ? Promise.reject(new Error('Organizations check failed')) : Promise.resolve([{ ...organization, role: 'owner' }]))
+  const observer = new QueryObserver(client, { queryKey: ['organizations', 'user-id'], queryFn: fetchOrganizations, retry: false })
+  const unsubscribe = observer.subscribe(() => {})
+  await settleMembers()
+  await renderMembers('owner', client)
+  await openTransfer()
+  await act(async () => transferButton('Transfer ownership').click())
+  await settleMembers()
+  expect(fetchOrganizations).toHaveBeenCalledTimes(2)
+  expect(client.getQueryState(['organizations', 'user-id'])?.status).toBe('error')
+  expect(client.getQueryData<{ role: string }[]>(['organizations', 'user-id'])?.[0].role).toBe('admin')
+  unsubscribe()
 })
 
 for (const [status, code] of [[404, 'MEMBER_NOT_FOUND'], [403, 'OWNER_TRANSFER_FORBIDDEN']] as const) test(`a ${status} transfer closes the dialog and refetches members`, async () => {
