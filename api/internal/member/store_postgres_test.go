@@ -2,7 +2,9 @@ package member
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -11,6 +13,7 @@ import (
 
 	"github.com/brojyf/keysy/api/internal/org"
 	"github.com/brojyf/keysy/api/internal/pgtest"
+	"gorm.io/gorm"
 )
 
 // User IDs sort in the same order as their names, because removals lock member rows in user_id order.
@@ -80,6 +83,33 @@ func TestStoreListPostgres(t *testing.T) {
 	}
 }
 
+func assertAuditOutbox(t *testing.T, db *gorm.DB, want map[string]any) {
+	t.Helper()
+	var rows []struct {
+		Type    string
+		Payload []byte
+	}
+	if err := db.Raw(`SELECT type, payload FROM public.outbox`).Scan(&rows).Error; err != nil {
+		t.Fatal(err)
+	}
+	if want == nil {
+		if len(rows) != 0 {
+			t.Fatalf("outbox=%v, want no rows", rows)
+		}
+		return
+	}
+	if len(rows) != 1 || rows[0].Type != "audit" {
+		t.Fatalf("outbox=%v, want one audit row", rows)
+	}
+	var payload map[string]any
+	if err := json.Unmarshal(rows[0].Payload, &payload); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(payload, want) {
+		t.Fatalf("payload=%v, want %v", payload, want)
+	}
+}
+
 func TestStoreRemovePostgres(t *testing.T) {
 	db := pgtest.Open(t)
 	if err := db.Exec(`INSERT INTO auth.users (id, email) VALUES
@@ -136,13 +166,24 @@ func TestStoreRemovePostgres(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			reset(t)
+			if err := db.Exec("DELETE FROM public.outbox").Error; err != nil {
+				t.Fatal(err)
+			}
 			if got := store.Remove(ctx, tc.caller, tc.org, tc.target); !errors.Is(got, tc.want) {
 				t.Fatalf("got %v, want %v", got, tc.want)
 			}
+			var wantPayload map[string]any
+			if tc.want == nil {
+				emails := map[string]string{ownerID: "owner@example.com", adminID: "admin@example.com", devID: "dev@example.com", deletingID: "deleting@example.com"}
+				roles := map[string]string{adminID: "admin", devID: "developer", deletingID: "developer"}
+				wantPayload = map[string]any{"org_id": tc.org, "action": "member_removed", "actor_email": emails[tc.caller], "details": map[string]any{"member_email": emails[tc.target], "role": roles[tc.target]}}
+			}
+			assertAuditOutbox(t, db, wantPayload)
 			if tc.want == nil {
 				if got := store.Remove(ctx, tc.caller, tc.org, tc.target); !errors.Is(got, ErrMemberNotFound) {
 					t.Fatalf("repeat: %v", got)
 				}
+				assertAuditOutbox(t, db, wantPayload)
 			} else if errors.Is(tc.want, ErrRemoveForbidden) {
 				var count int64
 				if err := db.Table("public.members").Where("org_id = ? AND user_id = ?", tc.org, tc.target).Count(&count).Error; err != nil || count != 1 {
@@ -307,9 +348,19 @@ func TestStoreLeavePostgres(t *testing.T) {
 		{"deleting caller", deletingID, orgID, ErrOrgNotFound, 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			if err := db.Exec("DELETE FROM public.outbox").Error; err != nil {
+				t.Fatal(err)
+			}
 			if got := store.Leave(ctx, tc.caller, tc.org); !errors.Is(got, tc.want) {
 				t.Fatalf("got %v, want %v", got, tc.want)
 			}
+			var wantPayload map[string]any
+			if tc.want == nil {
+				emails := map[string]string{adminID: "admin@example.com", devID: "dev@example.com"}
+				roles := map[string]string{adminID: "admin", devID: "developer"}
+				wantPayload = map[string]any{"org_id": tc.org, "action": "member_left", "actor_email": emails[tc.caller], "details": map[string]any{"member_email": emails[tc.caller], "role": roles[tc.caller]}}
+			}
+			assertAuditOutbox(t, db, wantPayload)
 			var count int64
 			if err := db.Table("public.members").Where("org_id = ? AND user_id = ?", tc.org, tc.caller).Count(&count).Error; err != nil || count != tc.remaining {
 				t.Fatalf("membership count=%d err=%v", count, err)

@@ -4,6 +4,7 @@ import { useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { SortableHeader, TableSearch } from './account-table-controls'
 import Button from './button'
+import ChangeMemberRoleDialog from './change-member-role-dialog'
 import { useCurrentUser } from './current-user'
 import InviteMemberDialog from './invite-member-dialog'
 import MoreMenu from './more-menu'
@@ -22,7 +23,7 @@ function canManage(viewerRole: Member['role'] | undefined, memberRole: Member['r
   return (viewerRole === 'owner' && memberRole !== 'owner') || (viewerRole === 'admin' && memberRole === 'developer')
 }
 
-// Figma People · Members. Change role and Transfer ownership do nothing until their APIs exist.
+// Figma People · Members. Transfer ownership does nothing until its API exists.
 // The member page comes later.
 export default function MemberList() {
   const { user, organization, onSignedOut } = useCurrentUser()
@@ -30,7 +31,9 @@ export default function MemberList() {
   const nav = usePeopleNav('Members')
   const dialog = useRef<HTMLDialogElement>(null)
   const inviteDialog = useRef<HTMLDialogElement>(null)
+  const roleDialog = useRef<HTMLDialogElement>(null)
   const [removing, setRemoving] = useState<Member>()
+  const [roleTarget, setRoleTarget] = useState<{ member: Member; opening: number } | null>(null)
   const [query, setQuery] = useState('')
   const [direction, setDirection] = useState<'ascending' | 'descending'>('ascending')
 
@@ -56,6 +59,12 @@ export default function MemberList() {
       openDialog(inviteDialog.current)
       inviteDialog.current.querySelector<HTMLInputElement>('input.account-name')?.focus()
     }
+  }
+
+  function openRoleDialog(member: Member) {
+    document.getElementById(`member-menu-${member.userId}`)?.hidePopover()
+    flushSync(() => setRoleTarget((target) => ({ member, opening: (target?.opening ?? 0) + 1 })))
+    if (roleDialog.current) openDialog(roleDialog.current)
   }
 
   return (
@@ -90,15 +99,11 @@ export default function MemberList() {
                     <td className="account-table-actions">
                       {canManage(viewerRole, role) && (
                         <MoreMenu id={`member-menu-${userId}`} label={`More actions for ${name}`}>
-                          {!deleting && (
+                          {!deleting && viewerRole === 'owner' && (
                             <>
-                              <button className="account-menu-item" type="button">Change role</button>
-                              {viewerRole === 'owner' && (
-                                <>
-                                  <button className="account-menu-item" type="button">Transfer ownership</button>
-                                  <hr className="account-menu-divider" />
-                                </>
-                              )}
+                              <button className="account-menu-item" type="button" onClick={() => openRoleDialog({ userId, name, email, role, deleting })}>Change role</button>
+                              <button className="account-menu-item" type="button">Transfer ownership</button>
+                              <hr className="account-menu-divider" />
                             </>
                           )}
                           <button className="account-menu-item account-menu-sign-out" type="button" onClick={() => requestRemove({ userId, name, email, role, deleting })}>Remove</button>
@@ -116,6 +121,7 @@ export default function MemberList() {
       )}
       <RemoveMemberDialog ref={dialog} member={removing} />
       <InviteMemberDialog ref={inviteDialog} owner={viewerRole === 'owner'} />
+      {roleTarget && <ChangeMemberRoleDialog key={`role-${roleTarget.opening}`} dialogRef={roleDialog} member={roleTarget.member} />}
     </SettingsLayout>
   )
 }
