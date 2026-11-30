@@ -3,11 +3,11 @@ title: "Introduction"
 description: "Audit service in the Keysy monorepo."
 ---
 
-`audit/` holds the audit service. It serves `/health`.
+`audit/` holds the audit service. It consumes Kafka events, stores them in Postgres, and serves `/health`.
 `audit/migrations` holds goose SQL migrations. CI applies them to a disposable
 Postgres, and the deploy workflow applies them to the audit database.
 
-## Planned integration
+## Integration
 
 `audit` consumes events from Kafka and inserts them into the audit database.
 See [System design](/system-design).
@@ -21,4 +21,5 @@ unique constraint on `event_id`, and `audit` inserts with
 `event_id` already stored, so a crash before the insert leaves the event to be
 consumed again.
 
-This integration is not implemented yet.
+Database errors are retried until the insert succeeds. Malformed events are logged
+and dropped, then their offsets are committed.
