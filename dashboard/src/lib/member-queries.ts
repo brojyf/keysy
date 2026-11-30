@@ -34,6 +34,30 @@ export function useRemoveMember(userID: string, organizationID: string, onSigned
   return (member: Member) => remove.mutateAsync(member)
 }
 
+export function useChangeMemberRole(userID: string, organizationID: string, onSignedOut: () => void) {
+  const queryClient = useQueryClient()
+  const { queryKey } = memberQueryOptions(userID, organizationID, onSignedOut)
+  const change = useMutation({
+    mutationFn: async ({ member, role }: { member: Member; role: 'admin' | 'developer' }) => {
+      const message = 'Could not change the role. Try again.'
+      const response = await apiFetch(`/v0/orgs/${encodeURIComponent(organizationID)}/members/${encodeURIComponent(member.userId)}`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role }),
+      }).catch(() => { throw new Error(message) })
+      if (response.status === 401) { onSignedOut(); return }
+      if (response.status !== 200 && response.status !== 403 && response.status !== 404 && response.status !== 409) throw new Error(message)
+      if (response.status === 200) {
+        const changed = await response.json().then((body) => parseMembers([body])[0]).catch(() => null)
+        if (changed) queryClient.setQueryData<Member[]>(queryKey, (current) => current?.map((item) => item.userId === changed.userId ? changed : item))
+      }
+      void queryClient.invalidateQueries({ queryKey, exact: true })
+      if (response.status !== 200) void queryClient.invalidateQueries({ queryKey: ['organizations', userID], exact: true })
+    },
+    retry: false,
+    networkMode: 'always',
+  })
+  return (member: Member, role: 'admin' | 'developer') => change.mutateAsync({ member, role })
+}
+
 export function memberQueryOptions(userID: string, organizationID: string, onSignedOut: () => void) {
   return queryOptions({
     queryKey: ['members', userID, organizationID],
