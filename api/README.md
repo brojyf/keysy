@@ -41,6 +41,10 @@ All org routes reject query strings; GET and DELETE also reject request bodies.
 It returns an empty array while account deletion is pending. There is no pagination.
 The route rejects query strings and request bodies.
 
+`GET /v0/invitations/{invitationId}` returns a pending invitation for the matching profile email as `{id, orgName, role, invitedByEmail}`.
+A different email receives `403 INVITATION_ACCOUNT_MISMATCH`; an unavailable invitation returns `404 INVITATION_NOT_FOUND`.
+The route rejects query strings and request bodies.
+
 `POST /v0/invitations/{invitationId}/accept` lets the matching invitee accept a pending invitation.
 It returns `200` with `{id, name, role, memberCount}`, the same as a `GET /v0/orgs` item, deletes the invitation, and queues a `member_joined` audit event for a new membership.
 Repeated requests and unavailable invitations return `404 INVITATION_NOT_FOUND`. Accounts scheduled for deletion receive `403 ACCOUNT_DELETING`.
