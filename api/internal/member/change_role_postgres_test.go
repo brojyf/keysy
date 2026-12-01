@@ -34,7 +34,8 @@ func TestStoreChangeRolePostgres(t *testing.T) {
 	}
 	reset := func(t *testing.T) {
 		t.Helper()
-		if err := db.Exec(`DELETE FROM public.members WHERE org_id = '20000000-0000-0000-0000-000000000001';
+		if err := db.Exec(`DELETE FROM public.outbox;
+			DELETE FROM public.members WHERE org_id = '20000000-0000-0000-0000-000000000001';
 			UPDATE public.profiles SET deleted_at = NULL WHERE id <> '10000000-0000-0000-0000-000000000003';
 			INSERT INTO public.members (org_id, user_id, role) VALUES
 				('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000007', 'owner'),
@@ -94,11 +95,77 @@ func TestStoreChangeRolePostgres(t *testing.T) {
 			if role := roleOf(t, orgID, tc.target); role != wantRole {
 				t.Fatalf("stored role %q, want %q", role, wantRole)
 			}
+			var wantPayload map[string]any
+			if tc.want == nil && before != tc.role {
+				wantPayload = map[string]any{"org_id": tc.org, "action": "member_role_changed", "actor_email": "owner@example.com", "details": map[string]any{"member_email": tc.changed.Email, "role": tc.role}}
+			}
+			assertAuditOutbox(t, db, wantPayload)
 			if role := roleOf(t, otherOrgID, devID); role != "developer" {
 				t.Fatalf("other org role %q", role)
 			}
 		})
 	}
+
+	// The outbox insert runs after the role update, so a failed insert must roll the update back.
+	t.Run("outbox insert failure keeps the role", func(t *testing.T) {
+		reset(t)
+		blocker := db.Begin()
+		if err := blocker.Exec("LOCK TABLE public.outbox IN EXCLUSIVE MODE").Error; err != nil {
+			blocker.Rollback()
+			t.Fatal(err)
+		}
+		changeCtx, cancelChange := context.WithCancel(ctx)
+		var changeErr error
+		done := make(chan struct{})
+		go func() { defer close(done); _, changeErr = store.ChangeRole(changeCtx, ownerID, orgID, devID, "admin") }()
+		waitForLockWaiters(t, db, blocker, 1)
+		cancelChange()
+		<-done
+		if err := blocker.Rollback().Error; err != nil {
+			t.Fatal(err)
+		}
+		if changeErr == nil {
+			t.Fatal("change succeeded, want the outbox insert error")
+		}
+		if role := roleOf(t, orgID, devID); role != "developer" {
+			t.Fatalf("role %q", role)
+		}
+		assertAuditOutbox(t, db, nil)
+	})
+
+	// The audit time comes from outbox.created_at. It must be taken under the member lock, not at transaction start,
+	// or a request that waits for the lock gets an earlier time than the change that committed before it.
+	t.Run("audit time is taken after the member lock", func(t *testing.T) {
+		reset(t)
+		blocker := db.Begin()
+		if err := blocker.Exec("SELECT 1 FROM public.members WHERE org_id = ? AND user_id = ? FOR UPDATE", orgID, devID).Error; err != nil {
+			blocker.Rollback()
+			t.Fatal(err)
+		}
+		var changeErr error
+		done := make(chan struct{})
+		go func() { defer close(done); _, changeErr = store.ChangeRole(ctx, ownerID, orgID, devID, "admin") }()
+		waitForLockWaiters(t, db, blocker, 1)
+		var released time.Time
+		if err := blocker.Raw("SELECT clock_timestamp()").Scan(&released).Error; err != nil {
+			blocker.Rollback()
+			t.Fatal(err)
+		}
+		if err := blocker.Commit().Error; err != nil {
+			t.Fatal(err)
+		}
+		<-done
+		if changeErr != nil {
+			t.Fatal(changeErr)
+		}
+		var createdAt time.Time
+		if err := db.Raw("SELECT created_at FROM public.outbox").Scan(&createdAt).Error; err != nil {
+			t.Fatal(err)
+		}
+		if createdAt.Before(released) {
+			t.Fatalf("audit time %v is before the lock release at %v", createdAt, released)
+		}
+	})
 
 	// startInOrder holds the target's profile row, which every request locks first,
 	// and starts each request only after the previous one waits for a lock, so they get the lock in this order.

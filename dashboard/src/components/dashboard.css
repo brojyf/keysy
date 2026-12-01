@@ -110,8 +110,8 @@
   position: absolute;
   padding: 5px 8px;
   border-radius: 6px;
-  color: var(--color-surface);
-  background: var(--color-text);
+  color: var(--color-on-tooltip);
+  background: var(--color-tooltip);
   font: var(--text-button--font-weight) var(--text-button)/var(--text-button--line-height) var(--font-sans);
   white-space: nowrap;
   pointer-events: auto;

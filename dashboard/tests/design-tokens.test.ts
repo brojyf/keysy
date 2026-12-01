@@ -180,6 +180,8 @@ test('custom tooltips accept the pointer and bridge the gap from their triggers'
     assert.notEqual(start, -1, `Missing ${selector}`)
     return css.slice(css.indexOf('{', start) + 1, css.indexOf('}', start))
   }
+  assert.equal(value(tooltipRule('.invitation-status[data-tooltip]::after {'), 'background'), 'var(--color-tooltip)')
+  assert.equal(value(tooltipRule('.invitation-status[data-tooltip]::after {'), 'color'), 'var(--color-on-tooltip)')
   assert.equal(value(tooltipRule('.rail-item[data-tooltip]::after'), 'pointer-events'), 'auto')
   assert.equal(value(tooltipRule('.rail-item[data-tooltip]::after'), 'visibility'), 'hidden')
   assert.equal(value(tooltipRule('.topbar .icon-button-round[data-tooltip]::before'), 'top'), '100%')
