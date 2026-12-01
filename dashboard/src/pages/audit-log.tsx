@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { ChevronLeft, ChevronRight, ScrollText } from 'lucide-react'
+import { ChevronLeft, ChevronRight, RefreshCw, ScrollText } from 'lucide-react'
 import { useState } from 'react'
 import AuditLogSearch from '../components/audit-log-search'
 import { useCurrentUser } from '../components/current-user'
@@ -65,17 +65,26 @@ function AuditLogContent() {
                     <td>{event.actorEmail}</td><td>{actionLabel(event.action)}</td><td>{eventDetails(event)}</td>
                   </tr>
                 ))}
-                {query.isError && <tr><td className="account-table-empty" colSpan={4} role="alert">Could not load the audit log. Refresh the page to try again.</td></tr>}
+                {query.isError && (
+                  <tr><td className="account-table-empty" colSpan={4} role="alert">
+                    {/* Figma 23.9 Audit log · Page error: retry the same page, so the search and page number stay. */}
+                    <span className="audit-log-error">
+                      Could not load the audit log.
+                      <IconButton shape="square" aria-label="Retry" disabled={query.isFetching} onClick={() => void query.refetch()}><RefreshCw size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden /></IconButton>
+                    </span>
+                  </td></tr>
+                )}
                 {query.isSuccess && result?.events.length === 0 && <tr><td className="account-table-empty" colSpan={4}>{search.filters.length || search.q ? 'No records match your search.' : 'No records yet.'}</td></tr>}
               </tbody>
             </table>
           </div>
         )}
       </div>
-      {result && (page > 0 || nextCursor !== null) && (
+      {/* A failed later page keeps the footer so Previous still works; it has no page label. */}
+      {(page > 0 || (result && nextCursor !== null)) && (
         <div className="audit-log-pagination">
           <IconButton shape="square" aria-label="Previous page" disabled={page === 0} onClick={() => setStack((current) => current.slice(0, -1))}><ChevronLeft size={16} strokeWidth={2} absoluteStrokeWidth aria-hidden /></IconButton>
-          <span>{label}</span>
+          {label && <span>{label}</span>}
           <IconButton shape="square" aria-label="Next page" disabled={!nextCursor || query.isPlaceholderData} onClick={() => { if (nextCursor) setStack((current) => [...current, nextCursor]) }}><ChevronRight size={16} strokeWidth={2} absoluteStrokeWidth aria-hidden /></IconButton>
         </div>
       )}

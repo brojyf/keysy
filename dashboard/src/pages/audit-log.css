@@ -83,6 +83,8 @@
 .audit-log-table tbody tr:last-child td:first-child { border-bottom-left-radius: 15px; }
 .audit-log-table tbody tr:last-child td:last-child { border-bottom-right-radius: 15px; }
 .audit-log-table td.account-table-empty { height: 76px; }
+.audit-log-error { display: inline-flex; align-items: center; gap: 8px; }
+.audit-log-error .icon-button { color: var(--color-text); }
 .audit-log-time:focus-visible { outline: 2px solid var(--color-button); outline-offset: 2px; }
 .audit-log-table td:nth-child(1):not(.account-table-empty), .audit-log-table td:nth-child(3) { color: var(--color-muted); }
 .audit-log-table td:nth-child(n+2) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

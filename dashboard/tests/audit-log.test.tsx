@@ -101,7 +101,7 @@ test('empty messages reflect committed search', async () => {
 test('503 displays an alert and 401 signs out', async () => {
   request.mockImplementation(() => Promise.resolve(new Response(null, { status: 503 })))
   await render()
-  expect(container.querySelector('[role="alert"]')?.textContent).toBe('Could not load the audit log. Refresh the page to try again.')
+  expect(container.querySelector('[role="alert"]')?.textContent).toBe('Could not load the audit log.')
   request.mockImplementation(() => Promise.resolve(new Response(null, { status: 401 })))
   await type('alex'); await enter()
   expect(onSignedOut).toHaveBeenCalledTimes(1)
@@ -203,6 +203,26 @@ test('capped pagination and single-page footer', async () => {
   request.mockImplementation(() => Promise.resolve(Response.json({ ...empty, events: [event], total: 1 })))
   await type('alex'); await enter()
   expect(container.querySelector('.audit-log-pagination')).toBeNull()
+})
+
+test('a failed page keeps Previous and retries the same page', async () => {
+  let failNext = true
+  request.mockImplementation((url: string) => {
+    if (!new URL(url).searchParams.has('after')) return Promise.resolve(Response.json({ events: [event], total: 25, totalCapped: false, nextCursor: 'cursor-1' }))
+    if (failNext) return Promise.resolve(new Response(null, { status: 503 }))
+    return Promise.resolve(Response.json({ events: [{ ...event, id: 'event-2', actorEmail: 'kim@example.com' }], total: 25, totalCapped: false, nextCursor: 'cursor-2' }))
+  })
+  await render()
+  await click('[aria-label="Next page"]')
+  expect(container.querySelector('[role="alert"]')?.textContent).toBe('Could not load the audit log.')
+  expect(container.querySelector('.audit-log-pagination')?.textContent).toBe('')
+  expect(container.querySelector<HTMLButtonElement>('[aria-label="Previous page"]')?.disabled).toBe(false)
+  expect(container.querySelector<HTMLButtonElement>('[aria-label="Next page"]')?.disabled).toBe(true)
+  failNext = false
+  await click('[aria-label="Retry"]')
+  expect(urls().at(-1)?.searchParams.get('after')).toBe('cursor-1')
+  expect(container.querySelector('tbody')?.textContent).toContain('kim@example.com')
+  expect(container.querySelector('.audit-log-pagination')?.textContent).toBe('2 of 3')
 })
 
 test('keeps rows while the next page loads and disables Next', async () => {
