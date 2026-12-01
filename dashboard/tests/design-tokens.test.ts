@@ -180,8 +180,8 @@ test('custom tooltips accept the pointer and bridge the gap from their triggers'
     assert.notEqual(start, -1, `Missing ${selector}`)
     return css.slice(css.indexOf('{', start) + 1, css.indexOf('}', start))
   }
-  assert.equal(value(tooltipRule('.invitation-status[data-tooltip]::after {'), 'background'), 'var(--color-tooltip)')
-  assert.equal(value(tooltipRule('.invitation-status[data-tooltip]::after {'), 'color'), 'var(--color-on-tooltip)')
+  assert.equal(value(tooltipRule('.invitation-status[data-tooltip]::after'), 'background'), 'var(--color-tooltip)')
+  assert.equal(value(tooltipRule('.invitation-status[data-tooltip]::after'), 'color'), 'var(--color-on-tooltip)')
   assert.equal(value(tooltipRule('.rail-item[data-tooltip]::after'), 'pointer-events'), 'auto')
   assert.equal(value(tooltipRule('.rail-item[data-tooltip]::after'), 'visibility'), 'hidden')
   assert.equal(value(tooltipRule('.topbar .icon-button-round[data-tooltip]::before'), 'top'), '100%')
@@ -189,15 +189,15 @@ test('custom tooltips accept the pointer and bridge the gap from their triggers'
   assert.equal(value(tooltipRule('.rail-item[data-tooltip]::before'), 'left'), '100%')
   assert.equal(value(tooltipRule('.rail-item[data-tooltip]::before'), 'width'), '12px')
   assert.equal(value(tooltipRule('.invitation-status[data-tooltip]::after'), 'pointer-events'), 'auto')
-  assert.equal(value(tooltipRule('.invitation-status[data-tooltip]::before {'), 'top'), '100%')
-  assert.equal(value(tooltipRule('.invitation-status[data-tooltip]::before {'), 'height'), '6px')
-  for (const selector of ['.topbar .icon-button-round', '.rail-item', '.invitation-status']) {
+  assert.equal(value(tooltipRule(':is(.invitation-status, .audit-log-time)[data-tooltip]::before {'), 'top'), '100%')
+  assert.equal(value(tooltipRule(':is(.invitation-status, .audit-log-time)[data-tooltip]::before {'), 'height'), '6px')
+  for (const selector of ['.topbar .icon-button-round', '.rail-item', '.invitation-status', '.audit-log-time']) {
     for (const pseudo of ['::before', '::after']) {
       assert.equal(value(tooltipRule(`${selector}[data-tooltip]:hover${pseudo}`), 'visibility'), 'visible')
       assert.equal(value(tooltipRule(`${selector}[data-tooltip]:focus-visible${pseudo}`), 'visibility'), 'visible')
     }
   }
-  assert.equal(value(tooltipRule(':is(.topbar .icon-button-round, .rail-item, .invitation-status)[data-tooltip][data-tooltip-dismissed]::after'), 'visibility'), 'hidden')
+  assert.equal(value(tooltipRule(':is(.topbar .icon-button-round, .rail-item, .invitation-status, .audit-log-time)[data-tooltip][data-tooltip-dismissed]::after'), 'visibility'), 'hidden')
 })
 
 
@@ -242,4 +242,10 @@ test('shared buttons use the specified size and interaction styles', () => {
   assert.equal(value(rule(css, '.button-danger-outline:not(:disabled):hover'), 'background'), 'var(--color-danger-bg)')
   assert.equal(value(rule(css, '.button:disabled'), 'opacity'), '0.5')
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)\s*\{[\s\S]*?\.button:not\(:disabled\):active\s*\{\s*scale:\s*1;/)
+})
+
+// Figma Search/local: the audit log search box keeps the shared .account-search border.
+test('the audit log search box does not override the shared search border', () => {
+  const css = readFileSync(new URL('../src/pages/audit-log.css', import.meta.url), 'utf8')
+  assert.doesNotMatch(rule(css, '.audit-log-search'), /\bborder(?:-color)?\s*:/)
 })
