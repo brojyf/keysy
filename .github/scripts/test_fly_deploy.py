@@ -283,7 +283,7 @@ sys.exit(1 if command == os.environ.get("FAIL_COMMAND") else 0)
                 self.assertEqual(len(self.calls()), count)
 
 
-class FlyDeployTests(unittest.TestCase):
+class DeployCheckTestCase(unittest.TestCase):
     def setUp(self):
         self.requests = []
         self.page_status = 200
@@ -355,14 +355,18 @@ sys.exit(subprocess.run([os.environ["REAL_CURL"], *args]).returncode)
             "GITHUB_RUN_ATTEMPT": "2",
         }
 
-    def run_step(self, name="Check the dashboard assets", **environment):
+    def run_step(self, **environment):
         return subprocess.run(
-            ["bash", "-e", "-o", "pipefail", "-c", step_script(name)],
+            ["bash", "-e", "-o", "pipefail", "-c", step_script(self.step)],
             env={**self.environment, **environment},
             capture_output=True,
             text=True,
             timeout=10,
         )
+
+
+class DashboardAssetCheckTests(DeployCheckTestCase):
+    step = "Check the dashboard assets"
 
     def test_dashboard_page_and_assets_use_access_headers(self):
         result = self.run_step()
@@ -432,13 +436,17 @@ sys.exit(subprocess.run([os.environ["REAL_CURL"], *args]).returncode)
                 self.page = page
                 self.assertNotEqual(self.run_step().returncode, 0)
 
+
+class FlyHealthCheckTests(DeployCheckTestCase):
+    step = "Check the public hosts"
+
     def test_public_health_redirect_fails_without_following_login(self):
         self.health_status = 302
-        self.assertNotEqual(self.run_step("Check the public hosts").returncode, 0)
+        self.assertNotEqual(self.run_step().returncode, 0)
         self.assertEqual([path for path, _ in self.requests], ["/health"])
 
     def test_public_health_checks_do_not_send_access_credentials(self):
-        result = self.run_step("Check the public hosts")
+        result = self.run_step()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual([path for path, _ in self.requests], ["/health", "/health"])
         for _, headers in self.requests:
