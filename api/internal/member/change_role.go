@@ -7,7 +7,7 @@ import (
 )
 
 // ChangeRole sets an Admin's or Developer's role to admin or developer. Only the Owner can change it.
-// Changing to the current role returns the member unchanged.
+// A role change queues a member_role_changed audit event. Changing to the current role returns the member unchanged.
 // It locks the target's profile, the org row, then the caller's and target's member rows in user_id order,
 // the same order as account purge and Remove, so it cannot deadlock with them.
 func (s Store) ChangeRole(ctx context.Context, callerID, orgID, targetID, role string) (Member, error) {
@@ -30,11 +30,11 @@ func (s Store) ChangeRole(ctx context.Context, callerID, orgID, targetID, role s
 			ORDER BY members.user_id FOR UPDATE OF members`, orgID, callerID, targetID, callerID).Scan(&members).Error; err != nil {
 			return err
 		}
-		var callerRole string
+		var callerRole, callerEmail string
 		var target Member
 		for _, member := range members {
 			if member.UserID == callerID {
-				callerRole = member.Role
+				callerRole, callerEmail = member.Role, member.Email
 			}
 			if member.UserID == targetID {
 				target = member
@@ -52,6 +52,12 @@ func (s Store) ChangeRole(ctx context.Context, callerID, orgID, targetID, role s
 		}
 		if target.Role != role {
 			if err := tx.Exec("UPDATE public.members SET role = ? WHERE org_id = ? AND user_id = ?", role, orgID, targetID).Error; err != nil {
+				return err
+			}
+			if err := tx.Exec(`INSERT INTO public.outbox (type, payload) VALUES ('audit', jsonb_build_object(
+				'org_id', CAST(? AS text), 'action', 'member_role_changed', 'actor_email', CAST(? AS text),
+				'details', jsonb_build_object('member_email', CAST(? AS text), 'role', CAST(? AS text))))`,
+				orgID, callerEmail, target.Email, role).Error; err != nil {
 				return err
 			}
 			target.Role = role

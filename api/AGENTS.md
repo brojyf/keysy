@@ -22,7 +22,7 @@ Members scheduled for deletion can be removed. Self, owner, and other disallowed
 non-member targets return 404 MEMBER_NOT_FOUND. One transaction locks both member rows in user_id order, then deletes. A successful removal queues a `member_removed` audit event.
 `PATCH /v0/orgs/{orgId}/members/{userId}` lets the owner change admins and developers between `admin` and `developer`.
 Non-owner callers and the owner target return 403 MEMBER_ROLE_FORBIDDEN; targets scheduled for deletion return 409 MEMBER_DELETING;
-the same role returns the member unchanged. One transaction locks the target's profile FOR SHARE, the org row, then both member rows in user_id order.
+the same role returns the member unchanged. A role change queues a `member_role_changed` audit event; the same role queues nothing. One transaction locks the target's profile FOR SHARE, the org row, then both member rows in user_id order.
 `POST /v0/orgs/{orgId}/leave` lets admins and developers leave; owners get 409 ORG_OWNER. Missing orgs, non-members, callers scheduled for deletion, and repeat requests return 404 ORG_NOT_FOUND.
 One transaction locks the caller's member row and deletes it without locking the org. A successful leave queues a `member_left` audit event.
 `POST /v0/orgs/{orgId}/transfer-ownership` with `{"userId"}` lets the owner make another member the owner and become an admin; it returns 204.

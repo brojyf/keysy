@@ -58,7 +58,7 @@ func (s Store) TransferOwnership(ctx context.Context, callerID, orgID, targetID 
 		}
 		return tx.Exec(`INSERT INTO public.outbox (type, payload) VALUES ('audit', jsonb_build_object(
 			'org_id', CAST(? AS text), 'action', 'owner_transferred', 'actor_email', CAST(? AS text),
-			'details', jsonb_build_object('member_email', CAST(? AS text), 'previous_role', CAST(? AS text))))`,
-			orgID, callerEmail, targetEmail, targetRole).Error
+			'details', jsonb_build_object('member_email', CAST(? AS text))))`,
+			orgID, callerEmail, targetEmail).Error
 	})
 }
