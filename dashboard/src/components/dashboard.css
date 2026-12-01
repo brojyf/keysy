@@ -242,12 +242,13 @@
   .audit-log-time[data-tooltip]::after { scale: 1; }
 }
 
+/* Matches the logo slash stroke: Geist 18px weight 500, measured perpendicular to the stroke. */
 .topbar-divider {
-  width: 1px;
+  width: 1.75px;
   height: 16px;
   margin: 0;
   border: 0;
-  background: var(--color-line);
+  background: var(--color-line-strong);
 }
 
 .dashboard-content {
