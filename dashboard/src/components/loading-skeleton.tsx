@@ -133,7 +133,7 @@ function AuditLog() {
   return (
     <div className="skeleton-content">
       <PageHeader width={78} />
-      <Bone width={624} height={32} radius={10} className="skeleton-audit-search" />
+      <Bone width={543} height={32} radius={10} className="skeleton-audit-search" />
       <AuditLogTableSkeleton />
     </div>
   )

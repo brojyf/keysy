@@ -37,6 +37,12 @@ test('the audit log table, pagination, and skeleton are at most 940px wide', () 
   assert.equal(maxWidthOf('../src/components/loading-skeleton.css', '.skeleton-audit-table'), '940px')
 })
 
+// The search box ends where the Details column starts (122 + 212 + 209).
+test('the audit log search box is 543px wide', () => {
+  const css = readFileSync(new URL('../src/pages/audit-log.css', import.meta.url), 'utf8')
+  assert.equal(css.match(/\.audit-log-search-field \{[^}]*?\bwidth:\s*([^;]+);/)?.[1].trim(), 'min(543px, 100%)')
+})
+
 // Figma People: the Invitations columns line up with the Members columns (240 | fill | 140 | 56).
 test('the invitation table uses the member table column widths', () => {
   const css = readFileSync(new URL('../src/components/member-list.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
