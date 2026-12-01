@@ -5,7 +5,6 @@
 
 .audit-log-search {
   width: min(624px, 100%);
-  border-color: var(--color-line);
 }
 
 .audit-log-table {
