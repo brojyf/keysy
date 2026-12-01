@@ -283,13 +283,14 @@ sys.exit(1 if command == os.environ.get("FAIL_COMMAND") else 0)
                 self.assertEqual(len(self.calls()), count)
 
 
-class FlyDeployTests(unittest.TestCase):
+class DeployCheckTestCase(unittest.TestCase):
     def setUp(self):
         self.requests = []
         self.page_status = 200
         self.asset_status = 200
         self.health_status = 200
         self.asset_type = None
+        self.stale_asset_responses = 0
         self.page = '<link href="/assets/app.css"><script src="/assets/app.js"></script>'
         owner = self
 
@@ -305,7 +306,10 @@ class FlyDeployTests(unittest.TestCase):
                 self.send_response(status)
                 if status == 302:
                     self.send_header("Location", "/access-login")
-                if not is_page:
+                if not is_page and owner.stale_asset_responses:
+                    owner.stale_asset_responses -= 1
+                    self.send_header("Content-Type", "text/html; charset=utf-8")
+                elif not is_page:
                     self.send_header("Content-Type", owner.asset_type or ("text/css" if ".css" in self.path else "text/javascript"))
                 self.end_headers()
                 self.wfile.write((owner.page if is_page else "OK").encode())
@@ -337,6 +341,9 @@ args = [os.environ["TEST_ORIGIN"] + urlsplit(arg).path + ("?" + urlsplit(arg).qu
 sys.exit(subprocess.run([os.environ["REAL_CURL"], *args]).returncode)
 ''')
         wrapper.chmod(0o755)
+        sleep = path / "sleep"
+        sleep.write_text("#!/bin/sh\n")
+        sleep.chmod(0o755)
         self.environment = {
             **os.environ,
             "PATH": f"{path}:{os.environ['PATH']}",
@@ -348,20 +355,24 @@ sys.exit(subprocess.run([os.environ["REAL_CURL"], *args]).returncode)
             "GITHUB_RUN_ATTEMPT": "2",
         }
 
-    def run_step(self, name="Check the dashboard assets", **environment):
+    def run_step(self, **environment):
         return subprocess.run(
-            ["bash", "-e", "-o", "pipefail", "-c", step_script(name)],
+            ["bash", "-e", "-o", "pipefail", "-c", step_script(self.step)],
             env={**self.environment, **environment},
             capture_output=True,
             text=True,
             timeout=10,
         )
 
+
+class DashboardAssetCheckTests(DeployCheckTestCase):
+    step = "Check the dashboard assets"
+
     def test_dashboard_page_and_assets_use_access_headers(self):
         result = self.run_step()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual([path for path, _ in self.requests], [
-            "/signin", "/assets/app.css?deploy=123.2", "/assets/app.js?deploy=123.2",
+            "/signin", "/assets/app.css?deploy=123.2.1", "/assets/app.js?deploy=123.2.1",
         ])
         for _, headers in self.requests:
             self.assertEqual(headers.get("CF-Access-Client-Id"), "test-client-id")
@@ -403,6 +414,17 @@ sys.exit(subprocess.run([os.environ["REAL_CURL"], *args]).returncode)
         result = self.run_step()
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("/assets/app.css", result.stdout + result.stderr)
+        self.assertEqual(len([path for path, _ in self.requests if path.startswith("/assets/")]), 12)
+
+    # An edge can still serve the previous version for a few seconds after deploy.
+    def test_asset_check_retries_until_the_new_version_propagates(self):
+        self.stale_asset_responses = 2
+        result = self.run_step()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual([path for path, _ in self.requests], [
+            "/signin", "/assets/app.css?deploy=123.2.1", "/assets/app.css?deploy=123.2.2",
+            "/assets/app.css?deploy=123.2.3", "/assets/app.js?deploy=123.2.1",
+        ])
 
     def test_page_without_assets_fails(self):
         self.page = "<title>Sign in - Cloudflare Access</title>"
@@ -414,13 +436,17 @@ sys.exit(subprocess.run([os.environ["REAL_CURL"], *args]).returncode)
                 self.page = page
                 self.assertNotEqual(self.run_step().returncode, 0)
 
+
+class FlyHealthCheckTests(DeployCheckTestCase):
+    step = "Check the public hosts"
+
     def test_public_health_redirect_fails_without_following_login(self):
         self.health_status = 302
-        self.assertNotEqual(self.run_step("Check the public hosts").returncode, 0)
+        self.assertNotEqual(self.run_step().returncode, 0)
         self.assertEqual([path for path, _ in self.requests], ["/health"])
 
     def test_public_health_checks_do_not_send_access_credentials(self):
-        result = self.run_step("Check the public hosts")
+        result = self.run_step()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual([path for path, _ in self.requests], ["/health", "/health"])
         for _, headers in self.requests:
