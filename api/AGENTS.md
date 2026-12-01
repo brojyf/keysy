@@ -48,6 +48,9 @@ bypass RLS; direct client access remains blocked. CORS allows GET, POST,
 PATCH, and DELETE with only the `Content-Type` request header. Use English for
 all repository content. Keep `../openapi/api.yaml` in sync with implemented routes.
 
+`AUDIT_URL` is required and points to the internal audit HTTP service. `AUDIT_INTERNAL_KEY` is required; `api` sends it to `audit` in `X-Internal-Key`.
+`GET /v0/orgs/{orgId}/audit-log` returns audit events to owners and admins; developers receive an empty page.
+
 The outbox relay (`internal/outbox`) runs only when `KAFKA_BROKERS` is set; then `KAFKA_USERNAME`,
 `KAFKA_PASSWORD`, and `KAFKA_CA_FILE` are required. It connects with TLS and SASL/SCRAM-SHA-512 and trusts the Aiven
 project CA in `KAFKA_CA_FILE` (`../deploy/aiven-ca.pem`, copied into the image at `/etc/keysy/aiven-ca.pem`).

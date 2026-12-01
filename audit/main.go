@@ -4,6 +4,7 @@ import (
 	"context"
 	"log"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/brojyf/keysy/audit/internal/config"
 	"github.com/brojyf/keysy/audit/internal/consumer"
+	"github.com/brojyf/keysy/audit/internal/events"
 	"github.com/brojyf/keysy/audit/internal/health"
 	"github.com/brojyf/keysy/audit/internal/store"
 	"github.com/brojyf/keysy/audit/internal/telemetry"
@@ -49,11 +51,12 @@ func main() {
 	gin.SetMode(gin.ReleaseMode)
 	router := gin.New()
 	router.GET("/health", health.Get)
+	router.GET("/v0/orgs/:orgId/events", (events.Handler{Store: database, Logger: logger, Key: c.InternalKey}).Get)
 	if err := router.SetTrustedProxies(nil); err != nil {
 		log.Fatal(err)
 	}
 	server := &http.Server{
-		Addr: ":" + port, Handler: router, ReadHeaderTimeout: 5 * time.Second,
+		Addr: net.JoinHostPort(os.Getenv("HOST"), port), Handler: router, ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout: 10 * time.Second, WriteTimeout: 20 * time.Second, IdleTimeout: 60 * time.Second,
 		MaxHeaderBytes: 16 << 10,
 	}

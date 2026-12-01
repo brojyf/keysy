@@ -9,6 +9,7 @@ func TestLoad(t *testing.T) {
 		"AUDIT_KAFKA_PASSWORD": "secret",
 		"KAFKA_CA_FILE":        "/etc/keysy/aiven-ca.pem",
 		"AUDIT_DATABASE_URL":   "postgres://localhost/audit",
+		"AUDIT_INTERNAL_KEY":   "internal-key",
 	}
 	for name, value := range settings {
 		t.Setenv(name, value)
@@ -17,7 +18,7 @@ func TestLoad(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(c.KafkaBrokers) != 2 || c.KafkaBrokers[1] != "kafka-b.test:12345" || c.KafkaUsername != "keysy-audit" || c.KafkaPassword != "secret" || c.KafkaCAFile != "/etc/keysy/aiven-ca.pem" || c.DatabaseURL != "postgres://localhost/audit" {
+	if len(c.KafkaBrokers) != 2 || c.KafkaBrokers[1] != "kafka-b.test:12345" || c.KafkaUsername != "keysy-audit" || c.KafkaPassword != "secret" || c.KafkaCAFile != "/etc/keysy/aiven-ca.pem" || c.DatabaseURL != "postgres://localhost/audit" || c.InternalKey != "internal-key" {
 		t.Fatalf("unexpected config: %+v", c)
 	}
 	for name := range settings {

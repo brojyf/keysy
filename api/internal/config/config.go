@@ -10,9 +10,10 @@ import (
 )
 
 type Config struct {
-	Port, DatabaseURL, SupabaseURL, WebAppURL string
-	CookieKey                                 []byte
-	LocalHTTP                                 bool
+	Port, DatabaseURL, SupabaseURL, WebAppURL, AuditURL string
+	AuditInternalKey                                    string
+	CookieKey                                           []byte
+	LocalHTTP                                           bool
 	// Kafka is empty until KAFKA_BROKERS is set; then api runs the outbox relay.
 	Kafka Kafka
 }
@@ -23,12 +24,17 @@ type Kafka struct {
 }
 
 func Load() (Config, error) {
-	c := Config{Port: os.Getenv("PORT"), DatabaseURL: os.Getenv("DATABASE_URL"), SupabaseURL: os.Getenv("SUPABASE_URL"), WebAppURL: os.Getenv("WEB_APP_URL")}
-	for name, value := range map[string]string{"DATABASE_URL": c.DatabaseURL, "SUPABASE_URL": c.SupabaseURL, "WEB_APP_URL": c.WebAppURL} {
+	c := Config{Port: os.Getenv("PORT"), DatabaseURL: os.Getenv("DATABASE_URL"), SupabaseURL: os.Getenv("SUPABASE_URL"), WebAppURL: os.Getenv("WEB_APP_URL"), AuditURL: os.Getenv("AUDIT_URL"), AuditInternalKey: os.Getenv("AUDIT_INTERNAL_KEY")}
+	for name, value := range map[string]string{"DATABASE_URL": c.DatabaseURL, "SUPABASE_URL": c.SupabaseURL, "WEB_APP_URL": c.WebAppURL, "AUDIT_URL": c.AuditURL, "AUDIT_INTERNAL_KEY": c.AuditInternalKey} {
 		if strings.TrimSpace(value) == "" {
 			return c, fmt.Errorf("%s is required", name)
 		}
 	}
+	audit, err := url.Parse(c.AuditURL)
+	if err != nil || (audit.Scheme != "http" && audit.Scheme != "https") || audit.Hostname() == "" || audit.User != nil || audit.RawQuery != "" || audit.ForceQuery || audit.Fragment != "" || (audit.Path != "" && audit.Path != "/") {
+		return c, fmt.Errorf("AUDIT_URL must be an http or https URL without credentials, query, or fragment")
+	}
+	c.AuditURL = strings.TrimSuffix(c.AuditURL, "/")
 	database, err := url.Parse(c.DatabaseURL)
 	if err != nil || (database.Scheme != "postgres" && database.Scheme != "postgresql") || database.Hostname() == "" {
 		return c, fmt.Errorf("DATABASE_URL must be a PostgreSQL URL")

@@ -1,11 +1,11 @@
 # AGENTS.md
 
 `audit` consumes audit events from Kafka, stores them in Postgres, and serves
-`/health`.
+`/health`. It also serves `GET /v0/orgs/{orgId}/events` to the API. The request must send `AUDIT_INTERNAL_KEY` in `X-Internal-Key`, or `audit` returns 401. `/health` needs no key. The service needs SELECT on `audit_events`.
 
 Required environment variables are `KAFKA_BROKERS`, `AUDIT_KAFKA_USERNAME`,
-`AUDIT_KAFKA_PASSWORD`, `KAFKA_CA_FILE`, and `AUDIT_DATABASE_URL`.
-`PORT` and `OTEL_EXPORTER_OTLP_ENDPOINT` are optional.
+`AUDIT_KAFKA_PASSWORD`, `KAFKA_CA_FILE`, `AUDIT_DATABASE_URL`, and `AUDIT_INTERNAL_KEY`.
+`PORT`, `HOST`, and `OTEL_EXPORTER_OTLP_ENDPOINT` are optional. An empty `HOST` listens on all interfaces; Fly sets loopback in `deploy/s6/audit/run`.
 
 The service retries database errors forever and commits offsets after processing.
 `org_deleted` deletes the org's audit rows and records it in `deleted_orgs`.
