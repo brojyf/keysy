@@ -93,3 +93,20 @@ test("keeps authorization codes out of the error log", async () => {
   await waitFor(() => nginxLog.includes("/v0/auth/google"));
   assert.ok(!nginxLog.includes(authCode), nginxLog);
 });
+
+// This test stops the api upstream, so it stays last.
+test("keeps searched email addresses out of the error log", async () => {
+  apiUpstream.closeAllConnections();
+  await new Promise((resolve) => apiUpstream.close(resolve));
+
+  const email = "searched-person@acme.dev";
+  const auditLogPath = "/v0/orgs/review-org/audit-log";
+  for (const path of [`${auditLogPath}?actor=${email}`, `${auditLogPath}/?q=${email}`]) {
+    assert.equal((await requestHost("api.keysy.net", path)).statusCode, 502);
+  }
+  assert.equal((await requestHost("api.keysy.net", "/v0/orgs")).statusCode, 502);
+
+  // The last request proves that nginx still logs upstream errors for other api paths.
+  await waitFor(() => nginxLog.includes("/v0/orgs HTTP"));
+  assert.ok(!nginxLog.includes(email), nginxLog);
+});

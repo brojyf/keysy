@@ -33,6 +33,12 @@ test("keeps restarting the api while it exits during startup", async () => {
   }
 });
 
+// audit has no public route, so only processes in this machine may reach its port.
+test("starts audit on loopback only", async () => {
+  const script = (await readFile(new URL("s6/audit/run", import.meta.url), "utf8")).replace("exec /usr/local/bin/keysy-audit", 'printf %s "$HOST"');
+  assert.equal(execFileSync("sh", ["-c", script], { encoding: "utf8", env: { PATH: process.env.PATH } }), "127.0.0.1");
+});
+
 test("stops the collector after api, auth, notify, and audit flush telemetry, even when nginx hangs", { timeout: 20_000 }, async () => {
   const directory = await mkdtemp(join(tmpdir(), "s6-test-"));
   const scanDirectory = join(directory, "s6");
