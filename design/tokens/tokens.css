@@ -13,6 +13,7 @@
   --color-soft: #f0f1f3;
   --color-line: #e3e4e6;
   --color-line-strong: #e3e4e6;
+  --color-search-line: #e3e4e6;
   --color-hover: #f7f7fa;
   --color-table-header: #f3f4f6;
   --color-menu: #ffffff;
@@ -104,6 +105,7 @@
   --color-soft: #292929;
   --color-line: #2e2e2e;
   --color-line-strong: #6c6c6c;
+  --color-search-line: #676767;
   --color-hover: #222222;
   --color-table-header: #262626;
   --color-menu: #313131;

@@ -20,6 +20,7 @@ Tokens are the design variables. The theme is their light and dark values. Figma
 | Decorative divider | `line` |
 | Divider and border in a menu | `menu-line` |
 | Input border and path separator | `line-strong` |
+| Search box border | `search-line` |
 | Table row hover background | `hover` |
 | Table header background | `table-header` |
 | Destructive text, icons, and buttons | `danger` |
@@ -30,8 +31,8 @@ Tokens are the design variables. The theme is their light and dark values. Figma
 | Avatar text | `avatar-text` |
 | Glow | `glow` |
 
-Text input borders and `/` separators use `line-strong`. Card and table dividers
-use `line`.
+Text input borders and `/` separators use `line-strong`. Page search boxes use
+`search-line`. Card and table dividers use `line`.
 
 Menus use `menu`. Popovers and dialogs use `raised`. All of them have a shadow.
 In dark mode, `menu` and `raised` are lighter than `surface`, so the layer reads

@@ -207,6 +207,11 @@ test('the invitation table lets the expiry tooltip overflow on the last row', ()
   assert.equal(value(rule(css, '.invitation-table table'), 'border-collapse'), 'separate')
 })
 
+// Figma Search/local: every page search box shares one border token.
+test('page search boxes use the search line border', () => {
+  assert.equal(value(rule(files[2], '.account-search'), 'border'), '1px solid var(--color-search-line)')
+})
+
 // Figma People · Invitations: the Pending badge fill is one step darker than the soft fill.
 test('the Pending badge uses the line fill and muted text', () => {
   const css = readFileSync(new URL('../src/components/member-list.css', import.meta.url), 'utf8')

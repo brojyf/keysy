@@ -103,6 +103,12 @@ test('dark input borders reach 3:1 on every input background', () => {
   for (const background of ['bg', 'surface', 'raised']) assert.ok(contrast(darkColors['line-strong'], darkColors[background]) >= 3, background);
 });
 
+test('search box borders use the Figma colors and reach 3:1 in dark mode', () => {
+  assert.equal(lightColors['search-line'], '#e3e4e6');
+  assert.equal(darkColors['search-line'], '#676767');
+  for (const background of ['bg', 'surface']) assert.ok(contrast(darkColors['search-line'], darkColors[background]) >= 3, background);
+});
+
 test('raised layers stand above panels, and selected items stay visible on them', () => {
   assert.ok(luminance(lightColors.raised) >= luminance(lightColors.surface));
   assert.ok(luminance(darkColors.bg) < luminance(darkColors.surface));
