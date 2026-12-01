@@ -25,6 +25,7 @@ type Deps struct {
 	Logger    *slog.Logger
 	WebAppURL string
 	AuditURL  string
+	AuditKey  string
 	Session   gin.HandlerFunc
 }
 
@@ -65,7 +66,7 @@ func New(d Deps) *gin.Engine {
 	v0.POST("/orgs", org.Create(orgs))
 	v0.PATCH("/orgs/:orgId", org.Rename(orgs))
 	v0.DELETE("/orgs/:orgId", org.Delete(orgs))
-	v0.GET("/orgs/:orgId/audit-log", (auditlog.Handler{Roles: auditlog.Store{DB: d.DB}, AuditURL: d.AuditURL, Logger: d.Logger}).List)
+	v0.GET("/orgs/:orgId/audit-log", (auditlog.Handler{Roles: auditlog.Store{DB: d.DB}, AuditURL: d.AuditURL, AuditKey: d.AuditKey, Logger: d.Logger}).List)
 	v0.GET("/orgs/:orgId/members", member.List(members))
 	v0.PATCH("/orgs/:orgId/members/:userId", member.ChangeRole(members))
 	v0.DELETE("/orgs/:orgId/members/:userId", member.Remove(members))

@@ -144,6 +144,9 @@ func TestInMemoryAuditClient(t *testing.T) {
 	calls := 0
 	client := &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
 		calls++
+		if r.Header.Get("X-Internal-Key") != "test-key" {
+			t.Error("missing internal key")
+		}
 		if r.URL.Path != "/v0/orgs/"+testOrg+"/events" || r.URL.Query().Get("from") != "2026-01-01T00:00:00Z" {
 			t.Errorf("unexpected request: %s", r.URL.String())
 		}
@@ -151,7 +154,7 @@ func TestInMemoryAuditClient(t *testing.T) {
 	})}
 	target := "/v0/orgs/" + testOrg + "/audit-log?from=" + url.QueryEscape("2026-01-01T01:00:00+01:00")
 	for _, role := range []string{"developer", "owner", "admin"} {
-		w := request(Handler{Roles: fakeRoles{role: role}, AuditURL: "http://audit", Client: client}, target, "", nil)
+		w := request(Handler{Roles: fakeRoles{role: role}, AuditURL: "http://audit", AuditKey: "test-key", Client: client}, target, "", nil)
 		if w.Code != 200 || w.Header().Get("Cache-Control") != "no-store" {
 			t.Fatalf("%s: %d %s", role, w.Code, w.Body.String())
 		}

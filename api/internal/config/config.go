@@ -11,6 +11,7 @@ import (
 
 type Config struct {
 	Port, DatabaseURL, SupabaseURL, WebAppURL, AuditURL string
+	AuditInternalKey                                    string
 	CookieKey                                           []byte
 	LocalHTTP                                           bool
 	// Kafka is empty until KAFKA_BROKERS is set; then api runs the outbox relay.
@@ -23,8 +24,8 @@ type Kafka struct {
 }
 
 func Load() (Config, error) {
-	c := Config{Port: os.Getenv("PORT"), DatabaseURL: os.Getenv("DATABASE_URL"), SupabaseURL: os.Getenv("SUPABASE_URL"), WebAppURL: os.Getenv("WEB_APP_URL"), AuditURL: os.Getenv("AUDIT_URL")}
-	for name, value := range map[string]string{"DATABASE_URL": c.DatabaseURL, "SUPABASE_URL": c.SupabaseURL, "WEB_APP_URL": c.WebAppURL, "AUDIT_URL": c.AuditURL} {
+	c := Config{Port: os.Getenv("PORT"), DatabaseURL: os.Getenv("DATABASE_URL"), SupabaseURL: os.Getenv("SUPABASE_URL"), WebAppURL: os.Getenv("WEB_APP_URL"), AuditURL: os.Getenv("AUDIT_URL"), AuditInternalKey: os.Getenv("AUDIT_INTERNAL_KEY")}
+	for name, value := range map[string]string{"DATABASE_URL": c.DatabaseURL, "SUPABASE_URL": c.SupabaseURL, "WEB_APP_URL": c.WebAppURL, "AUDIT_URL": c.AuditURL, "AUDIT_INTERNAL_KEY": c.AuditInternalKey} {
 		if strings.TrimSpace(value) == "" {
 			return c, fmt.Errorf("%s is required", name)
 		}

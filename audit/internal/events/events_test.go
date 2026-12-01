@@ -34,7 +34,8 @@ func (s *fakeStore) ListEvents(ctx context.Context, f store.Filters) (store.Even
 func router(s *fakeStore) *gin.Engine {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
-	r.GET("/v0/orgs/:orgId/events", (Handler{Store: s, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}).Get)
+	r.Use(func(c *gin.Context) { c.Request.Header.Set("X-Internal-Key", "test-key") })
+	r.GET("/v0/orgs/:orgId/events", (Handler{Store: s, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Key: "test-key"}).Get)
 	return r
 }
 func TestValidation(t *testing.T) {
@@ -154,5 +155,34 @@ func TestHandlerPagination(t *testing.T) {
 	cursor, ok := decodeCursor(*response.Next)
 	if !ok || cursor.EventID != entries[9].EventID || !cursor.OccurredAt.Equal(entries[9].OccurredAt) {
 		t.Fatalf("cursor=%+v", cursor)
+	}
+}
+
+func TestInternalKey(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	path := "/v0/orgs/" + uuid.NewString() + "/events"
+	for _, tc := range []struct {
+		name, configured, sent string
+		status                 int
+	}{
+		{"correct", "test-key", "test-key", 200},
+		{"missing", "test-key", "", 401},
+		{"wrong", "test-key", "test-kex", 401},
+		{"unconfigured", "", "", 401},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := &fakeStore{}
+			r := gin.New()
+			r.GET("/v0/orgs/:orgId/events", (Handler{Store: s, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Key: tc.configured}).Get)
+			req := httptest.NewRequest("GET", path, nil)
+			if tc.sent != "" {
+				req.Header.Set("X-Internal-Key", tc.sent)
+			}
+			w := httptest.NewRecorder()
+			r.ServeHTTP(w, req)
+			if w.Code != tc.status || s.called != (tc.status == 200) {
+				t.Fatalf("status=%d body=%s called=%v", w.Code, w.Body.String(), s.called)
+			}
+		})
 	}
 }

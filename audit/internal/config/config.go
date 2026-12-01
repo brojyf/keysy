@@ -11,6 +11,7 @@ type Config struct {
 	KafkaBrokers                              []string
 	KafkaUsername, KafkaPassword, KafkaCAFile string
 	DatabaseURL                               string
+	InternalKey                               string
 }
 
 // Load fails when any setting is missing, so audit never runs half-configured.
@@ -20,6 +21,7 @@ func Load() (Config, error) {
 		KafkaPassword: os.Getenv("AUDIT_KAFKA_PASSWORD"),
 		KafkaCAFile:   os.Getenv("KAFKA_CA_FILE"),
 		DatabaseURL:   os.Getenv("AUDIT_DATABASE_URL"),
+		InternalKey:   os.Getenv("AUDIT_INTERNAL_KEY"),
 	}
 	for _, address := range strings.Split(os.Getenv("KAFKA_BROKERS"), ",") {
 		if address = strings.TrimSpace(address); address != "" {
@@ -34,6 +36,7 @@ func Load() (Config, error) {
 		"AUDIT_KAFKA_PASSWORD": c.KafkaPassword,
 		"KAFKA_CA_FILE":        c.KafkaCAFile,
 		"AUDIT_DATABASE_URL":   c.DatabaseURL,
+		"AUDIT_INTERNAL_KEY":   c.InternalKey,
 	} {
 		if strings.TrimSpace(value) == "" {
 			return c, fmt.Errorf("%s is required", name)

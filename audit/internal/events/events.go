@@ -3,6 +3,7 @@ package events
 
 import (
 	"context"
+	"crypto/subtle"
 	"encoding/base64"
 	"log/slog"
 	"net/http"
@@ -23,6 +24,8 @@ type Store interface {
 type Handler struct {
 	Store  Store
 	Logger *slog.Logger
+	// Key is the shared secret that api sends in X-Internal-Key.
+	Key string
 }
 
 func encodeCursor(c store.Cursor) string {
@@ -128,6 +131,11 @@ func validate(c *gin.Context) (store.Filters, string) {
 func (h Handler) Get(c *gin.Context) {
 	ctx := c.Request.Context()
 	if ctx.Err() != nil {
+		return
+	}
+	// An empty Key rejects every request, so a wiring mistake cannot open the endpoint.
+	if h.Key == "" || subtle.ConstantTimeCompare([]byte(c.GetHeader("X-Internal-Key")), []byte(h.Key)) != 1 {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": gin.H{"code": "UNAUTHORIZED", "message": "Use a valid internal key."}})
 		return
 	}
 	f, message := validate(c)

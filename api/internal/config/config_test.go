@@ -8,7 +8,7 @@ import (
 
 func environment(t *testing.T) {
 	t.Helper()
-	for name, value := range map[string]string{"PORT": "", "DATABASE_URL": "postgres://user:password@localhost:5432/keysy", "SUPABASE_URL": "https://project.supabase.co/", "WEB_APP_URL": "https://dashboard.keysy.net/", "AUDIT_URL": "http://localhost:8082", "OAUTH_COOKIE_KEY": base64.StdEncoding.EncodeToString([]byte(strings.Repeat("k", 32)))} {
+	for name, value := range map[string]string{"PORT": "", "DATABASE_URL": "postgres://user:password@localhost:5432/keysy", "SUPABASE_URL": "https://project.supabase.co/", "WEB_APP_URL": "https://dashboard.keysy.net/", "AUDIT_URL": "http://localhost:8082", "AUDIT_INTERNAL_KEY": "internal-key", "OAUTH_COOKIE_KEY": base64.StdEncoding.EncodeToString([]byte(strings.Repeat("k", 32)))} {
 		t.Setenv(name, value)
 	}
 }
@@ -16,7 +16,7 @@ func environment(t *testing.T) {
 func TestConfig(t *testing.T) {
 	environment(t)
 	c, err := Load()
-	if err != nil || c.Port != "8081" || c.LocalHTTP || c.SupabaseURL != "https://project.supabase.co" || len(c.CookieKey) != 32 {
+	if err != nil || c.Port != "8081" || c.LocalHTTP || c.SupabaseURL != "https://project.supabase.co" || len(c.CookieKey) != 32 || c.AuditInternalKey != "internal-key" {
 		t.Fatalf("unexpected config: %v", err)
 	}
 	t.Setenv("WEB_APP_URL", "http://localhost:5173/")
@@ -27,7 +27,7 @@ func TestConfig(t *testing.T) {
 	for _, item := range []struct{ name, value string }{
 		{"DATABASE_URL", ""}, {"DATABASE_URL", "https://localhost/db"}, {"DATABASE_URL", "postgres:///db"},
 		{"SUPABASE_URL", "http://localhost"}, {"SUPABASE_URL", "https://project.test/path"}, {"SUPABASE_URL", "https://project.test/?key=x"},
-		{"WEB_APP_URL", ""}, {"WEB_APP_URL", "http://localhost.evil.test"}, {"WEB_APP_URL", "//dashboard.test"}, {"WEB_APP_URL", "https://user:password@dashboard.test"}, {"WEB_APP_URL", "https://dashboard.test/#x"},
+		{"AUDIT_INTERNAL_KEY", ""}, {"WEB_APP_URL", ""}, {"WEB_APP_URL", "http://localhost.evil.test"}, {"WEB_APP_URL", "//dashboard.test"}, {"WEB_APP_URL", "https://user:password@dashboard.test"}, {"WEB_APP_URL", "https://dashboard.test/#x"},
 		{"PORT", "0"}, {"PORT", "65536"}, {"PORT", "bad"}, {"OAUTH_COOKIE_KEY", "invalid"}, {"OAUTH_COOKIE_KEY", base64.StdEncoding.EncodeToString([]byte("short"))},
 	} {
 		t.Run(item.name+item.value, func(t *testing.T) {

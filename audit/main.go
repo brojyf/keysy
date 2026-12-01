@@ -50,7 +50,7 @@ func main() {
 	gin.SetMode(gin.ReleaseMode)
 	router := gin.New()
 	router.GET("/health", health.Get)
-	router.GET("/v0/orgs/:orgId/events", (events.Handler{Store: database, Logger: logger}).Get)
+	router.GET("/v0/orgs/:orgId/events", (events.Handler{Store: database, Logger: logger, Key: c.InternalKey}).Get)
 	if err := router.SetTrustedProxies(nil); err != nil {
 		log.Fatal(err)
 	}

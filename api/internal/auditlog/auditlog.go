@@ -22,6 +22,7 @@ type Roles interface {
 type Handler struct {
 	Roles    Roles
 	AuditURL string
+	AuditKey string
 	Logger   *slog.Logger
 	Client   *http.Client
 	Timeout  time.Duration
@@ -123,6 +124,7 @@ func (h Handler) fetch(ctx context.Context, orgID string, values url.Values) (pa
 	if err != nil {
 		return page{}, err
 	}
+	request.Header.Set("X-Internal-Key", h.AuditKey)
 	client := h.Client
 	if client == nil {
 		client = http.DefaultClient
