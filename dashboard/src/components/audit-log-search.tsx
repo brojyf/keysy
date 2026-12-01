@@ -32,17 +32,20 @@ export default function AuditLogSearch({ filters, q, onSearch }: AuditLogSearchP
     onSearch(nextFilters, nextQ)
   }
 
+  // The free text that the input would search. Prefixed text waits for Enter, so a half-typed chip never searches.
+  function typedQ(value: string) {
+    const freeText = value.trim()
+    return parseFilter(value, new Date()) === null && (freeText === '' || isValidSearchText(freeText)) ? freeText : q
+  }
+
   function changeText(value: string) {
     setText(value)
     setInvalid(false)
     setActive(-1)
     setOpen(true)
     clearTimeout(debounce.current)
-    // Prefixed text waits for Enter, so a half-typed chip never searches.
-    const freeText = value.trim()
-    if (parseFilter(value, new Date()) === null && freeText !== q && (freeText === '' || isValidSearchText(freeText))) {
-      debounce.current = setTimeout(() => onSearch(filters, freeText), SEARCH_DEBOUNCE_MS)
-    }
+    const nextQ = typedQ(value)
+    if (nextQ !== q) debounce.current = setTimeout(() => onSearch(filters, nextQ), SEARCH_DEBOUNCE_MS)
   }
 
   function commit(value: string) {
@@ -87,7 +90,7 @@ export default function AuditLogSearch({ filters, q, onSearch }: AuditLogSearchP
       setOpen(false)
       setActive(-1)
     } else if (event.key === 'Backspace' && text === '' && filters.length) {
-      search(filters.slice(0, -1), q)
+      search(filters.slice(0, -1), typedQ(text))
     }
   }
 
@@ -106,7 +109,7 @@ export default function AuditLogSearch({ filters, q, onSearch }: AuditLogSearchP
           <span key={key} className="audit-log-chip">
             <span className="audit-log-chip-key">{key}:</span>
             {value}
-            <button type="button" aria-label={`Remove ${key}:${value}`} onClick={() => { search(filters.filter((filter) => filter.key !== key), q); input.current?.focus() }}>
+            <button type="button" aria-label={`Remove ${key}:${value}`} onClick={() => { search(filters.filter((filter) => filter.key !== key), typedQ(text)); input.current?.focus() }}>
               <X size={12} strokeWidth={2} absoluteStrokeWidth aria-hidden />
             </button>
           </span>

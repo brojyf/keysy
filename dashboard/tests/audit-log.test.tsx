@@ -130,6 +130,22 @@ test('chips commit, remove, and clear', async () => {
   expect(urls().at(-1)?.searchParams.has('actor')).toBe(false)
 })
 
+test('removing a chip keeps free text typed during the debounce', async () => {
+  const backspace = () => act(() => input().dispatchEvent(new browser.KeyboardEvent('keydown', { key: 'Backspace', bubbles: true }) as unknown as Event))
+  await render()
+  await type('actor:alex'); await enter()
+  await type('sam')
+  await click('[aria-label="Remove actor:alex"]')
+  expect(urls().at(-1)?.searchParams.has('actor')).toBe(false)
+  expect(urls().at(-1)?.searchParams.get('q')).toBe('sam')
+  await type('actor:alex'); await enter()
+  await type('sam'); await settle(350)
+  await type('')
+  await backspace(); await settle()
+  expect(urls().at(-1)?.searchParams.has('actor')).toBe(false)
+  expect(urls().at(-1)?.searchParams.has('q')).toBe(false)
+})
+
 test('invalid filter does not request', async () => {
   await render()
   await type('action:foo'); await enter()
