@@ -28,6 +28,9 @@ type Handler struct {
 	Timeout  time.Duration
 }
 
+// auditClient never follows a redirect: Go would send X-Internal-Key to the redirect target.
+var auditClient = &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+
 type event struct {
 	ID         string                     `json:"id"`
 	OccurredAt string                     `json:"occurredAt"`
@@ -132,7 +135,7 @@ func (h Handler) fetch(ctx context.Context, orgID string, values url.Values) (pa
 	request.Header.Set("X-Internal-Key", h.AuditKey)
 	client := h.Client
 	if client == nil {
-		client = http.DefaultClient
+		client = auditClient
 	}
 	response, err := client.Do(request)
 	if err != nil {

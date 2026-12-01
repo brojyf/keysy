@@ -250,3 +250,25 @@ func TestErrorLogging(t *testing.T) {
 		t.Fatalf("body=%s log=%s", w.Body.String(), logs.String())
 	}
 }
+
+// The default client forwards custom headers on a redirect, so a redirect would leak the internal key.
+func TestAuditRedirectIsNotFollowed(t *testing.T) {
+	requireListener(t)
+	var leaked atomic.Value
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		leaked.Store(r.Header.Get("X-Internal-Key"))
+		w.Write([]byte(`{"events":[],"total":0,"totalCapped":false,"nextCursor":null}`))
+	}))
+	defer other.Close()
+	// localhost is a different host from the 127.0.0.1 that the first server uses.
+	target := strings.Replace(other.URL, "127.0.0.1", "localhost", 1)
+	audit := httptest.NewServer(http.RedirectHandler(target, http.StatusTemporaryRedirect))
+	defer audit.Close()
+	w := request(Handler{Roles: fakeRoles{role: "owner"}, AuditURL: audit.URL, AuditKey: "internal-secret"}, "/v0/orgs/"+testOrg+"/audit-log", "", nil)
+	if key := leaked.Load(); key != nil {
+		t.Fatalf("redirect target received the request with key %q", key)
+	}
+	if w.Code != 503 || !strings.Contains(w.Body.String(), "AUDIT_UNAVAILABLE") {
+		t.Fatalf("%d %s", w.Code, w.Body.String())
+	}
+}
