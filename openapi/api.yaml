@@ -15,6 +15,7 @@ tags:
   - name: Account
   - name: Orgs
   - name: People
+  - name: Audit log
   - name: Invitations
   - name: Health
 paths:
@@ -447,6 +448,95 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /v0/orgs/{orgId}/audit-log:
+    parameters:
+      - $ref: '#/components/parameters/OrgId'
+    get:
+      tags: [Audit log]
+      security:
+        - accessCookie: []
+      operationId: listAuditLog
+      summary: List an org's audit events
+      description: Returns events newest first in pages of 10. Owners and admins can view events. Developers receive an empty page.
+      parameters:
+        - name: actor
+          in: query
+          description: Match the actor email only. Control characters are not allowed.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 254
+        - name: action
+          in: query
+          schema:
+            type: string
+            enum: [member_joined, member_left, member_removed, member_role_changed, owner_transferred]
+        - name: q
+          in: query
+          description: Match the actor, member, or inviter email. Control characters are not allowed.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 254
+        - name: from
+          in: query
+          description: Inclusive start time with an explicit offset.
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          description: Exclusive end time with an explicit offset. Must be after from.
+          schema:
+            type: string
+            format: date-time
+        - name: after
+          in: query
+          description: The nextCursor from a previous response.
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '200':
+          description: A page of audit events.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Access-Control-Allow-Origin:
+              $ref: '#/components/headers/AllowOrigin'
+            Access-Control-Allow-Credentials:
+              $ref: '#/components/headers/AllowCredentials'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditLogPage'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/InvalidOrigin'
+        '404':
+          description: ORG_NOT_FOUND. The org is missing or deleted, or the caller is not an active member.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Access-Control-Allow-Origin:
+              $ref: '#/components/headers/AllowOrigin'
+            Access-Control-Allow-Credentials:
+              $ref: '#/components/headers/AllowCredentials'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/AuditUnavailable'
   /v0/orgs/{orgId}/members:
     parameters:
       - $ref: '#/components/parameters/OrgId'
@@ -1378,6 +1468,52 @@ components:
         type: string
         enum: [no-store]
   schemas:
+    AuditEventDetails:
+      type: object
+      description: member_joined includes role and invitedByEmail; member_left includes role and may include accountDeleted; member_removed and member_role_changed include memberEmail and role; owner_transferred includes memberEmail. Fields may be absent.
+      properties:
+        role:
+          type: string
+        memberEmail:
+          type: string
+        invitedByEmail:
+          type: string
+        accountDeleted:
+          type: boolean
+    AuditEvent:
+      type: object
+      required: [id, occurredAt, action, actorEmail, details]
+      properties:
+        id:
+          type: string
+          format: uuid
+        occurredAt:
+          type: string
+          format: date-time
+        action:
+          type: string
+        actorEmail:
+          type: string
+        details:
+          $ref: '#/components/schemas/AuditEventDetails'
+    AuditLogPage:
+      type: object
+      required: [events, total, totalCapped, nextCursor]
+      properties:
+        events:
+          type: array
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/AuditEvent'
+        total:
+          type: integer
+          minimum: 0
+          maximum: 100
+        totalCapped:
+          type: boolean
+        nextCursor:
+          type: string
+          nullable: true
     Me:
       type: object
       required: [id, email, displayName, agentAutoApply]
@@ -1760,6 +1896,21 @@ components:
             $ref: '#/components/schemas/Error'
     InternalError:
       description: INTERNAL_ERROR.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestID'
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+        Access-Control-Allow-Origin:
+          $ref: '#/components/headers/AllowOrigin'
+        Access-Control-Allow-Credentials:
+          $ref: '#/components/headers/AllowCredentials'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    AuditUnavailable:
+      description: AUDIT_UNAVAILABLE, KEYS_UNAVAILABLE, or REQUEST_TIMEOUT.
       headers:
         X-Request-ID:
           $ref: '#/components/headers/RequestID'

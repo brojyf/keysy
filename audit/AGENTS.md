@@ -1,7 +1,7 @@
 # AGENTS.md
 
 `audit` consumes audit events from Kafka, stores them in Postgres, and serves
-`/health`.
+`/health`. It also serves `GET /v0/orgs/{orgId}/events` to the API over the private network, without authentication. The service needs SELECT on `audit_events`.
 
 Required environment variables are `KAFKA_BROKERS`, `AUDIT_KAFKA_USERNAME`,
 `AUDIT_KAFKA_PASSWORD`, `KAFKA_CA_FILE`, and `AUDIT_DATABASE_URL`.

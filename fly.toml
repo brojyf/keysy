@@ -13,6 +13,7 @@ kill_timeout = "15s"
 # AUDIT_DATABASE_URL.
 [env]
   AUTH_URL = "https://auth.keysy.net"
+  AUDIT_URL = "http://keysy.internal:8082"
   WEB_APP_URL = "https://dashboard.keysy.net/"
   COOKIE_DOMAIN = "keysy.net"
   SUPABASE_URL = "https://fwlaxjslfaqarfxiuskd.supabase.co"

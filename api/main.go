@@ -68,6 +68,7 @@ func main() {
 		DB:        db,
 		Logger:    requestLogger,
 		WebAppURL: c.WebAppURL,
+		AuditURL:  c.AuditURL,
 		Session:   middleware.Session(c.CookieKey, c.LocalHTTP, c.SupabaseURL+"/auth/v1", keys.KeyfuncCtx, keys.Available),
 	})
 	server := &http.Server{Addr: ":" + c.Port, Handler: engine, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 20 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 << 10}

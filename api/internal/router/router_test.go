@@ -33,6 +33,7 @@ func TestNewRegistersEveryRoute(t *testing.T) {
 		"GET /v0/me/inbox",
 		"GET /v0/me/sessions",
 		"GET /v0/orgs",
+		"GET /v0/orgs/:orgId/audit-log",
 		"GET /v0/orgs/:orgId/invitations",
 		"GET /v0/orgs/:orgId/members",
 		"PATCH /v0/me",

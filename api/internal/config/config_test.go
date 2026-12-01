@@ -8,7 +8,7 @@ import (
 
 func environment(t *testing.T) {
 	t.Helper()
-	for name, value := range map[string]string{"PORT": "", "DATABASE_URL": "postgres://user:password@localhost:5432/keysy", "SUPABASE_URL": "https://project.supabase.co/", "WEB_APP_URL": "https://dashboard.keysy.net/", "OAUTH_COOKIE_KEY": base64.StdEncoding.EncodeToString([]byte(strings.Repeat("k", 32)))} {
+	for name, value := range map[string]string{"PORT": "", "DATABASE_URL": "postgres://user:password@localhost:5432/keysy", "SUPABASE_URL": "https://project.supabase.co/", "WEB_APP_URL": "https://dashboard.keysy.net/", "AUDIT_URL": "http://localhost:8082", "OAUTH_COOKIE_KEY": base64.StdEncoding.EncodeToString([]byte(strings.Repeat("k", 32)))} {
 		t.Setenv(name, value)
 	}
 }
@@ -71,5 +71,29 @@ func TestKafkaConfig(t *testing.T) {
 	t.Setenv("KAFKA_BROKERS", " , ")
 	if _, err := Load(); err == nil {
 		t.Fatal("accepted KAFKA_BROKERS without an address")
+	}
+}
+
+func TestAuditURL(t *testing.T) {
+	for _, tc := range []struct {
+		value, want string
+		valid       bool
+	}{
+		{"", "AUDIT_URL is required", false}, {"ftp://host", "", false}, {"http://user:pass@host", "", false},
+		{"http://host/?x=1", "", false}, {"http://host/#fragment", "", false}, {"http://host/path", "", false},
+		{"http://host/", "http://host", true}, {"https://host", "https://host", true},
+	} {
+		t.Run(tc.value, func(t *testing.T) {
+			environment(t)
+			t.Setenv("AUDIT_URL", tc.value)
+			c, err := Load()
+			if tc.valid {
+				if err != nil || c.AuditURL != tc.want {
+					t.Fatalf("config=%+v err=%v", c, err)
+				}
+			} else if err == nil || (tc.want != "" && err.Error() != tc.want) {
+				t.Fatalf("err=%v", err)
+			}
+		})
 	}
 }
