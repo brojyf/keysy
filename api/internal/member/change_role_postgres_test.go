@@ -106,6 +106,33 @@ func TestStoreChangeRolePostgres(t *testing.T) {
 		})
 	}
 
+	// The outbox insert runs after the role update, so a failed insert must roll the update back.
+	t.Run("outbox insert failure keeps the role", func(t *testing.T) {
+		reset(t)
+		blocker := db.Begin()
+		if err := blocker.Exec("LOCK TABLE public.outbox IN EXCLUSIVE MODE").Error; err != nil {
+			blocker.Rollback()
+			t.Fatal(err)
+		}
+		changeCtx, cancelChange := context.WithCancel(ctx)
+		var changeErr error
+		done := make(chan struct{})
+		go func() { defer close(done); _, changeErr = store.ChangeRole(changeCtx, ownerID, orgID, devID, "admin") }()
+		waitForLockWaiters(t, db, blocker, 1)
+		cancelChange()
+		<-done
+		if err := blocker.Rollback().Error; err != nil {
+			t.Fatal(err)
+		}
+		if changeErr == nil {
+			t.Fatal("change succeeded, want the outbox insert error")
+		}
+		if role := roleOf(t, orgID, devID); role != "developer" {
+			t.Fatalf("role %q", role)
+		}
+		assertAuditOutbox(t, db, nil)
+	})
+
 	// startInOrder holds the target's profile row, which every request locks first,
 	// and starts each request only after the previous one waits for a lock, so they get the lock in this order.
 	startInOrder := func(t *testing.T, requests ...func()) {
