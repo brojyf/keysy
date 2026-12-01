@@ -90,8 +90,8 @@ func validate(c *gin.Context) (store.Filters, string) {
 		if v == "" {
 			continue
 		}
-		if !utf8.ValidString(v) || utf8.RuneCountInString(v) > 254 || strings.IndexFunc(v, unicode.IsControl) >= 0 {
-			return f, "Use 1 to 254 characters for " + name + "."
+		if !utf8.ValidString(v) || utf8.RuneCountInString(v) > 255 || strings.IndexFunc(v, unicode.IsControl) >= 0 {
+			return f, "Use 1 to 255 characters for " + name + "."
 		}
 	}
 	f.Actor, f.Query, f.Action = values.Get("actor"), values.Get("q"), values.Get("action")

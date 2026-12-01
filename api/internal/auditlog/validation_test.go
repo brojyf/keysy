@@ -11,8 +11,8 @@ func TestValidation(t *testing.T) {
 	for _, tc := range []struct{ query, message string }{
 		{"unknown=x", "Use only the actor, action, q, from, to, and after parameters."},
 		{"q=a&q=b", "Give each parameter at most once."}, {"actor=", "Use a value for actor."},
-		{"actor=%FF", "Use 1 to 254 characters for actor."}, {"q=%00", "Use 1 to 254 characters for q."},
-		{"q=" + strings.Repeat("a", 255), "Use 1 to 254 characters for q."},
+		{"actor=%FF", "Use 1 to 255 characters for actor."}, {"q=%00", "Use 1 to 255 characters for q."},
+		{"q=" + strings.Repeat("a", 256), "Use 1 to 255 characters for q."},
 		{"action=invalid", "Use a valid action."}, {"from=bad", "Use an RFC 3339 time for from."},
 		{"to=bad", "Use an RFC 3339 time for to."}, {"from=2026-01-01T00:00:00Z&to=2026-01-01T00:00:00Z", "Use a from time before the to time."},
 		{"after=bad", "Use a cursor from a previous response."},
@@ -42,7 +42,7 @@ func TestCursorAndTextBounds(t *testing.T) {
 		}
 	}
 	for _, name := range []string{"actor", "q"} {
-		_, message := validate(url.Values{name: {strings.Repeat("界", 254)}})
+		_, message := validate(url.Values{name: {strings.Repeat("界", 255)}})
 		if message != "" {
 			t.Fatalf("%s: %s", name, message)
 		}

@@ -46,12 +46,12 @@ func TestValidation(t *testing.T) {
 		{"malformed", base + "?actor=%zz", "", "Use only the actor, action, q, from, to, and after parameters."},
 		{"duplicate", base + "?actor=a&actor=b", "", "Give each parameter at most once."},
 		{"body", base, "x", "Send no request body."},
-		{"actor long", base + "?actor=" + strings.Repeat("a", 255), "", "Use 1 to 254 characters for actor."},
-		{"actor control", base + "?actor=%0A", "", "Use 1 to 254 characters for actor."},
-		{"actor utf8", base + "?actor=%FF", "", "Use 1 to 254 characters for actor."},
-		{"q long", base + "?q=" + strings.Repeat("a", 255), "", "Use 1 to 254 characters for q."},
-		{"q control", base + "?q=%7F", "", "Use 1 to 254 characters for q."},
-		{"q utf8", base + "?q=%FF", "", "Use 1 to 254 characters for q."},
+		{"actor long", base + "?actor=" + strings.Repeat("a", 256), "", "Use 1 to 255 characters for actor."},
+		{"actor control", base + "?actor=%0A", "", "Use 1 to 255 characters for actor."},
+		{"actor utf8", base + "?actor=%FF", "", "Use 1 to 255 characters for actor."},
+		{"q long", base + "?q=" + strings.Repeat("a", 256), "", "Use 1 to 255 characters for q."},
+		{"q control", base + "?q=%7F", "", "Use 1 to 255 characters for q."},
+		{"q utf8", base + "?q=%FF", "", "Use 1 to 255 characters for q."},
 		{"action", base + "?action=no", "", "Use a valid action."},
 		{"from", base + "?from=2026-01-01", "", "Use an RFC 3339 time for from."},
 		{"to", base + "?to=2026-01-01", "", "Use an RFC 3339 time for to."},
@@ -84,6 +84,14 @@ func TestValidation(t *testing.T) {
 		router(s).ServeHTTP(w, req)
 		if !strings.Contains(w.Body.String(), "Send no request body.") {
 			t.Fatal(w.Body.String())
+		}
+	})
+	t.Run("255 characters", func(t *testing.T) {
+		s := &fakeStore{}
+		w := httptest.NewRecorder()
+		router(s).ServeHTTP(w, httptest.NewRequest("GET", base+"?actor="+strings.Repeat("界", 255)+"&q="+strings.Repeat("a", 255), nil))
+		if w.Code != 200 || !s.called {
+			t.Fatalf("status=%d body=%s", w.Code, w.Body.String())
 		}
 	})
 }

@@ -46,7 +46,7 @@ func TestHandlerValidation(t *testing.T) {
 		{"/v0/orgs/no/audit-log", "", "Use a valid organization ID."}, {base + "?bad=x", "", "Use only the actor, action, q, from, to, and after parameters."},
 		{base + "?actor=%zz", "", "Use only the actor, action, q, from, to, and after parameters."},
 		{base + "?q=x&q=y", "", "Give each parameter at most once."}, {base + "?q=", "", "Use a value for q."}, {base, "x", "Send no request body."},
-		{base + "?actor=%FF", "", "Use 1 to 254 characters for actor."}, {base + "?q=%00", "", "Use 1 to 254 characters for q."}, {base + "?action=x", "", "Use a valid action."},
+		{base + "?actor=%FF", "", "Use 1 to 255 characters for actor."}, {base + "?q=%00", "", "Use 1 to 255 characters for q."}, {base + "?action=x", "", "Use a valid action."},
 		{base + "?from=x", "", "Use an RFC 3339 time for from."}, {base + "?to=x", "", "Use an RFC 3339 time for to."},
 		{base + "?from=2026-01-01T00:00:00Z&to=2026-01-01T00:00:00Z", "", "Use a from time before the to time."}, {base + "?after=x", "", "Use a cursor from a previous response."},
 	} {
