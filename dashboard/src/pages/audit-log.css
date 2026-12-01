@@ -1,0 +1,22 @@
+.dashboard-content:has(> .audit-log-page) {
+  min-width: 0;
+  padding: 0;
+}
+
+.audit-log-search {
+  width: min(624px, 100%);
+  border-color: var(--color-line);
+}
+
+.audit-log-table {
+  width: 100%;
+  max-width: 1080px;
+}
+
+.audit-log-table table {
+  table-layout: fixed;
+}
+
+.audit-log-table td.account-table-empty {
+  height: 76px;
+}
