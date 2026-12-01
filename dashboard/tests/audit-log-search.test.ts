@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { auditLogParams, parseFilter, searchSuggestions } from '../src/lib/audit-log-search.ts'
+import { auditLogParams, isValidSearchText, parseFilter, searchSuggestions } from '../src/lib/audit-log-search.ts'
 
 process.env.TZ = 'America/Los_Angeles'
 const now = new Date('2026-12-01T01:30:00Z') // Nov 30, 2026, 5:30 PM in Los Angeles
@@ -53,4 +53,9 @@ test('suggestions follow the typed text', () => {
   assert.deepEqual(texts('time:3'), ['value time:30d'])
   assert.deepEqual(texts('actor:'), [])
   assert.deepEqual(texts('alex'), [])
+})
+
+test('search text counts code points like the API', () => {
+  assert.equal(isValidSearchText('😀'.repeat(255)), true)
+  assert.equal(isValidSearchText('😀'.repeat(256)), false)
 })

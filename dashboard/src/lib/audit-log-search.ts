@@ -26,7 +26,8 @@ const actionDescriptions: Record<ShortAction, string> = {
 
 // The API accepts 1–255 characters (auth.users.email is varchar(255)) without control characters for actor and q.
 export function isValidSearchText(value: string) {
-  return value.length >= 1 && value.length <= 255 && !/\p{Cc}/u.test(value)
+  const length = [...value].length // code points, like the API's utf8.RuneCountInString
+  return length >= 1 && length <= 255 && !/\p{Cc}/u.test(value)
 }
 
 function localDate(text: string) {
