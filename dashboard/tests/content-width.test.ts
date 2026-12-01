@@ -31,10 +31,13 @@ test('content and loading skeletons share one content width', () => {
 })
 
 // Figma Audit log: the table keeps its Agent-open width (940px in a 1440px window) when the Agent panel is closed.
-test('the audit log table, pagination, and skeleton are at most 940px wide', () => {
-  assert.equal(maxWidthOf('../src/pages/audit-log.css', '.audit-log-table'), '940px')
-  assert.equal(maxWidthOf('../src/pages/audit-log.css', '.audit-log-pagination'), '940px')
-  assert.equal(maxWidthOf('../src/components/loading-skeleton.css', '.skeleton-audit-table'), '940px')
+test('the audit log table, pagination, and skeleton share one 940px max width', () => {
+  const globals = readFileSync(new URL('../src/app/globals.css', import.meta.url), 'utf8')
+  assert.equal(globals.match(/--audit-log-width:\s*([^;]+);/)?.[1].trim(), '940px')
+  const auditLogWidth = 'var(--audit-log-width)'
+  assert.equal(maxWidthOf('../src/pages/audit-log.css', '.audit-log-table'), auditLogWidth)
+  assert.equal(maxWidthOf('../src/pages/audit-log.css', '.audit-log-pagination'), auditLogWidth)
+  assert.equal(maxWidthOf('../src/components/loading-skeleton.css', '.skeleton-audit-table'), auditLogWidth)
 })
 
 // The search box ends where the Details column starts (122 + 212 + 209).
