@@ -89,6 +89,13 @@ test('Audit log skeleton bones fit their cells in the 940px table', async () => 
   }
 })
 
+// Figma Audit log: the table columns are 122 | 212 | 209 | 395 of the 938px inside the border, the same as the skeleton.
+test('Audit log table columns match the skeleton columns', async () => {
+  await render()
+  const widths = [...container.querySelectorAll<HTMLElement>('.audit-log-table col')].map((col) => parseFloat(col.style.width))
+  ;[122, 212, 209, 395].forEach((pixels, column) => expect((widths[column] * 938) / 100).toBeCloseTo(pixels, 1))
+})
+
 test('loads the table skeleton and renders API rows and timestamp', async () => {
   let resolve!: (response: Response) => void
   request.mockImplementation(() => new Promise<Response>((done) => { resolve = done }))
