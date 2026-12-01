@@ -16,5 +16,14 @@ test('the Details column wraps long text instead of truncating it', () => {
 })
 
 test('Actor and Action keep one line with an ellipsis', () => {
-  for (const column of [2, 3]) assert.match(declarationsFor(`.audit-log-table td:nth-child(${column})`), /text-overflow:\s*ellipsis/)
+  for (const column of [2, 3]) {
+    const cell = declarationsFor(`.audit-log-table td:nth-child(${column})`)
+    assert.match(cell, /white-space:\s*nowrap/)
+    assert.match(cell, /text-overflow:\s*ellipsis/)
+  }
+})
+
+test('event cells align to the top, and the empty and error cell stays centered', () => {
+  assert.match(declarationsFor('.audit-log-table td:not(.account-table-empty)'), /vertical-align:\s*top/)
+  assert.doesNotMatch(declarationsFor('.audit-log-table td'), /vertical-align/)
 })
