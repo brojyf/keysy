@@ -236,3 +236,9 @@ test('shared buttons use the specified size and interaction styles', () => {
   assert.equal(value(rule(css, '.button:disabled'), 'opacity'), '0.5')
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)\s*\{[\s\S]*?\.button:not\(:disabled\):active\s*\{\s*scale:\s*1;/)
 })
+
+// Figma Search/local: the audit log search box keeps the shared .account-search border.
+test('the audit log search box does not override the shared search border', () => {
+  const css = readFileSync(new URL('../src/pages/audit-log.css', import.meta.url), 'utf8')
+  assert.doesNotMatch(rule(css, '.audit-log-search'), /\bborder(?:-color)?\s*:/)
+})
