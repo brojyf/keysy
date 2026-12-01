@@ -1,29 +1,84 @@
-import { ScrollText, Search } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
+import { ChevronLeft, ChevronRight, ScrollText } from 'lucide-react'
+import { useState } from 'react'
+import AuditLogSearch from '../components/audit-log-search'
+import { useCurrentUser } from '../components/current-user'
+import IconButton from '../components/icon-button'
+import { AuditLogTableSkeleton } from '../components/loading-skeleton'
+import { actionLabel, eventDetails, formatEventTime, formatEventTimestamp } from '../lib/audit-log-format'
+import { auditLogQueryOptions } from '../lib/audit-log-queries'
+import { auditLogParams, type AuditFilter } from '../lib/audit-log-search'
+import { useTooltipDismissal } from '../lib/use-tooltip-dismissal'
 import './audit-log.css'
 
 export default function AuditLogPage() {
+  const { organization } = useCurrentUser()
+  return <AuditLogContent key={organization?.id} />
+}
+
+function AuditLogContent() {
+  const { user, organization, onSignedOut } = useCurrentUser()
+  const [search, setSearch] = useState<{ filters: AuditFilter[]; q: string; snapshot: Date }>(() => ({ filters: [], q: '', snapshot: new Date() }))
+  const [stack, setStack] = useState<(string | undefined)[]>([undefined])
+  const page = stack.length - 1
+  const params = auditLogParams(search.filters, search.q, search.snapshot).toString()
+  const query = useQuery({ ...auditLogQueryOptions(user.id, organization?.id ?? '', params, stack[page], onSignedOut), enabled: !!organization })
+  const tooltipRef = useTooltipDismissal<HTMLDivElement>()
+  const result = query.isError ? undefined : query.data
+  const nextCursor = result?.nextCursor
+  const label = result && (result.totalCapped
+    ? nextCursor ? `${page + 1} of ${Math.max(10, page + 1)}+` : `${page + 1} of ${page + 1}`
+    : `${page + 1} of ${Math.max(1, Math.ceil(result.total / 10))}`)
+
+  function onSearch(filters: AuditFilter[], q: string) {
+    setSearch({ filters, q, snapshot: new Date() })
+    setStack([undefined])
+  }
+
   return (
     <div className="account-page audit-log-page">
       <header className="account-page-header">
         <ScrollText size={18} strokeWidth={1.5} absoluteStrokeWidth aria-hidden />
         <h1>Audit log</h1>
       </header>
-      <div className="account-search audit-log-search">
-        <Search size={14} strokeWidth={1.17} absoluteStrokeWidth aria-hidden />
-        <input aria-label="Search audit log" placeholder="Search audit log" />
+      <AuditLogSearch filters={search.filters} q={search.q} onSearch={onSearch} />
+      <div ref={tooltipRef} className="audit-log-table-region">
+        {query.isPending ? (
+          <>
+            <p role="status" className="visually-hidden">Loading audit log...</p>
+            <AuditLogTableSkeleton />
+          </>
+        ) : (
+          <div className="account-table audit-log-table">
+            <table>
+              <colgroup>
+                <col style={{ width: '12.987%' }} />
+                <col style={{ width: '22.634%' }} />
+                <col style={{ width: '22.263%' }} />
+                <col style={{ width: '42.115%' }} />
+              </colgroup>
+              <thead><tr><th scope="col">Time</th><th scope="col">Actor</th><th scope="col">Action</th><th scope="col">Details</th></tr></thead>
+              <tbody>
+                {result?.events.map((event) => (
+                  <tr key={event.id}>
+                    <td><span className="audit-log-time" tabIndex={0} data-tooltip={formatEventTimestamp(event.occurredAt)}>{formatEventTime(event.occurredAt, new Date())}</span></td>
+                    <td>{event.actorEmail}</td><td>{actionLabel(event.action)}</td><td>{eventDetails(event)}</td>
+                  </tr>
+                ))}
+                {query.isError && <tr><td className="account-table-empty" colSpan={4} role="alert">Could not load the audit log. Refresh the page to try again.</td></tr>}
+                {query.isSuccess && result?.events.length === 0 && <tr><td className="account-table-empty" colSpan={4}>{search.filters.length || search.q ? 'No records match your search.' : 'No records yet.'}</td></tr>}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
-      <div className="account-table audit-log-table">
-        <table>
-          <colgroup>
-            <col style={{ width: '12.987%' }} />
-            <col style={{ width: '22.634%' }} />
-            <col style={{ width: '22.263%' }} />
-            <col style={{ width: '42.115%' }} />
-          </colgroup>
-          <thead><tr><th scope="col">Time</th><th scope="col">Actor</th><th scope="col">Action</th><th scope="col">Details</th></tr></thead>
-          <tbody><tr><td className="account-table-empty" colSpan={4}>No records yet.</td></tr></tbody>
-        </table>
-      </div>
+      {result && (page > 0 || nextCursor !== null) && (
+        <div className="audit-log-pagination">
+          <IconButton shape="square" aria-label="Previous page" disabled={page === 0} onClick={() => setStack((current) => current.slice(0, -1))}><ChevronLeft size={16} strokeWidth={2} absoluteStrokeWidth aria-hidden /></IconButton>
+          <span>{label}</span>
+          <IconButton shape="square" aria-label="Next page" disabled={!nextCursor || query.isPlaceholderData} onClick={() => { if (nextCursor) setStack((current) => [...current, nextCursor]) }}><ChevronRight size={16} strokeWidth={2} absoluteStrokeWidth aria-hidden /></IconButton>
+        </div>
+      )}
     </div>
   )
 }
