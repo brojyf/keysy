@@ -124,7 +124,9 @@ test('the inbox fits its content up to a maximum height and scrolls below its he
   expect(menu.querySelector('.inbox-menu-label')?.parentElement).toBe(menu)
   const menuStyle = browser.getComputedStyle(menu)
   expect(menuStyle.getPropertyValue('--inbox-menu-top')).toBe('8px')
-  expect(menuStyle.height).not.toBe('256px')
+  expect(['', 'auto']).toContain(menuStyle.height)
+  // The closing panel stays displayed while it fades, so the base rule must own the direction.
+  expect(menuStyle.flexDirection).toBe('column')
   expect(menuStyle.maxHeight).toContain('256px')
   expect(menuStyle.maxHeight).toContain('100dvh')
   expect(browser.getComputedStyle(list!).overflowY).toBe('auto')
