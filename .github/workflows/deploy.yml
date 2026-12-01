@@ -294,12 +294,17 @@ jobs:
           printf '%s\n' "$assets" | grep -qE '\.js$'
           printf '%s\n' "$assets" | grep -qE '\.css$'
           # The SPA fallback answers a missing asset with 200 text/html, so also check the type.
+          # An edge can still serve the previous version for a few seconds, so retry for about a minute.
           for path in $assets; do
-            type=$(dashboard_get --output /dev/null --write-out '%{content_type}' "$origin$path?deploy=$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT")
-            case "$path:$type" in
-              *.css:text/css*|*.js:text/javascript*|*.js:application/javascript*) ;;
-              *) echo "$path returned ${type:-no content type}" >&2; exit 1 ;;
-            esac
+            for attempt in $(seq 12); do
+              type=$(dashboard_get --output /dev/null --write-out '%{content_type}' "$origin$path?deploy=$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT")
+              case "$path:$type" in
+                *.css:text/css*|*.js:text/javascript*|*.js:application/javascript*) continue 2 ;;
+              esac
+              sleep 5
+            done
+            echo "$path returned ${type:-no content type}" >&2
+            exit 1
           done
 
   vercel:

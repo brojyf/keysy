@@ -290,6 +290,7 @@ class FlyDeployTests(unittest.TestCase):
         self.asset_status = 200
         self.health_status = 200
         self.asset_type = None
+        self.stale_asset_responses = 0
         self.page = '<link href="/assets/app.css"><script src="/assets/app.js"></script>'
         owner = self
 
@@ -305,7 +306,10 @@ class FlyDeployTests(unittest.TestCase):
                 self.send_response(status)
                 if status == 302:
                     self.send_header("Location", "/access-login")
-                if not is_page:
+                if not is_page and owner.stale_asset_responses:
+                    owner.stale_asset_responses -= 1
+                    self.send_header("Content-Type", "text/html; charset=utf-8")
+                elif not is_page:
                     self.send_header("Content-Type", owner.asset_type or ("text/css" if ".css" in self.path else "text/javascript"))
                 self.end_headers()
                 self.wfile.write((owner.page if is_page else "OK").encode())
@@ -337,6 +341,9 @@ args = [os.environ["TEST_ORIGIN"] + urlsplit(arg).path + ("?" + urlsplit(arg).qu
 sys.exit(subprocess.run([os.environ["REAL_CURL"], *args]).returncode)
 ''')
         wrapper.chmod(0o755)
+        sleep = path / "sleep"
+        sleep.write_text("#!/bin/sh\n")
+        sleep.chmod(0o755)
         self.environment = {
             **os.environ,
             "PATH": f"{path}:{os.environ['PATH']}",
@@ -403,6 +410,16 @@ sys.exit(subprocess.run([os.environ["REAL_CURL"], *args]).returncode)
         result = self.run_step()
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("/assets/app.css", result.stdout + result.stderr)
+
+    # An edge can still serve the previous version for a few seconds after deploy.
+    def test_asset_check_retries_until_the_new_version_propagates(self):
+        self.stale_asset_responses = 2
+        result = self.run_step()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual([path for path, _ in self.requests], [
+            "/signin", "/assets/app.css?deploy=123.2", "/assets/app.css?deploy=123.2",
+            "/assets/app.css?deploy=123.2", "/assets/app.js?deploy=123.2",
+        ])
 
     def test_page_without_assets_fails(self):
         self.page = "<title>Sign in - Cloudflare Access</title>"
