@@ -40,7 +40,9 @@ export default function AuditLogSearch({ filters, q, onSearch }: AuditLogSearchP
 
   function changeText(value: string) {
     setText(value)
-    setInvalid(false)
+    // Too-long free text shows Invalid at once; prefixed text is checked on Enter.
+    const freeText = value.trim()
+    setInvalid(parseFilter(value, new Date()) === null && freeText !== '' && !isValidSearchText(freeText))
     setActive(-1)
     setOpen(true)
     clearTimeout(debounce.current)

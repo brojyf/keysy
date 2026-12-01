@@ -16,11 +16,11 @@ test('parseFilter reads the three prefixes and ignores free text', () => {
 
 test('parseFilter rejects values the API would reject', () => {
   for (const text of [
-    'actor:', 'actor:a\u0007b', `actor:${'a'.repeat(255)}`,
+    'actor:', 'actor:a\u0007b', `actor:${'a'.repeat(256)}`,
     'action:', 'action:member_removed', 'action:foo',
     'time:', 'time:1h', 'time:2026-11-01', 'time:2026/11/31-2026/12/01', 'time:2026/11/30-2026/11/01', 'time:2026/12/02-2026/12/05',
   ]) assert.equal(parseFilter(text, now), 'invalid', text)
-  assert.deepEqual(parseFilter(`actor:${'a'.repeat(254)}`, now), { key: 'actor', value: 'a'.repeat(254) })
+  assert.deepEqual(parseFilter(`actor:${'a'.repeat(255)}`, now), { key: 'actor', value: 'a'.repeat(255) })
 })
 
 test('auditLogParams maps chips, free text, and the snapshot', () => {

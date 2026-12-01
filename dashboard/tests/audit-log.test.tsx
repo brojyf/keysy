@@ -154,6 +154,20 @@ test('invalid filter does not request', async () => {
   expect(request).toHaveBeenCalledTimes(1)
 })
 
+test('free text over 255 characters shows Invalid while typing', async () => {
+  await render()
+  await type('a'.repeat(255)); await settle(350)
+  expect(urls().at(-1)?.searchParams.get('q')).toBe('a'.repeat(255))
+  expect(input().getAttribute('aria-invalid')).toBeNull()
+  await type('a'.repeat(256))
+  expect(input().getAttribute('aria-invalid')).toBe('true')
+  expect(container.querySelector('.audit-log-search-error')?.textContent).toBe('Invalid')
+  await settle(350)
+  expect(request).toHaveBeenCalledTimes(2)
+  await type('a'.repeat(255))
+  expect(input().getAttribute('aria-invalid')).toBeNull()
+})
+
 test('suggestions offer keys and time values with seven day bounds', async () => {
   await render()
   await act(() => input().focus())

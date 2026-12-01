@@ -24,9 +24,9 @@ const actionDescriptions: Record<ShortAction, string> = {
   joined: 'Joined', left: 'Left', removed: 'Removed member', role_changed: 'Changed role', owner_transferred: 'Transferred Owner role',
 }
 
-// The API accepts 1–254 characters without control characters for actor and q.
+// The API accepts 1–255 characters (auth.users.email is varchar(255)) without control characters for actor and q.
 export function isValidSearchText(value: string) {
-  return value.length >= 1 && value.length <= 254 && !/\p{Cc}/u.test(value)
+  return value.length >= 1 && value.length <= 255 && !/\p{Cc}/u.test(value)
 }
 
 function localDate(text: string) {
