@@ -91,7 +91,7 @@ for (const [mode, values] of Object.entries({ light: lightColors, dark: darkColo
         assert.ok(ratio >= minimum, `${foreground}/${background}: ${ratio.toFixed(3)}:1; expected ${minimum}:1`);
       }
     }
-    for (const [foreground, background] of [['on-button', 'button'], ['danger', 'danger-bg']]) {
+    for (const [foreground, background] of [['on-button', 'button'], ['danger', 'danger-bg'], ['on-tooltip', 'tooltip']]) {
       const ratio = contrast(values[foreground], values[background]);
       assert.ok(ratio >= 4.5, `${foreground}/${background}: ${ratio.toFixed(3)}:1; expected 4.5:1`);
     }
