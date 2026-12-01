@@ -91,7 +91,7 @@ for (const [mode, values] of Object.entries({ light: lightColors, dark: darkColo
         assert.ok(ratio >= minimum, `${foreground}/${background}: ${ratio.toFixed(3)}:1; expected ${minimum}:1`);
       }
     }
-    for (const [foreground, background] of [['on-button', 'button'], ['danger', 'danger-bg']]) {
+    for (const [foreground, background] of [['on-button', 'button'], ['danger', 'danger-bg'], ['on-tooltip', 'tooltip']]) {
       const ratio = contrast(values[foreground], values[background]);
       assert.ok(ratio >= 4.5, `${foreground}/${background}: ${ratio.toFixed(3)}:1; expected 4.5:1`);
     }
@@ -101,6 +101,12 @@ for (const [mode, values] of Object.entries({ light: lightColors, dark: darkColo
 
 test('dark input borders reach 3:1 on every input background', () => {
   for (const background of ['bg', 'surface', 'raised']) assert.ok(contrast(darkColors['line-strong'], darkColors[background]) >= 3, background);
+});
+
+test('search box borders use the Figma colors and reach 3:1 in dark mode', () => {
+  assert.equal(lightColors['search-line'], '#e3e4e6');
+  assert.equal(darkColors['search-line'], '#676767');
+  for (const background of ['bg', 'surface']) assert.ok(contrast(darkColors['search-line'], darkColors[background]) >= 3, background);
 });
 
 test('raised layers stand above panels, and selected items stay visible on them', () => {

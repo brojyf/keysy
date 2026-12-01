@@ -180,6 +180,8 @@ test('custom tooltips accept the pointer and bridge the gap from their triggers'
     assert.notEqual(start, -1, `Missing ${selector}`)
     return css.slice(css.indexOf('{', start) + 1, css.indexOf('}', start))
   }
+  assert.equal(value(tooltipRule('.invitation-status[data-tooltip]::after {'), 'background'), 'var(--color-tooltip)')
+  assert.equal(value(tooltipRule('.invitation-status[data-tooltip]::after {'), 'color'), 'var(--color-on-tooltip)')
   assert.equal(value(tooltipRule('.rail-item[data-tooltip]::after'), 'pointer-events'), 'auto')
   assert.equal(value(tooltipRule('.rail-item[data-tooltip]::after'), 'visibility'), 'hidden')
   assert.equal(value(tooltipRule('.topbar .icon-button-round[data-tooltip]::before'), 'top'), '100%')
@@ -205,6 +207,11 @@ test('the invitation table lets the expiry tooltip overflow on the last row', ()
   const css = readFileSync(new URL('../src/components/member-list.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
   assert.equal(value(rule(css, '.invitation-table'), 'overflow'), 'visible')
   assert.equal(value(rule(css, '.invitation-table table'), 'border-collapse'), 'separate')
+})
+
+// Figma Search/local: every page search box shares one border token.
+test('page search boxes use the search line border', () => {
+  assert.equal(value(rule(files[2], '.account-search'), 'border'), '1px solid var(--color-search-line)')
 })
 
 // Figma People · Invitations: the Pending badge fill is one step darker than the soft fill.
