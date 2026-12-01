@@ -19,6 +19,8 @@ Tokens are the design variables. The theme is their light and dark values. Figma
 | Selected or hover background in a menu | `menu-soft` |
 | Decorative divider | `line` |
 | Divider and border in a menu | `menu-line` |
+| Tooltip background | `tooltip` |
+| Tooltip text | `on-tooltip` |
 | Input border and path separator | `line-strong` |
 | Table row hover background | `hover` |
 | Table header background | `table-header` |
