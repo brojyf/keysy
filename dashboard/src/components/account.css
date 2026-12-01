@@ -154,7 +154,7 @@
   font: var(--text-body--font-weight) var(--text-body)/var(--text-body--line-height) var(--font-sans);
 }
 
-.account-rows > div + div > dd:not(.account-control) {
+.account-rows dd:not(.account-control, :has(> .account-name-field)) {
   padding-left: 11px;
 }
 

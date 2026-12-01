@@ -140,7 +140,6 @@ test('settings shows the current organization and marks unavailable features as 
   await renderSettings()
   expect(container.querySelector('h1')?.textContent).toBe('General')
   expect(container.querySelector<HTMLInputElement>('#organization-settings-name')?.value).toBe(organization.name)
-  expect(container.querySelector<HTMLInputElement>('#organization-settings-name')?.readOnly).toBe(false)
   expect(container.querySelector('code')?.textContent).toBe(organization.id)
   expect(container.querySelector('.topbar-org')?.textContent).toBe(organization.name)
   expect(container.querySelector(`[aria-current="page"][href="/orgs/${organization.id}/settings"]`)).not.toBeNull()
@@ -278,6 +277,7 @@ test('organization ID and role text start at the same inset as the name input te
   const nameTextInset = px(nameInput, 'border-left-width', 'padding-left')
   const idTextInset = px(copyButton.closest('dd')!, 'padding-left') + px(copyButton, 'margin-left', 'padding-left')
   const roleTextInset = px(container.querySelectorAll('.account-rows dd')[2], 'padding-left')
+  expect(px(nameInput.closest('dd')!, 'padding-left')).toBe(0)
   expect(idTextInset).toBe(nameTextInset)
   expect(roleTextInset).toBe(nameTextInset)
 })
@@ -1106,8 +1106,22 @@ for (const saved of [true, false]) test(`a lost rename response reconciles with 
 for (const role of ['admin', 'developer']) test(`a ${role} cannot rename the organization`, async () => {
   organizations = [{ ...organization, role }]
   await renderSettings()
-  expect(container.querySelector<HTMLInputElement>('#organization-settings-name')?.readOnly).toBe(true)
+  const nameTerm = [...container.querySelectorAll('dt')].find((term) => term.textContent === 'Name')!
+  expect(nameTerm.querySelector('label')).toBeNull()
+  expect(nameTerm.nextElementSibling!.textContent).toBe(organization.name)
+  expect(container.querySelector('#organization-settings-name')).toBeNull()
   expect(container.querySelector('.account-save-bar')).toBeNull()
+})
+
+test('a non-owner sees the organization name aligned with the other values and wrapped inside its row', async () => {
+  organizations = [{ ...organization, role: 'admin' }]
+  const style = document.createElement('style')
+  style.textContent = ['account.css', 'organization-settings.css'].map((file) => readFileSync(new URL(`../src/components/${file}`, import.meta.url), 'utf8')).join('\n')
+  document.head.append(style)
+  await renderSettings()
+  const value = (label: string) => window.getComputedStyle([...container.querySelectorAll('dt')].find((term) => term.textContent === label)!.nextElementSibling!)
+  expect(value('Name').paddingLeft).toBe(value('Role').paddingLeft)
+  expect(value('Name').overflowWrap).toBe('anywhere')
 })
 
 for (const requestId of ['req-123', null]) test(`save server error displays request ID ${requestId}`, async () => {

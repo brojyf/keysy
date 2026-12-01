@@ -24,6 +24,7 @@
 
 .organization-settings .account-rows dd {
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .organization-settings .organization-id {
@@ -104,7 +105,7 @@
     width: auto;
   }
 
-  .organization-settings .account-rows > div + div > dd:not(.account-control) {
+  .organization-settings .account-rows dd:not(.account-control, :has(> .account-name-field)) {
     padding-left: 0;
   }
 }
