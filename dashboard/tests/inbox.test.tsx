@@ -109,7 +109,7 @@ test('panel shows both role articles and opening refetches', async () => {
   expect(request.mock.calls.filter(([url]) => url.endsWith('/v0/me/inbox')).length).toBe(2)
 })
 
-test('the inbox has a fixed height and scrolls invitations below its heading', async () => {
+test('the inbox fits its content up to a maximum height and scrolls below its heading', async () => {
   response = () => Promise.resolve(Response.json(Array.from({ length: 8 }, (_, index) => ({ ...item, invitation: { ...invitation, id: String(index) } }))))
   await render()
   await open()
@@ -124,7 +124,10 @@ test('the inbox has a fixed height and scrolls invitations below its heading', a
   expect(menu.querySelector('.inbox-menu-label')?.parentElement).toBe(menu)
   const menuStyle = browser.getComputedStyle(menu)
   expect(menuStyle.getPropertyValue('--inbox-menu-top')).toBe('8px')
-  expect(menuStyle.height).toBe('256px')
+  expect(['', 'auto']).toContain(menuStyle.height)
+  // The closing panel stays displayed while it fades, so the base rule must own the direction.
+  expect(menuStyle.flexDirection).toBe('column')
+  expect(menuStyle.maxHeight).toContain('256px')
   expect(menuStyle.maxHeight).toContain('100dvh')
   expect(browser.getComputedStyle(list!).overflowY).toBe('auto')
 })

@@ -617,15 +617,15 @@
   --inbox-menu-top: 0px;
   inset: var(--inbox-menu-top) 0 auto auto;
   width: 320px;
-  height: 256px;
-  max-height: calc(100dvh - var(--inbox-menu-top) - 8px);
+  max-height: min(256px, calc(100dvh - var(--inbox-menu-top) - 8px));
   border: 0;
+  flex-direction: column;
   transform-origin: right top;
   --menu-row-offset: -4px;
   transition-duration: 128ms;
   transition-timing-function: ease-out;
 }
-.account-menu.inbox-menu:popover-open { display: flex; flex-direction: column; transition-duration: 160ms; transition-timing-function: ease-out; }
+.account-menu.inbox-menu:popover-open { display: flex; transition-duration: 160ms; transition-timing-function: ease-out; }
 .inbox-menu > :is(.inbox-menu-label, .account-menu-divider) { flex: none; }
 .inbox-menu-list { margin-inline: -4px; padding: 4px; overflow-y: auto; }
 .inbox-menu .account-menu-item { transition: background-color 150ms ease-out, color 150ms ease-out; }
