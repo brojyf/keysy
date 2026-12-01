@@ -133,6 +133,40 @@ func TestStoreChangeRolePostgres(t *testing.T) {
 		assertAuditOutbox(t, db, nil)
 	})
 
+	// The audit time comes from outbox.created_at. It must be taken under the member lock, not at transaction start,
+	// or a request that waits for the lock gets an earlier time than the change that committed before it.
+	t.Run("audit time is taken after the member lock", func(t *testing.T) {
+		reset(t)
+		blocker := db.Begin()
+		if err := blocker.Exec("SELECT 1 FROM public.members WHERE org_id = ? AND user_id = ? FOR UPDATE", orgID, devID).Error; err != nil {
+			blocker.Rollback()
+			t.Fatal(err)
+		}
+		var changeErr error
+		done := make(chan struct{})
+		go func() { defer close(done); _, changeErr = store.ChangeRole(ctx, ownerID, orgID, devID, "admin") }()
+		waitForLockWaiters(t, db, blocker, 1)
+		var released time.Time
+		if err := blocker.Raw("SELECT clock_timestamp()").Scan(&released).Error; err != nil {
+			blocker.Rollback()
+			t.Fatal(err)
+		}
+		if err := blocker.Commit().Error; err != nil {
+			t.Fatal(err)
+		}
+		<-done
+		if changeErr != nil {
+			t.Fatal(changeErr)
+		}
+		var createdAt time.Time
+		if err := db.Raw("SELECT created_at FROM public.outbox").Scan(&createdAt).Error; err != nil {
+			t.Fatal(err)
+		}
+		if createdAt.Before(released) {
+			t.Fatalf("audit time %v is before the lock release at %v", createdAt, released)
+		}
+	})
+
 	// startInOrder holds the target's profile row, which every request locks first,
 	// and starts each request only after the previous one waits for a lock, so they get the lock in this order.
 	startInOrder := func(t *testing.T, requests ...func()) {
