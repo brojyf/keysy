@@ -242,13 +242,16 @@
   .audit-log-time[data-tooltip]::after { scale: 1; }
 }
 
+/* Matches the stroke of the logo slash (Geist 18px: 500 → 1.75px, dark 460 → 1.6px). */
 .topbar-divider {
-  width: 1px;
+  width: 1.75px;
   height: 16px;
   margin: 0;
   border: 0;
-  background: var(--color-line);
+  background: var(--color-line-strong);
 }
+
+.dark .topbar-divider { width: 1.6px; }
 
 .dashboard-content {
   flex: 1;
