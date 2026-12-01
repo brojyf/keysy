@@ -85,11 +85,13 @@ export default function OrganizationSettings() {
     >
       <form ref={formRef} className={`account-sections${saveBar.mounted ? ' account-sections-editing' : ''}`} onSubmit={(event) => void rename(event)}>
         <SettingsSection title="Organization">
-          <SettingsRow label={<label htmlFor="organization-settings-name">Name</label>}>
-            <NameInput ref={nameInputRef} id="organization-settings-name" value={draftName} readOnly={!owner} disabled={saving}
-              issue={owner && draftName !== organization.name ? nameIssue : null}
-              onInput={(value) => { setNameDraft({ id: organization.id, value }); setRenameError(false); if (saved) setSaveState('idle') }} />
-          </SettingsRow>
+          {owner
+            ? <SettingsRow label={<label htmlFor="organization-settings-name">Name</label>}>
+              <NameInput ref={nameInputRef} id="organization-settings-name" value={draftName} disabled={saving}
+                issue={draftName !== organization.name ? nameIssue : null}
+                onInput={(value) => { setNameDraft({ id: organization.id, value }); setRenameError(false); if (saved) setSaveState('idle') }} />
+            </SettingsRow>
+            : <SettingsRow label="Name">{organization.name}</SettingsRow>}
           <SettingsRow label="Organization ID">
             <button className="organization-copy" type="button" aria-label={copyLabel} title={copyLabel} onClick={() => void copyOrganizationID(organization.id)}>
               <code className="organization-id">{organization.id}</code>

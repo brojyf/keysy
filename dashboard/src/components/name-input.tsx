@@ -7,11 +7,10 @@ type NameInputProps = {
   value: string
   issue: NameIssue | null
   disabled: boolean
-  readOnly?: boolean
   onInput: (value: string) => void
 }
 
-export default function NameInput({ ref, id, value, issue, disabled, readOnly, onInput }: NameInputProps) {
+export default function NameInput({ ref, id, value, issue, disabled, onInput }: NameInputProps) {
   const descriptionId = `${id}-error`
   const hint = issue?.kind === 'required' ? 'Required' : issue ? `${issue.count}/${NAME_MAX_LENGTH}` : ''
 
@@ -24,7 +23,6 @@ export default function NameInput({ ref, id, value, issue, disabled, readOnly, o
         autoComplete="off"
         value={value}
         disabled={disabled}
-        readOnly={readOnly}
         onInput={(event) => onInput(event.currentTarget.value)}
         aria-invalid={issue ? true : undefined}
         aria-describedby={issue ? descriptionId : undefined}

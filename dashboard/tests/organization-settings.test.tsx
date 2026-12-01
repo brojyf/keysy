@@ -1106,7 +1106,10 @@ for (const saved of [true, false]) test(`a lost rename response reconciles with 
 for (const role of ['admin', 'developer']) test(`a ${role} cannot rename the organization`, async () => {
   organizations = [{ ...organization, role }]
   await renderSettings()
-  expect(container.querySelector<HTMLInputElement>('#organization-settings-name')?.readOnly).toBe(true)
+  const nameTerm = [...container.querySelectorAll('dt')].find((term) => term.textContent === 'Name')!
+  expect(nameTerm.querySelector('label')).toBeNull()
+  expect(nameTerm.nextElementSibling!.textContent).toBe(organization.name)
+  expect(container.querySelector('#organization-settings-name')).toBeNull()
   expect(container.querySelector('.account-save-bar')).toBeNull()
 })
 
