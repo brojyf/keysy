@@ -52,10 +52,10 @@ function AuditLogContent() {
           <div className="account-table audit-log-table">
             <table>
               <colgroup>
-                <col style={{ width: '12.987%' }} />
-                <col style={{ width: '22.634%' }} />
-                <col style={{ width: '22.263%' }} />
-                <col style={{ width: '42.115%' }} />
+                <col style={{ width: '13.006%' }} />
+                <col style={{ width: '22.601%' }} />
+                <col style={{ width: '22.282%' }} />
+                <col style={{ width: '42.111%' }} />
               </colgroup>
               <thead><tr><th scope="col">Time</th><th scope="col">Actor</th><th scope="col">Action</th><th scope="col">Details</th></tr></thead>
               <tbody>

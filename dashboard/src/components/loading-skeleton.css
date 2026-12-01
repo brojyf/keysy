@@ -31,6 +31,7 @@
 .skeleton-member-table { max-width: var(--content-width); }
 .skeleton-member-search { margin-bottom: 18px; }
 .skeleton-audit-search { max-width: 100%; margin-bottom: 18px; }
+.skeleton-audit-table { max-width: var(--audit-log-width); }
 .skeleton-form { max-width: calc(var(--content-width) + 64px); }
 .skeleton-form .skeleton-page-header { gap: 25px; margin-bottom: 33px; }
 .skeleton-section + .skeleton-section { margin-top: 33px; }

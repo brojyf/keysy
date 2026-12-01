@@ -5,7 +5,7 @@
 
 .audit-log-search-field {
   position: relative;
-  width: min(624px, 100%);
+  width: min(543px, 100%);
 }
 
 .audit-log-search {
@@ -76,7 +76,7 @@
 .audit-log-suggestion-description { overflow: hidden; color: var(--color-muted); font-size: var(--text-body); text-overflow: ellipsis; white-space: nowrap; }
 
 .audit-log-table-region { display: contents; }
-.audit-log-table { width: 100%; max-width: 1080px; overflow: visible; }
+.audit-log-table { width: 100%; max-width: var(--audit-log-width); overflow: visible; }
 .audit-log-table table { table-layout: fixed; border-collapse: separate; border-spacing: 0; }
 .audit-log-table th:first-child { border-top-left-radius: 15px; }
 .audit-log-table th:last-child { border-top-right-radius: 15px; }
@@ -89,6 +89,6 @@
 .audit-log-table td:nth-child(1):not(.account-table-empty), .audit-log-table td:nth-child(3) { color: var(--color-muted); }
 .audit-log-table td:nth-child(n+2) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
-.audit-log-pagination { display: flex; justify-content: end; align-items: center; gap: 4px; height: 42px; width: 100%; max-width: 1080px; color: var(--color-muted); font-size: var(--text-body); font-variant-numeric: tabular-nums; }
+.audit-log-pagination { display: flex; justify-content: end; align-items: center; gap: 4px; height: 42px; width: 100%; max-width: var(--audit-log-width); color: var(--color-muted); font-size: var(--text-body); font-variant-numeric: tabular-nums; }
 .audit-log-pagination .icon-button { color: var(--color-text); }
 .audit-log-pagination .icon-button:disabled { opacity: 0.5; }

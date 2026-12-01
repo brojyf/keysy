@@ -68,11 +68,32 @@ function urls() { return request.mock.calls.map((call) => new URL(call[0] as str
 test('Audit log skeleton shows four columns', async () => {
   await act(() => root.render(<LoadingSkeleton pathname="/audit-log" />))
   const search = container.querySelector<HTMLElement>('.skeleton-audit-search')!
-  expect([search.style.width, search.style.height]).toEqual(['624px', '32px'])
+  expect([search.style.width, search.style.height]).toEqual(['543px', '32px'])
   const header = container.querySelector('.skeleton-table-header')!
   expect(header.children).toHaveLength(4)
-  expect(header.getAttribute('style')).toContain('minmax(0, 140fr) minmax(0, 244fr) minmax(0, 240fr) minmax(0, 454fr)')
+  expect(header.getAttribute('style')).toContain('minmax(0, 122fr) minmax(0, 212fr) minmax(0, 209fr) minmax(0, 395fr)')
   expect([...container.querySelectorAll('.skeleton-table-row')].map((row) => row.children.length)).toEqual([4, 4, 4, 4, 4, 4])
+})
+
+// Figma Loading › Audit log: in the 940px table (938px inside the border), no bone is wider than its cell minus 14px padding on each side.
+test('Audit log skeleton bones fit their cells in the 940px table', async () => {
+  await act(() => root.render(<LoadingSkeleton pathname="/audit-log" />))
+  const fractions = [...container.querySelector('.skeleton-table-header')!.getAttribute('style')!.matchAll(/(\d+)fr/g)].map((match) => Number(match[1]))
+  const total = fractions.reduce((sum, fraction) => sum + fraction, 0)
+  for (const row of container.querySelectorAll('.skeleton-table-header, .skeleton-table-row')) {
+    ;[...row.children].forEach((cell, column) => {
+      for (const bone of cell.querySelectorAll<HTMLElement>('.skeleton-bone')) {
+        expect(parseFloat(bone.style.width)).toBeLessThanOrEqual((938 * fractions[column]) / total - 28)
+      }
+    })
+  }
+})
+
+// Figma Audit log: the table columns are 122 | 212 | 209 | 395 of the 938px inside the border, the same as the skeleton.
+test('Audit log table columns match the skeleton columns', async () => {
+  await render()
+  const widths = [...container.querySelectorAll<HTMLElement>('.audit-log-table col')].map((col) => parseFloat(col.style.width))
+  ;[122, 212, 209, 395].forEach((pixels, column) => expect((widths[column] * 938) / 100).toBeCloseTo(pixels, 1))
 })
 
 test('loads the table skeleton and renders API rows and timestamp', async () => {
