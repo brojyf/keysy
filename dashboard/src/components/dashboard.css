@@ -259,6 +259,7 @@
 
 .dashboard-content {
   flex: 1;
+  min-width: 0;
   padding: 24px;
   color: var(--color-text);
   font: var(--text-body--font-weight) var(--text-body)/var(--text-body--line-height) var(--font-sans);
