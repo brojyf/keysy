@@ -64,11 +64,16 @@ func (h Handler) List(c *gin.Context) {
 		return
 	}
 	ctx := c.Request.Context()
+	logger := h.Logger
+	if logger == nil {
+		logger = slog.Default()
+	}
 	role, err := h.Roles.Role(ctx, c.GetString("user_id"), org.String())
 	if ctx.Err() != nil {
 		return
 	}
 	if err != nil {
+		logger.ErrorContext(ctx, "audit role lookup failed", "error", err)
 		middleware.Error(c, 500, "INTERNAL_ERROR", "The audit log could not be loaded. Try again later.")
 		return
 	}
@@ -89,11 +94,11 @@ func (h Handler) List(c *gin.Context) {
 		return
 	}
 	if err != nil {
-		logger := h.Logger
-		if logger == nil {
-			logger = slog.Default()
+		var urlErr *url.Error
+		for errors.As(err, &urlErr) {
+			err = urlErr.Err
 		}
-		logger.ErrorContext(ctx, "audit service request failed")
+		logger.ErrorContext(ctx, "audit service request failed", "error", err)
 		middleware.Error(c, 503, "AUDIT_UNAVAILABLE", "The audit log is unavailable right now. Try again later.")
 		return
 	}

@@ -135,11 +135,13 @@ func (h Handler) Get(c *gin.Context) {
 	}
 	// An empty Key rejects every request, so a wiring mistake cannot open the endpoint.
 	if h.Key == "" || subtle.ConstantTimeCompare([]byte(c.GetHeader("X-Internal-Key")), []byte(h.Key)) != 1 {
+		h.Logger.WarnContext(ctx, "audit events unauthorized", "status", http.StatusUnauthorized, "reason", "invalid internal key")
 		c.JSON(http.StatusUnauthorized, gin.H{"error": gin.H{"code": "UNAUTHORIZED", "message": "Use a valid internal key."}})
 		return
 	}
 	f, message := validate(c)
 	if message != "" {
+		h.Logger.WarnContext(ctx, "audit events validation failed", "status", http.StatusBadRequest, "reason", message)
 		c.JSON(http.StatusBadRequest, gin.H{"error": gin.H{"code": "INVALID_REQUEST", "message": message}})
 		return
 	}
@@ -148,7 +150,7 @@ func (h Handler) Get(c *gin.Context) {
 		return
 	}
 	if err != nil {
-		h.Logger.ErrorContext(ctx, "audit events query failed")
+		h.Logger.ErrorContext(ctx, "audit events query failed", "error", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": gin.H{"code": "INTERNAL_ERROR", "message": "The audit events could not be loaded."}})
 		return
 	}

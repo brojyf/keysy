@@ -1,6 +1,7 @@
 package events
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -16,6 +17,50 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 )
+
+func TestErrorLogging(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	const email = "private@example.com"
+	const key = "configured-secret"
+	const wrongKey = "sent-secret"
+	base := "/v0/orgs/" + uuid.NewString() + "/events?actor=" + email
+	for _, tc := range []struct {
+		name, configured, sent, path, level, message, attribute, value string
+		status                                                         int
+		err                                                            error
+	}{
+		{"missing key", key, "", base, "WARN", "audit events unauthorized", "reason", "invalid internal key", 401, nil},
+		{"wrong key", key, wrongKey, base, "WARN", "audit events unauthorized", "reason", "invalid internal key", 401, nil},
+		{"empty configured key", "", wrongKey, base, "WARN", "audit events unauthorized", "reason", "invalid internal key", 401, nil},
+		{"validation", key, key, base + "&action=invalid", "WARN", "audit events validation failed", "reason", "Use a valid action.", 400, nil},
+		{"query", key, key, base, "ERROR", "audit events query failed", "error", "database unavailable", 500, errors.New("database unavailable")},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var logs bytes.Buffer
+			r := gin.New()
+			r.GET("/v0/orgs/:orgId/events", (Handler{Store: &fakeStore{err: tc.err}, Logger: slog.New(slog.NewJSONHandler(&logs, nil)), Key: tc.configured}).Get)
+			req := httptest.NewRequest("GET", tc.path, nil)
+			req.Header.Set("X-Internal-Key", tc.sent)
+			w := httptest.NewRecorder()
+			r.ServeHTTP(w, req)
+			var entry map[string]any
+			if err := json.Unmarshal(logs.Bytes(), &entry); err != nil {
+				t.Fatalf("log=%q: %v", logs.String(), err)
+			}
+			if w.Code != tc.status || entry["level"] != tc.level || entry["msg"] != tc.message || entry[tc.attribute] != tc.value {
+				t.Fatalf("status=%d log=%s", w.Code, logs.String())
+			}
+			if tc.status != 500 && entry["status"] != float64(tc.status) {
+				t.Fatalf("missing status: %s", logs.String())
+			}
+			for _, secret := range []string{email, key, wrongKey} {
+				if strings.Contains(logs.String(), secret) {
+					t.Fatalf("private value in log: %s", logs.String())
+				}
+			}
+		})
+	}
+}
 
 type fakeStore struct {
 	page   store.EventPage

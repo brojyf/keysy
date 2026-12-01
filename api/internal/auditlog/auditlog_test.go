@@ -1,11 +1,13 @@
 package auditlog
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -193,13 +195,58 @@ func TestInMemoryAuditClient(t *testing.T) {
 
 func TestCanceledDuringAuditRequest(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
+	var logs bytes.Buffer
 	client := &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
 		cancel()
 		<-r.Context().Done()
 		return nil, r.Context().Err()
 	})}
-	w := request(Handler{Roles: fakeRoles{role: "owner"}, AuditURL: "http://audit", Client: client}, "/v0/orgs/"+testOrg+"/audit-log", "", ctx)
-	if w.Body.Len() != 0 {
-		t.Fatalf("canceled request wrote %s", w.Body.String())
+	w := request(Handler{Roles: fakeRoles{role: "owner"}, AuditURL: "http://audit", Client: client, Logger: slog.New(slog.NewJSONHandler(&logs, nil))}, "/v0/orgs/"+testOrg+"/audit-log", "", ctx)
+	if w.Body.Len() != 0 || logs.Len() != 0 {
+		t.Fatalf("canceled request wrote body=%s log=%s", w.Body.String(), logs.String())
+	}
+}
+
+func TestErrorLogging(t *testing.T) {
+	const email = "private@example.com"
+	const key = "internal-secret"
+	target := "/v0/orgs/" + testOrg + "/audit-log?actor=" + url.QueryEscape(email)
+	for _, tc := range []struct {
+		name, message, cause string
+		roles                fakeRoles
+		transport            roundTripFunc
+		status               int
+	}{
+		{"role", "audit role lookup failed", "database unavailable", fakeRoles{err: errors.New("database unavailable")}, nil, 500},
+		{"transport", "audit service request failed", "transport unavailable", fakeRoles{role: "owner"}, func(*http.Request) (*http.Response, error) { return nil, errors.New("transport unavailable") }, 503},
+		{"status", "audit service request failed", "audit returned status 401", fakeRoles{role: "owner"}, func(*http.Request) (*http.Response, error) {
+			return &http.Response{StatusCode: 401, Body: io.NopCloser(strings.NewReader("")), Header: make(http.Header)}, nil
+		}, 503},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var logs bytes.Buffer
+			h := Handler{Roles: tc.roles, AuditURL: "http://audit", AuditKey: key, Logger: slog.New(slog.NewJSONHandler(&logs, nil))}
+			if tc.transport != nil {
+				h.Client = &http.Client{Transport: tc.transport}
+			}
+			w := request(h, target, "", nil)
+			var entry map[string]any
+			if err := json.Unmarshal(logs.Bytes(), &entry); err != nil {
+				t.Fatalf("log=%q: %v", logs.String(), err)
+			}
+			if w.Code != tc.status || entry["level"] != "ERROR" || entry["msg"] != tc.message || entry["error"] != tc.cause {
+				t.Fatalf("status=%d log=%s", w.Code, logs.String())
+			}
+			if strings.Contains(logs.String(), email) || strings.Contains(logs.String(), key) || strings.Contains(logs.String(), url.QueryEscape(email)) {
+				t.Fatalf("private value in log: %s", logs.String())
+			}
+		})
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	var logs bytes.Buffer
+	w := request(Handler{Roles: fakeRoles{err: errors.New("failed")}, Logger: slog.New(slog.NewJSONHandler(&logs, nil))}, target, "", ctx)
+	if w.Body.Len() != 0 || logs.Len() != 0 {
+		t.Fatalf("body=%s log=%s", w.Body.String(), logs.String())
 	}
 }
