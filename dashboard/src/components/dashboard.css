@@ -92,6 +92,12 @@
   color: var(--color-accent);
 }
 
+/* Figma Agent button State=Selected: the gradient Spark replaces the outline circle while the panel is open. */
+.topbar .icon-button-round[aria-expanded='true'] {
+  border-color: transparent;
+  background: none;
+}
+
 .topbar-org:hover,
 .topbar-search:hover {
   background: var(--color-soft);
