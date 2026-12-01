@@ -36,6 +36,8 @@ test('Audit log shows the empty table and search', async () => {
 
 test('Audit log skeleton shows four columns', async () => {
   await act(() => root.render(<LoadingSkeleton pathname="/audit-log" />))
+  const search = container.querySelector<HTMLElement>('.skeleton-audit-search')!
+  expect([search.style.width, search.style.height]).toEqual(['624px', '32px'])
   const header = container.querySelector('.skeleton-table-header')!
   expect(header.children).toHaveLength(4)
   expect(header.getAttribute('style')).toContain('minmax(0, 140fr) minmax(0, 244fr) minmax(0, 240fr) minmax(0, 454fr)')
