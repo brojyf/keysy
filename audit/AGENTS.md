@@ -5,7 +5,7 @@
 
 Required environment variables are `KAFKA_BROKERS`, `AUDIT_KAFKA_USERNAME`,
 `AUDIT_KAFKA_PASSWORD`, `KAFKA_CA_FILE`, `AUDIT_DATABASE_URL`, and `AUDIT_INTERNAL_KEY`.
-`PORT` and `OTEL_EXPORTER_OTLP_ENDPOINT` are optional.
+`PORT`, `HOST`, and `OTEL_EXPORTER_OTLP_ENDPOINT` are optional. An empty `HOST` listens on all interfaces; Fly sets loopback in `deploy/s6/audit/run`.
 
 The service retries database errors forever and commits offsets after processing.
 `org_deleted` deletes the org's audit rows and records it in `deleted_orgs`.
