@@ -242,7 +242,7 @@
   .audit-log-time[data-tooltip]::after { scale: 1; }
 }
 
-/* Matches the stroke of the logo slash (Geist 18px: 500 → 1.75px, dark 460 → 1.6px). */
+/* Matches the logo slash stroke: Geist 18px weight 500, measured perpendicular to the stroke. */
 .topbar-divider {
   width: 1.75px;
   height: 16px;
@@ -250,8 +250,6 @@
   border: 0;
   background: var(--color-line-strong);
 }
-
-.dark .topbar-divider { width: 1.6px; }
 
 .dashboard-content {
   flex: 1;
