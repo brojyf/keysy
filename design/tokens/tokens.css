@@ -18,6 +18,8 @@
   --color-menu: #ffffff;
   --color-menu-soft: #f0f1f3;
   --color-menu-line: #e3e4e6;
+  --color-tooltip: #1b1c1e;
+  --color-on-tooltip: #ffffff;
   --color-danger: #b3261e;
   --color-danger-bg: #fce8e6;
   --color-danger-ring: #b3261e73;
@@ -109,6 +111,8 @@
   --color-menu: #313131;
   --color-menu-soft: #3d3d3d;
   --color-menu-line: #414141;
+  --color-tooltip: #ededee;
+  --color-on-tooltip: #1b1b1b;
   --color-danger: #ff6467;
   --color-danger-bg: #392424;
   --color-danger-ring: #ff646773;
