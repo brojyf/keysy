@@ -368,7 +368,7 @@ sys.exit(subprocess.run([os.environ["REAL_CURL"], *args]).returncode)
         result = self.run_step()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual([path for path, _ in self.requests], [
-            "/signin", "/assets/app.css?deploy=123.2", "/assets/app.js?deploy=123.2",
+            "/signin", "/assets/app.css?deploy=123.2.1", "/assets/app.js?deploy=123.2.1",
         ])
         for _, headers in self.requests:
             self.assertEqual(headers.get("CF-Access-Client-Id"), "test-client-id")
@@ -410,6 +410,7 @@ sys.exit(subprocess.run([os.environ["REAL_CURL"], *args]).returncode)
         result = self.run_step()
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("/assets/app.css", result.stdout + result.stderr)
+        self.assertEqual(len([path for path, _ in self.requests if path.startswith("/assets/")]), 12)
 
     # An edge can still serve the previous version for a few seconds after deploy.
     def test_asset_check_retries_until_the_new_version_propagates(self):
@@ -417,8 +418,8 @@ sys.exit(subprocess.run([os.environ["REAL_CURL"], *args]).returncode)
         result = self.run_step()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual([path for path, _ in self.requests], [
-            "/signin", "/assets/app.css?deploy=123.2", "/assets/app.css?deploy=123.2",
-            "/assets/app.css?deploy=123.2", "/assets/app.js?deploy=123.2",
+            "/signin", "/assets/app.css?deploy=123.2.1", "/assets/app.css?deploy=123.2.2",
+            "/assets/app.css?deploy=123.2.3", "/assets/app.js?deploy=123.2.1",
         ])
 
     def test_page_without_assets_fails(self):
