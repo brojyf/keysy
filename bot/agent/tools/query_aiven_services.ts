@@ -9,7 +9,7 @@ type AivenService = {
   plan: string;
   state: string;
   node_states: { name: string; role?: string; state: string }[];
-  maintenance: { enabled: boolean; dow: string; time: string; updates: { description: string; start_at: string | null }[] };
+  maintenance: { enabled: boolean; dow: string; time: string; updates: { description: string; start_at?: string | null }[] };
 };
 type AivenMetric = { hints: { title: string }; data: { cols: { label: string }[]; rows: unknown[][] } };
 type Point = { time: string; value: number };
@@ -24,8 +24,8 @@ Output:
 - checkedAt: the UTC time of the check.
 - state: RUNNING is healthy. Other values: REBUILDING, REBALANCING, POWEROFF.
 - nodes: the state of each node.
-- maintenance: the weekly maintenance window in UTC, and the pending updates. A node can restart when an update is applied. enabled false means automatic maintenance is off. startAt is the scheduled time of an update, or null when Aiven has not scheduled it; then it is applied in a later window.
-- metrics: for each metric and node, the latest value, the max with its UTC time, the min, and the average over the period. Units are in the title. Aiven samples every 30 seconds for hour, 1 minute for day, and 5 minutes for week. A spike between samples does not show, so call the max the highest sample, not the peak.
+- maintenance: the weekly maintenance window in UTC, and the pending updates. A node can restart when an update is applied. enabled false means automatic maintenance is off. startAt is the scheduled time of an update, or null when Aiven gives no scheduled time.
+- metrics: for each metric and node, the latest value, the max with its UTC time, the min, and the average over the period. Units are in the title. The max is the highest returned sample. A short spike may not show in the samples, so do not call the max the peak.
 - metricsError: set when the metrics request failed. Then metrics is null, and the state is still valid.
 
 It does not show connections, locks, queries, or Kafka records.`,
@@ -73,7 +73,7 @@ It does not show connections, locks, queries, or Kafka records.`,
         enabled: s.maintenance.enabled,
         day: s.maintenance.dow,
         timeUtc: s.maintenance.time,
-        pendingUpdates: s.maintenance.updates.map((update) => ({ description: update.description, startAt: update.start_at })),
+        pendingUpdates: s.maintenance.updates.map((update) => ({ description: update.description, startAt: update.start_at ?? null })),
       },
       metrics:
         metricsResult.status === "fulfilled"

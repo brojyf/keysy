@@ -112,6 +112,24 @@ test("keeps the service state when the metrics request fails", async () => {
   expect(output.metricsError).toBe("Aiven API returned HTTP 503: Service unavailable");
 });
 
+test("returns a null startAt when Aiven omits start_at", async () => {
+  process.env.AIVEN_TOKEN = "aiven_token";
+  const maintenance = { dow: "friday", time: "17:47:35", enabled: false, updates: [{ description: "Fix Kafka ACLs" }] };
+  globalThis.fetch = (async (url: string | URL | Request) =>
+    Response.json(
+      String(url).endsWith("/metrics") ? metricsBody : { service: { ...serviceBody.service, maintenance } },
+    )) as unknown as typeof fetch;
+
+  const output = (await execute({ service: "keysy-kafka", period: "hour" }, ctx)) as Record<string, unknown>;
+
+  expect(output.maintenance).toEqual({
+    enabled: false,
+    day: "friday",
+    timeUtc: "17:47:35",
+    pendingUpdates: [{ description: "Fix Kafka ACLs", startAt: null }],
+  });
+});
+
 test("passes the Aiven error message to the model", async () => {
   process.env.AIVEN_TOKEN = "wrong";
   globalThis.fetch = (async () =>
