@@ -15,7 +15,7 @@ Use it to answer whether emails are stuck.
 
 Output:
 - checkedAt: the UTC time of the check.
-- partitions: for each partition, earliestOffset (the first record Kafka still keeps; older records were deleted), committedOffset (the next record keysy-notify will read; null if keysy-notify never committed), endOffset (the offset after the last record), and lag (records that keysy-notify has not read yet, counted from earliestOffset when committedOffset is null or below it, because keysy-notify then starts at earliestOffset).
+- partitions: one entry for every partition of the topic, from the topic metadata. For each partition, earliestOffset (the first record Kafka still keeps; older records were deleted), committedOffset (the next record keysy-notify will read; null if keysy-notify never committed), endOffset (the offset after the last record), and lag (records that keysy-notify has not read yet, counted from earliestOffset when committedOffset is null or below it, because keysy-notify then starts at earliestOffset).
 - totalLag: the sum of lag over all partitions.
 
 How to read it:
