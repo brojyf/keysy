@@ -9,7 +9,7 @@ type AivenService = {
   plan: string;
   state: string;
   node_states: { name: string; role?: string; state: string }[];
-  maintenance: { dow: string; time: string; updates: { description: string }[] };
+  maintenance: { enabled: boolean; dow: string; time: string; updates: { description: string; start_at: string | null }[] };
 };
 type AivenMetric = { hints: { title: string }; data: { cols: { label: string }[]; rows: unknown[][] } };
 type Point = { time: string; value: number };
@@ -24,8 +24,9 @@ Output:
 - checkedAt: the UTC time of the check.
 - state: RUNNING is healthy. Other values: REBUILDING, REBALANCING, POWEROFF.
 - nodes: the state of each node.
-- maintenance: the weekly maintenance window in UTC, and the updates that Aiven will apply in it. A node can restart in this window.
-- metrics: for each metric and node, the latest value, the max with its UTC time, the min, and the average over the period. Units are in the title.
+- maintenance: the weekly maintenance window in UTC, and the pending updates. A node can restart when an update is applied. enabled false means automatic maintenance is off. startAt is the scheduled time of an update, or null when Aiven has not scheduled it; then it is applied in a later window.
+- metrics: for each metric and node, the latest value, the max with its UTC time, the min, and the average over the period. Units are in the title. Aiven samples every 30 seconds for hour, 1 minute for day, and 5 minutes for week. A spike between samples does not show, so call the max the highest sample, not the peak.
+- metricsError: set when the metrics request failed. Then metrics is null, and the state is still valid.
 
 It does not show connections, locks, queries, or Kafka records.`,
   inputSchema: z.object({
@@ -50,16 +51,17 @@ It does not show connections, locks, queries, or Kafka records.`,
       return body;
     };
 
-    const [serviceBody, metricsBody] = await Promise.all([
+    const [serviceResult, metricsResult] = await Promise.allSettled([
       request<{ service: AivenService }>(`${serviceUrl}/${service}`),
       request<{ metrics: Record<string, AivenMetric> }>(`${serviceUrl}/${service}/metrics`, {
         method: "POST",
         body: JSON.stringify({ period }),
       }),
     ]);
+    if (serviceResult.status === "rejected") throw serviceResult.reason;
 
     // Pick fields one by one: the service response also carries connection URIs and user credentials.
-    const s = serviceBody.service;
+    const s = serviceResult.value.service;
     return {
       checkedAt: new Date().toISOString(),
       service: s.service_name,
@@ -68,16 +70,21 @@ It does not show connections, locks, queries, or Kafka records.`,
       state: s.state,
       nodes: s.node_states.map(({ name, role, state }) => ({ name, role, state })),
       maintenance: {
+        enabled: s.maintenance.enabled,
         day: s.maintenance.dow,
         timeUtc: s.maintenance.time,
-        pendingUpdates: s.maintenance.updates.map((update) => update.description),
+        pendingUpdates: s.maintenance.updates.map((update) => ({ description: update.description, startAt: update.start_at })),
       },
-      metrics: Object.fromEntries(
-        Object.entries(metricsBody.metrics).map(([name, metric]) => [
-          name,
-          { title: metric.hints.title, nodes: summarizeNodes(metric) },
-        ]),
-      ),
+      metrics:
+        metricsResult.status === "fulfilled"
+          ? Object.fromEntries(
+              Object.entries(metricsResult.value.metrics).map(([name, metric]) => [
+                name,
+                { title: metric.hints.title, nodes: summarizeNodes(metric) },
+              ]),
+            )
+          : null,
+      ...(metricsResult.status === "rejected" && { metricsError: (metricsResult.reason as Error).message }),
     };
   },
 });

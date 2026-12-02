@@ -21,7 +21,7 @@ const serviceBody = {
     plan: "free-1-1gb",
     state: "RUNNING",
     node_states: [{ name: "keysy-audit-1", role: "master", state: "running", availability_zone: "sfo3" }],
-    maintenance: { dow: "monday", time: "02:38:22", enabled: true, updates: [{ description: "Upgrade PostgreSQL" }] },
+    maintenance: { dow: "monday", time: "02:38:22", enabled: true, updates: [{ description: "Upgrade PostgreSQL", start_at: "2026-12-07T02:38:22Z" }] },
     service_uri: "postgres://avnadmin:secret@host:1/defaultdb",
     users: [{ username: "avnadmin", password: "secret" }],
   },
@@ -75,7 +75,12 @@ test("returns the state and a summary of each metric per node, without credentia
     plan: "free-1-1gb",
     state: "RUNNING",
     nodes: [{ name: "keysy-audit-1", role: "master", state: "running" }],
-    maintenance: { day: "monday", timeUtc: "02:38:22", pendingUpdates: ["Upgrade PostgreSQL"] },
+    maintenance: {
+      enabled: true,
+      day: "monday",
+      timeUtc: "02:38:22",
+      pendingUpdates: [{ description: "Upgrade PostgreSQL", startAt: "2026-12-07T02:38:22Z" }],
+    },
     metrics: {
       mem_usage: {
         title: "Memory usage %",
@@ -91,6 +96,20 @@ test("returns the state and a summary of each metric per node, without credentia
     },
   });
   expect(JSON.stringify(output)).not.toContain("secret");
+});
+
+test("keeps the service state when the metrics request fails", async () => {
+  process.env.AIVEN_TOKEN = "aiven_token";
+  globalThis.fetch = (async (url: string | URL | Request) =>
+    String(url).endsWith("/metrics")
+      ? Response.json({ message: "Service unavailable" }, { status: 503 })
+      : Response.json({ service: { ...serviceBody.service, state: "POWEROFF" } })) as unknown as typeof fetch;
+
+  const output = (await execute({ service: "keysy-audit", period: "hour" }, ctx)) as Record<string, unknown>;
+
+  expect(output.state).toBe("POWEROFF");
+  expect(output.metrics).toBeNull();
+  expect(output.metricsError).toBe("Aiven API returned HTTP 503: Service unavailable");
 });
 
 test("passes the Aiven error message to the model", async () => {
