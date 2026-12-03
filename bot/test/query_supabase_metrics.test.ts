@@ -20,7 +20,9 @@ const connections = `sum(connection_stats_connection_count${selector})`;
 const clientsWaiting = `sum(pgbouncer_pools_client_waiting_connections${selector})`;
 const metricsTimeSeconds = 1795817780;
 const timeQuery = `last_over_time(node_time_seconds${selector}[1h])`;
-const coverage = (window: string) => `count_over_time(node_time_seconds${selector}[${window}:1m])`;
+const samples = (metric: string, window = "1h") => `max(count_over_time(${metric}${selector}[${window}]))`;
+const peakMetrics = ["node_cpu_seconds_total", "node_memory_MemAvailable_bytes", "node_memory_MemTotal_bytes", "connection_stats_connection_count", "pgbouncer_pools_client_waiting_connections"];
+const allPeakSamples = (count: number, window = "1h") => peakMetrics.map((metric): [string, ReturnType<typeof sample>[]] => [samples(metric, window), [sample(count)]]);
 
 // Run every test 60 seconds after the node time, so the metrics are fresh.
 beforeEach(() => setSystemTime(new Date((metricsTimeSeconds + 60) * 1000)));
@@ -73,7 +75,7 @@ test("queries the production project in Grafana with basic auth and returns the 
     [`pg_up${selector}`, [sample(1)]],
     [`pgbouncer_up${selector}`, [sample(1)]],
     [timeQuery, [sample(metricsTimeSeconds)]],
-    [coverage("1h"), [sample(60)]],
+    ...allPeakSamples(60),
     [`max_over_time((${cpuBusy})[1h:1m])`, [sample(42.16)]],
     [`max_over_time((${memoryUsed})[1h:1m])`, [sample(58.94)]],
     [`max_over_time((${connections})[1h:1m])`, [sample(12)]],
@@ -111,12 +113,10 @@ test("queries the production project in Grafana with basic auth and returns the 
     peaks: {
       window: "1h",
       windowMinutes: 60,
-      coveredMinutes: 60,
-      complete: true,
-      cpuBusyPercent: 42.2,
-      memoryUsedPercent: 58.9,
-      connections: 12,
-      pgbouncerClientsWaiting: 2,
+      cpuBusyPercent: { value: 42.2, coveredMinutes: 60, complete: true },
+      memoryUsedPercent: { value: 58.9, coveredMinutes: 60, complete: true },
+      connections: { value: 12, coveredMinutes: 60, complete: true },
+      pgbouncerClientsWaiting: { value: 2, coveredMinutes: 60, complete: true },
     },
   });
 
@@ -140,12 +140,10 @@ test("uses the selected peak window in all four peak queries", async () => {
     peaks: {
       window: "6h",
       windowMinutes: 360,
-      coveredMinutes: null,
-      complete: null,
-      cpuBusyPercent: null,
-      memoryUsedPercent: null,
-      connections: null,
-      pgbouncerClientsWaiting: null,
+      cpuBusyPercent: { value: null, coveredMinutes: null, complete: null },
+      memoryUsedPercent: { value: null, coveredMinutes: null, complete: null },
+      connections: { value: null, coveredMinutes: null, complete: null },
+      pgbouncerClientsWaiting: { value: null, coveredMinutes: null, complete: null },
     },
   });
   const peaks = fetchMock.mock.calls
@@ -194,17 +192,24 @@ test("keeps the successful metrics and reports the errors when some queries fail
       case `pg_up${selector}`: return vector([sample(1)]);
       case `pgbouncer_up${selector}`: return new Response("unavailable", { status: 503 });
       case `max_over_time((${cpuBusy})[1h:1m])`: return new Response("unavailable", { status: 503 });
-      case `max_over_time((${memoryUsed})[1h:1m])`: return vector([sample(58.94)]);
+      case `max_over_time((${memoryUsed})[1h:1m])`: return new Response("unavailable", { status: 503 });
+      case `max_over_time((${connections})[1h:1m])`: return vector([sample(12)]);
       default: return vector();
     }
   });
 
-  await expect(execute({ window: "1h" }, ctx)).resolves.toMatchObject({
+  const output = await execute({ window: "1h" }, ctx) as { errors: string[] };
+  expect(output).toMatchObject({
     databaseUp: true,
     poolerUp: null,
-    peaks: { cpuBusyPercent: null, memoryUsedPercent: 58.9 },
-    errors: ["Grafana Prometheus returned HTTP 503"],
+    peaks: { cpuBusyPercent: { value: null }, memoryUsedPercent: { value: null }, connections: { value: 12 } },
   });
+  expect(output.errors).toHaveLength(3);
+  expect(output.errors).toEqual(expect.arrayContaining([
+    "poolerUp: Grafana Prometheus returned HTTP 503",
+    "peaks.cpuBusyPercent: Grafana Prometheus returned HTTP 503",
+    "peaks.memoryUsedPercent: Grafana Prometheus returned HTTP 503",
+  ]));
 });
 
 test("omits errors when all queries succeed", async () => {
@@ -221,7 +226,7 @@ test("returns unknown current metrics when the data is older than 5 minutes", as
       case `pgbouncer_up${selector}`: return vector([sample(1)]);
       case `node_load1${selector}`: return vector([sample(0.1)]);
       case `max_over_time((${connections})[1h:1m])`: return vector([sample(12)]);
-      case coverage("1h"): return vector([sample(60)]);
+      case samples("connection_stats_connection_count"): return vector([sample(60)]);
       default: return vector();
     }
   });
@@ -241,12 +246,10 @@ test("returns unknown current metrics when the data is older than 5 minutes", as
     peaks: {
       window: "1h",
       windowMinutes: 60,
-      coveredMinutes: 60,
-      complete: true,
-      cpuBusyPercent: null,
-      memoryUsedPercent: null,
-      connections: 12,
-      pgbouncerClientsWaiting: null,
+      cpuBusyPercent: { value: null, coveredMinutes: null, complete: null },
+      memoryUsedPercent: { value: null, coveredMinutes: null, complete: null },
+      connections: { value: 12, coveredMinutes: 60, complete: true },
+      pgbouncerClientsWaiting: { value: null, coveredMinutes: null, complete: null },
     },
   });
 });
@@ -286,16 +289,47 @@ test("reports the last node time when the collector stopped more than 5 minutes 
 
 test.each([
   ["1h", 60, 60, true],
-  ["1h", 60, 55, true],
-  ["1h", 60, 54, false],
-  ["24h", 1440, 61, false],
-  ["24h", 1440, 1440, true],
+  ["1h", 60, 58, true],
+  ["1h", 60, 57, false],
+  ["24h", 1440, 1437, false],
+  ["24h", 1440, 1438, true],
   ["24h", 1440, 1441, true],
-] as const)("flags the %s peaks as complete only with enough data (%d minutes window, %d covered)", async (window, windowMinutes, covered, complete) => {
-  mockQueries((query) => query === coverage(window) ? vector([sample(covered)]) : vector());
+] as const)("flags the %s peaks as complete only with enough samples (%d minutes window, %d covered)", async (window, windowMinutes, covered, complete) => {
+  mockQueries((query) => {
+    const count = allPeakSamples(covered, window).find(([expression]) => expression === query);
+    return count ? vector(count[1]) : vector();
+  });
+  const peak = { value: null, coveredMinutes: Math.min(covered, windowMinutes), complete };
 
   await expect(execute({ window }, ctx)).resolves.toMatchObject({
-    peaks: { window, windowMinutes, coveredMinutes: Math.min(covered, windowMinutes), complete },
+    peaks: {
+      window,
+      windowMinutes,
+      cpuBusyPercent: peak,
+      memoryUsedPercent: peak,
+      connections: peak,
+      pgbouncerClientsWaiting: peak,
+    },
+  });
+});
+
+test("flags only the peak whose own metric has missing samples", async () => {
+  mockQueries((query) => {
+    switch (query) {
+      case timeQuery: return vector([sample(metricsTimeSeconds)]);
+      case samples("connection_stats_connection_count"): return vector([sample(30)]);
+      case samples("node_memory_MemTotal_bytes"): return vector([sample(40)]);
+      default: return peakMetrics.some((metric) => query === samples(metric)) ? vector([sample(60)]) : vector();
+    }
+  });
+
+  await expect(execute({ window: "1h" }, ctx)).resolves.toMatchObject({
+    peaks: {
+      cpuBusyPercent: { coveredMinutes: 60, complete: true },
+      memoryUsedPercent: { coveredMinutes: 40, complete: false },
+      connections: { coveredMinutes: 30, complete: false },
+      pgbouncerClientsWaiting: { coveredMinutes: 60, complete: true },
+    },
   });
 });
 

@@ -10,9 +10,12 @@ const bytesPerGiB = 1024 ** 3;
 // Prometheus keeps the last sample of a series for 5 minutes, so data older than this is not current.
 const maxDataAgeMinutes = 5;
 const windowMinutes = { "1h": 60, "6h": 360, "24h": 1440 };
+// Grafana scrapes once a minute, so allow a little scrape jitter before a peak counts as partial.
+const allowedMissingMinutes = 2;
 
 type Labels = Record<string, string | undefined>;
 type Sample = { metric: Labels; value: number | null };
+type Peak = { value: number | null; coveredMinutes: number | null; complete: boolean | null };
 type PrometheusResponse =
   | { status: "success"; data: { result: { metric: Labels; value: [number, string] }[] } }
   | { status: "error"; errorType: string; error: string };
@@ -58,8 +61,8 @@ Output fields:
 - databaseSizeMiB: size of the postgres database in MiB.
 - connections: database-side connection counts, limit, percent used, and counts by user.
 - pooler: pooled client counts by user and mode, and the number of PgBouncer clients that wait.
-- peaks: the highest CPU busy percent, memory used percent, connection count, and PgBouncer waiting client count over window. windowMinutes is the window length. coveredMinutes is the number of minutes that have data. When complete is false, the peaks cover only coveredMinutes. Say so.
-- errors: the error of each failed query. The measurements of the failed queries are null. Report the errors.
+- peaks: the highest CPU busy percent, memory used percent, connection count, and PgBouncer waiting client count over window. windowMinutes is the window length. Each peak has its own value, coveredMinutes (the number of minutes that have data for that metric), and complete. When complete is false, that peak covers only its coveredMinutes. Say so.
+- errors: one line for each failed query, in the form "field: error". The field is the output field that the failed query fills. That field is null. Other null fields have no data, not a failed query. Report the errors.
 - A null value means the measurement is unavailable.
 
 How to read it:
@@ -81,8 +84,10 @@ How to read it:
     const errors: string[] = [];
     let queryCount = 0;
     let failedCount = 0;
+    let firstFailure = "";
     // A failed query returns no samples, so one failure keeps the other measurements.
-    const query = async (expression: string): Promise<Sample[]> => {
+    // The field names the output field that the query fills.
+    const query = async (field: string, expression: string): Promise<Sample[]> => {
       queryCount++;
       const url = new URL(prometheusQueryUrl);
       url.searchParams.set("query", expression);
@@ -101,12 +106,27 @@ How to read it:
       } catch (error) {
         failedCount++;
         const message = (error instanceof Error ? error.message : String(error)).replaceAll(token, "[redacted]");
-        if (!errors.includes(message)) errors.push(message);
+        firstFailure ||= message;
+        const fieldError = `${field}: ${message}`;
+        if (!errors.includes(fieldError)) errors.push(fieldError);
         return [];
       }
     };
-    const value = async (expression: string) => (await query(expression))[0]?.value ?? null;
-    const peak = (expression: string) => value(`max_over_time((${expression})[${window}:1m])`);
+    const value = async (field: string, expression: string) => (await query(field, expression))[0]?.value ?? null;
+    // The coverage counts the raw samples of each metric. A subquery would count steps that reuse the last sample.
+    const peak = async (field: string, expression: string, decimals: number, metrics: string[]): Promise<Peak> => {
+      const [peakValue, ...sampleCounts] = await Promise.all([
+        value(field, `max_over_time((${expression})[${window}:1m])`),
+        ...metrics.map((metric) => value(field, `max(count_over_time(${metric}[${window}]))`)),
+      ]);
+      const covered = sampleCounts.includes(null) ? null : Math.min(...(sampleCounts as number[]));
+      const coveredMinutes = covered === null ? null : Math.min(covered, windowMinutes[window]);
+      return {
+        value: round(peakValue, decimals),
+        coveredMinutes,
+        complete: coveredMinutes === null ? null : coveredMinutes >= windowMinutes[window] - allowedMissingMinutes,
+      };
+    };
 
     const cpuRate = (matchers = "") => `sum(rate(${selector("node_cpu_seconds_total", matchers)}[5m]))`;
     const cpuTotal = cpuRate();
@@ -122,37 +142,36 @@ How to read it:
       memoryTotal, memoryAvailable, swapTotal, swapFree,
       sizeSamples, availableSamples, databaseSize,
       connectionSamples, max, supavisorSamples, pgbouncerClientsWaiting,
-      peakCpuBusy, peakMemoryUsed, peakConnections, peakClientsWaiting, coveredSamples,
+      peakCpuBusy, peakMemoryUsed, peakConnections, peakClientsWaiting,
     ] = await Promise.all([
       // An instant query returns nothing after 5 minutes without data, so read the last sample in the window.
-      value(`last_over_time(${selector("node_time_seconds")}[${window}])`),
-      value(selector("pg_up")),
-      value(selector("pgbouncer_up")),
-      value(`count(count by (cpu) (${selector("node_cpu_seconds_total")}))`),
-      value(cpuBusy),
-      value(`100 * ${cpuRate(",mode=\"iowait\"")} / ${cpuTotal}`),
-      value(`100 * ${cpuRate(",mode=\"steal\"")} / ${cpuTotal}`),
-      value(selector("node_load1")),
-      value(selector("node_load5")),
-      value(selector("node_load15")),
-      value(memTotal),
-      value(memAvailable),
-      value(selector("node_memory_SwapTotal_bytes")),
-      value(selector("node_memory_SwapFree_bytes")),
-      query(selector("node_filesystem_size_bytes")),
-      query(selector("node_filesystem_avail_bytes")),
-      value(selector("pg_database_size_bytes", ",datname=\"postgres\"")),
-      query(`sum by (username) (${connectionCount})`),
-      value(selector("max_connections_connection_count")),
-      query(`sum by (user, mode) (${selector("supavisor_connections_active")})`),
-      value(clientsWaiting),
-      peak(cpuBusy),
-      peak(`100 * (1 - ${memAvailable} / ${memTotal})`),
-      peak(`sum(${connectionCount})`),
-      peak(clientsWaiting),
-      value(`count_over_time(${selector("node_time_seconds")}[${window}:1m])`),
+      value("metricsAt", `last_over_time(${selector("node_time_seconds")}[${window}])`),
+      value("databaseUp", selector("pg_up")),
+      value("poolerUp", selector("pgbouncer_up")),
+      value("cpu.cores", `count(count by (cpu) (${selector("node_cpu_seconds_total")}))`),
+      value("cpu.busyPercent", cpuBusy),
+      value("cpu.iowaitPercent", `100 * ${cpuRate(",mode=\"iowait\"")} / ${cpuTotal}`),
+      value("cpu.stealPercent", `100 * ${cpuRate(",mode=\"steal\"")} / ${cpuTotal}`),
+      value("cpu.load1", selector("node_load1")),
+      value("cpu.load5", selector("node_load5")),
+      value("cpu.load15", selector("node_load15")),
+      value("memory.totalMiB", memTotal),
+      value("memory.availableMiB", memAvailable),
+      value("memory.swapTotalMiB", selector("node_memory_SwapTotal_bytes")),
+      value("memory.swapUsedMiB", selector("node_memory_SwapFree_bytes")),
+      query("disks", selector("node_filesystem_size_bytes")),
+      query("disks", selector("node_filesystem_avail_bytes")),
+      value("databaseSizeMiB", selector("pg_database_size_bytes", ",datname=\"postgres\"")),
+      query("connections.current, connections.byUser", `sum by (username) (${connectionCount})`),
+      value("connections.max", selector("max_connections_connection_count")),
+      query("pooler.supavisorClients", `sum by (user, mode) (${selector("supavisor_connections_active")})`),
+      value("pooler.pgbouncerClientsWaiting", clientsWaiting),
+      peak("peaks.cpuBusyPercent", cpuBusy, 1, [selector("node_cpu_seconds_total")]),
+      peak("peaks.memoryUsedPercent", `100 * (1 - ${memAvailable} / ${memTotal})`, 1, [memAvailable, memTotal]),
+      peak("peaks.connections", `sum(${connectionCount})`, 0, [connectionCount]),
+      peak("peaks.pgbouncerClientsWaiting", clientsWaiting, 0, [selector("pgbouncer_pools_client_waiting_connections")]),
     ]);
-    if (failedCount === queryCount) throw new Error(errors[0]);
+    if (failedCount === queryCount) throw new Error(firstFailure);
 
     const diskSizes = byMountpoint(sizeSamples);
     const diskAvailable = byMountpoint(availableSamples);
@@ -163,7 +182,6 @@ How to read it:
     );
 
     const metricsFresh = metricsTime !== null && Date.now() - metricsTime * 1000 <= maxDataAgeMinutes * 60_000;
-    const coveredMinutes = coveredSamples === null ? null : Math.min(coveredSamples, windowMinutes[window]);
     const currentMetrics = !metricsFresh ? {
       databaseUp: null,
       poolerUp: null,
@@ -226,11 +244,8 @@ How to read it:
       peaks: {
         window,
         windowMinutes: windowMinutes[window],
-        coveredMinutes,
-        // The 5 minute stale lookback can fill the end of a gap, so allow the same amount of missing data.
-        complete: coveredMinutes === null ? null : coveredMinutes >= windowMinutes[window] - maxDataAgeMinutes,
-        cpuBusyPercent: round(peakCpuBusy, 1),
-        memoryUsedPercent: round(peakMemoryUsed, 1),
+        cpuBusyPercent: peakCpuBusy,
+        memoryUsedPercent: peakMemoryUsed,
         connections: peakConnections,
         pgbouncerClientsWaiting: peakClientsWaiting,
       },
