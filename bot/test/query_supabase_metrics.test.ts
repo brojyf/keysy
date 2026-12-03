@@ -1,4 +1,4 @@
-import { afterEach, expect, mock, test } from "bun:test";
+import { afterEach, beforeEach, expect, mock, setSystemTime, test } from "bun:test";
 import querySupabaseMetrics from "../agent/tools/query_supabase_metrics";
 
 type Input = { window: "1h" | "6h" | "24h" };
@@ -18,10 +18,17 @@ const cpuBusy = `100 * (1 - sum(rate(node_cpu_seconds_total{${projectMatcher},mo
 const memoryUsed = `100 * (1 - node_memory_MemAvailable_bytes${selector} / node_memory_MemTotal_bytes${selector})`;
 const connections = `sum(connection_stats_connection_count${selector})`;
 const clientsWaiting = `sum(pgbouncer_pools_client_waiting_connections${selector})`;
+const metricsTimeSeconds = 1795817780;
+const timeQuery = `node_time_seconds${selector}`;
+const coverage = (window: string) => `count_over_time(node_time_seconds${selector}[${window}:1m])`;
+
+// Run every test 60 seconds after the node time, so the metrics are fresh.
+beforeEach(() => setSystemTime(new Date((metricsTimeSeconds + 60) * 1000)));
 
 afterEach(() => {
   globalThis.fetch = originalFetch;
   delete process.env.GRAFANA_TOKEN;
+  setSystemTime();
 });
 
 function sample(value: number | string, metric: Record<string, string> = {}) {
@@ -65,7 +72,8 @@ test("queries the production project in Grafana with basic auth and returns the 
     [clientsWaiting, [sample(0)]],
     [`pg_up${selector}`, [sample(1)]],
     [`pgbouncer_up${selector}`, [sample(1)]],
-    [`node_time_seconds${selector}`, [sample(1795817780)]],
+    [timeQuery, [sample(metricsTimeSeconds)]],
+    [coverage("1h"), [sample(60)]],
     [`max_over_time((${cpuBusy})[1h:1m])`, [sample(42.16)]],
     [`max_over_time((${memoryUsed})[1h:1m])`, [sample(58.94)]],
     [`max_over_time((${connections})[1h:1m])`, [sample(12)]],
@@ -83,6 +91,7 @@ test("queries the production project in Grafana with basic auth and returns the 
 
   expect(output).toEqual({
     metricsAt: "2026-11-27T22:16:20.000Z",
+    metricsFresh: true,
     databaseUp: true,
     poolerUp: true,
     cpu: { cores: 2, busyPercent: 30, iowaitPercent: 10, stealPercent: 5, load1: 0.1, load5: 0.03, load15: 0.01 },
@@ -99,7 +108,16 @@ test("queries the production project in Grafana with basic auth and returns the 
       byUser: [{ user: "other", count: 3 }, { user: "authenticator", count: 2 }, { user: "supabase_admin", count: 2 }],
     },
     pooler: { supavisorClients: [{ user: "keysy_api", mode: "session", count: 1 }], pgbouncerClientsWaiting: 0 },
-    peaks: { window: "1h", cpuBusyPercent: 42.2, memoryUsedPercent: 58.9, connections: 12, pgbouncerClientsWaiting: 2 },
+    peaks: {
+      window: "1h",
+      windowMinutes: 60,
+      coveredMinutes: 60,
+      complete: true,
+      cpuBusyPercent: 42.2,
+      memoryUsedPercent: 58.9,
+      connections: 12,
+      pgbouncerClientsWaiting: 2,
+    },
   });
 
   expect(initialRequestCount).toBe(results.size);
@@ -119,7 +137,16 @@ test("uses the selected peak window in all four peak queries", async () => {
   const input = inputSchema.parse({ window: "6h" });
 
   await expect(execute(input, ctx)).resolves.toMatchObject({
-    peaks: { window: "6h", cpuBusyPercent: null, memoryUsedPercent: null, connections: null, pgbouncerClientsWaiting: null },
+    peaks: {
+      window: "6h",
+      windowMinutes: 360,
+      coveredMinutes: null,
+      complete: null,
+      cpuBusyPercent: null,
+      memoryUsedPercent: null,
+      connections: null,
+      pgbouncerClientsWaiting: null,
+    },
   });
   const peaks = fetchMock.mock.calls
     .map(([url]) => new URL(String(url)).searchParams.get("query")!)
@@ -132,6 +159,7 @@ test("uses the selected peak window in all four peak queries", async () => {
 test("returns null for empty vectors and non-finite samples", async () => {
   mockQueries((query) => {
     switch (query) {
+      case timeQuery: return vector([sample(metricsTimeSeconds)]);
       case `pgbouncer_up${selector}`: return vector([sample(0)]);
       case `node_load1${selector}`: return vector([sample("NaN")]);
       case `node_load5${selector}`: return vector([sample("+Inf")]);
@@ -144,7 +172,7 @@ test("returns null for empty vectors and non-finite samples", async () => {
   });
 
   await expect(execute({ window: "1h" }, ctx)).resolves.toMatchObject({
-    metricsAt: null,
+    metricsFresh: true,
     databaseUp: null,
     poolerUp: false,
     cpu: { load1: null, load5: null, load15: null },
@@ -156,6 +184,106 @@ test("returns null for empty vectors and non-finite samples", async () => {
       byUser: [{ user: "authenticator", count: 2 }, { user: "other", count: null }],
     },
     pooler: { supavisorClients: [], pgbouncerClientsWaiting: null },
+  });
+});
+
+test("keeps the successful metrics and reports the errors when some queries fail", async () => {
+  mockQueries((query) => {
+    switch (query) {
+      case timeQuery: return vector([sample(metricsTimeSeconds)]);
+      case `pg_up${selector}`: return vector([sample(1)]);
+      case `pgbouncer_up${selector}`: return new Response("unavailable", { status: 503 });
+      case `max_over_time((${cpuBusy})[1h:1m])`: return new Response("unavailable", { status: 503 });
+      case `max_over_time((${memoryUsed})[1h:1m])`: return vector([sample(58.94)]);
+      default: return vector();
+    }
+  });
+
+  await expect(execute({ window: "1h" }, ctx)).resolves.toMatchObject({
+    databaseUp: true,
+    poolerUp: null,
+    peaks: { cpuBusyPercent: null, memoryUsedPercent: 58.9 },
+    errors: ["Grafana Prometheus returned HTTP 503"],
+  });
+});
+
+test("omits errors when all queries succeed", async () => {
+  mockQueries(() => vector());
+
+  expect(await execute({ window: "1h" }, ctx)).not.toHaveProperty("errors");
+});
+
+test("returns unknown current metrics when the data is older than 5 minutes", async () => {
+  mockQueries((query) => {
+    switch (query) {
+      case timeQuery: return vector([sample(metricsTimeSeconds)]);
+      case `pg_up${selector}`: return vector([sample(1)]);
+      case `pgbouncer_up${selector}`: return vector([sample(1)]);
+      case `node_load1${selector}`: return vector([sample(0.1)]);
+      case `max_over_time((${connections})[1h:1m])`: return vector([sample(12)]);
+      case coverage("1h"): return vector([sample(60)]);
+      default: return vector();
+    }
+  });
+  setSystemTime(new Date((metricsTimeSeconds + 10 * 60) * 1000));
+
+  await expect(execute({ window: "1h" }, ctx)).resolves.toEqual({
+    metricsAt: "2026-11-27T22:16:20.000Z",
+    metricsFresh: false,
+    databaseUp: null,
+    poolerUp: null,
+    cpu: null,
+    memory: null,
+    disks: null,
+    databaseSizeMiB: null,
+    connections: null,
+    pooler: null,
+    peaks: {
+      window: "1h",
+      windowMinutes: 60,
+      coveredMinutes: 60,
+      complete: true,
+      cpuBusyPercent: null,
+      memoryUsedPercent: null,
+      connections: 12,
+      pgbouncerClientsWaiting: null,
+    },
+  });
+});
+
+test("treats the data as stale at 5 minutes and 1 second, and as fresh at 5 minutes", async () => {
+  mockQueries((query) => query === timeQuery ? vector([sample(metricsTimeSeconds)]) : vector([sample(1)]));
+
+  setSystemTime(new Date((metricsTimeSeconds + 300) * 1000));
+  await expect(execute({ window: "1h" }, ctx)).resolves.toMatchObject({ metricsFresh: true, databaseUp: true });
+
+  setSystemTime(new Date((metricsTimeSeconds + 301) * 1000));
+  await expect(execute({ window: "1h" }, ctx)).resolves.toMatchObject({ metricsFresh: false, databaseUp: null });
+});
+
+test("returns unknown current metrics when the node time is missing", async () => {
+  mockQueries((query) => query === `pg_up${selector}` ? vector([sample(1)]) : vector());
+
+  await expect(execute({ window: "1h" }, ctx)).resolves.toMatchObject({
+    metricsAt: null,
+    metricsFresh: false,
+    databaseUp: null,
+    cpu: null,
+  });
+});
+
+test.each([
+  ["1h", 60, 60, true],
+  ["1h", 60, 55, true],
+  ["1h", 60, 54, false],
+  ["24h", 1440, 61, false],
+  ["24h", 1440, 1440, true],
+  ["24h", 1440, 1441, true],
+] as const)("flags the %s peaks as complete only with enough data (%d minutes window, %d covered)", async (window, windowMinutes, covered, complete) => {
+  mockQueries((query) => query === coverage(window) ? vector([sample(covered)]) : vector());
+
+  await expect(execute({ window }, ctx)).resolves.toMatchObject({
+    peaks: { window, windowMinutes, coveredMinutes: Math.min(covered, windowMinutes), complete },
   });
 });
 

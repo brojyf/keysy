@@ -7,6 +7,9 @@ const prometheusUser = "3678847";
 const projectRef = "fwlaxjslfaqarfxiuskd";
 const bytesPerMiB = 1024 ** 2;
 const bytesPerGiB = 1024 ** 3;
+// Prometheus keeps the last sample of a series for 5 minutes, so data older than this is not current.
+const maxDataAgeMinutes = 5;
+const windowMinutes = { "1h": 60, "6h": 360, "24h": 1440 };
 
 type Labels = Record<string, string | undefined>;
 type Sample = { metric: Labels; value: number | null };
@@ -47,6 +50,7 @@ The database runs on a small instance. Read the actual values from the output.
 
 Output fields:
 - metricsAt: the UTC time of the data. The data can be 1 to 2 minutes old.
+- metricsFresh: true when metricsAt is at most 5 minutes old. When it is false or metricsAt is null, the collector delivers old or no data. Then databaseUp, poolerUp, cpu, memory, disks, databaseSizeMiB, connections, and pooler are null. Say that the current state is unknown and give metricsAt. Do not say that the database is up or down.
 - databaseUp and poolerUp: whether PostgreSQL and PgBouncer respond.
 - cpu: core count, CPU percentages, and load averages. The CPU percentages cover the last 5 minutes.
 - memory: total and available memory, percent used, and swap in MiB.
@@ -54,7 +58,8 @@ Output fields:
 - databaseSizeMiB: size of the postgres database in MiB.
 - connections: database-side connection counts, limit, percent used, and counts by user.
 - pooler: pooled client counts by user and mode, and the number of PgBouncer clients that wait.
-- peaks: the highest CPU busy percent, memory used percent, connection count, and PgBouncer waiting client count over window.
+- peaks: the highest CPU busy percent, memory used percent, connection count, and PgBouncer waiting client count over window. windowMinutes is the window length. coveredMinutes is the number of minutes that have data. When complete is false, the peaks cover only coveredMinutes. Say so.
+- errors: the error of each failed query. The measurements of the failed queries are null. Report the errors.
 - A null value means the measurement is unavailable.
 
 How to read it:
@@ -73,7 +78,12 @@ How to read it:
     if (!token) throw new Error("GRAFANA_TOKEN is not set");
 
     const authorization = `Basic ${btoa(`${prometheusUser}:${token}`)}`;
+    const errors: string[] = [];
+    let queryCount = 0;
+    let failedCount = 0;
+    // A failed query returns no samples, so one failure keeps the other measurements.
     const query = async (expression: string): Promise<Sample[]> => {
+      queryCount++;
       const url = new URL(prometheusQueryUrl);
       url.searchParams.set("query", expression);
       try {
@@ -89,10 +99,10 @@ How to read it:
           return { metric, value: Number.isFinite(value) ? value : null };
         });
       } catch (error) {
-        if (error instanceof Error && error.message.includes(token)) {
-          throw new Error(error.message.replaceAll(token, "[redacted]"));
-        }
-        throw error;
+        failedCount++;
+        const message = (error instanceof Error ? error.message : String(error)).replaceAll(token, "[redacted]");
+        if (!errors.includes(message)) errors.push(message);
+        return [];
       }
     };
     const value = async (expression: string) => (await query(expression))[0]?.value ?? null;
@@ -112,7 +122,7 @@ How to read it:
       memoryTotal, memoryAvailable, swapTotal, swapFree,
       sizeSamples, availableSamples, databaseSize,
       connectionSamples, max, supavisorSamples, pgbouncerClientsWaiting,
-      peakCpuBusy, peakMemoryUsed, peakConnections, peakClientsWaiting,
+      peakCpuBusy, peakMemoryUsed, peakConnections, peakClientsWaiting, coveredSamples,
     ] = await Promise.all([
       value(selector("node_time_seconds")),
       value(selector("pg_up")),
@@ -139,7 +149,9 @@ How to read it:
       peak(`100 * (1 - ${memAvailable} / ${memTotal})`),
       peak(`sum(${connectionCount})`),
       peak(clientsWaiting),
+      value(`count_over_time(${selector("node_time_seconds")}[${window}:1m])`),
     ]);
+    if (failedCount === queryCount) throw new Error(errors[0]);
 
     const diskSizes = byMountpoint(sizeSamples);
     const diskAvailable = byMountpoint(availableSamples);
@@ -149,8 +161,18 @@ How to read it:
       0,
     );
 
-    return {
-      metricsAt: metricsTime === null ? null : new Date(metricsTime * 1000).toJSON(),
+    const metricsFresh = metricsTime !== null && Date.now() - metricsTime * 1000 <= maxDataAgeMinutes * 60_000;
+    const coveredMinutes = coveredSamples === null ? null : Math.min(coveredSamples, windowMinutes[window]);
+    const currentMetrics = !metricsFresh ? {
+      databaseUp: null,
+      poolerUp: null,
+      cpu: null,
+      memory: null,
+      disks: null,
+      databaseSizeMiB: null,
+      connections: null,
+      pooler: null,
+    } : {
       databaseUp: isUp(databaseStatus),
       poolerUp: isUp(poolerStatus),
       cpu: {
@@ -194,13 +216,24 @@ How to read it:
         ),
         pgbouncerClientsWaiting,
       },
+    };
+
+    return {
+      metricsAt: metricsTime === null ? null : new Date(metricsTime * 1000).toJSON(),
+      metricsFresh,
+      ...currentMetrics,
       peaks: {
         window,
+        windowMinutes: windowMinutes[window],
+        coveredMinutes,
+        // The 5 minute stale lookback can fill the end of a gap, so allow the same amount of missing data.
+        complete: coveredMinutes === null ? null : coveredMinutes >= windowMinutes[window] - maxDataAgeMinutes,
         cpuBusyPercent: round(peakCpuBusy, 1),
         memoryUsedPercent: round(peakMemoryUsed, 1),
         connections: peakConnections,
         pgbouncerClientsWaiting: peakClientsWaiting,
       },
+      ...(errors.length > 0 && { errors }),
     };
   },
 });
