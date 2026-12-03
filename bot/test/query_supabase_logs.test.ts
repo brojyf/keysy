@@ -45,10 +45,10 @@ test.each([
     sql: "select timestamp, log_attributes['parsed.error_severity'] as severity, log_attributes['parsed.sql_state_code'] as code, event_message from logs where source = 'postgres_logs' and log_attributes['parsed.error_severity'] in ('WARNING', 'ERROR', 'FATAL', 'PANIC') order by timestamp desc limit 51",
   },
   {
-    name: "LOG with cron job text",
-    input: { minLevel: "LOG", contains: "cron job", minutes: 1440 },
+    name: "LOG with cronOnly",
+    input: { minLevel: "LOG", cronOnly: true, minutes: 1440 },
     from: dayStart,
-    sql: "select timestamp, log_attributes['parsed.error_severity'] as severity, log_attributes['parsed.sql_state_code'] as code, event_message from logs where source = 'postgres_logs' and event_message ilike '%cron job%' order by timestamp desc limit 51",
+    sql: "select timestamp, log_attributes['parsed.error_severity'] as severity, log_attributes['parsed.sql_state_code'] as code, event_message from logs where source = 'postgres_logs' and event_message like 'cron job %' order by timestamp desc limit 51",
   },
   {
     name: "LOG without text",
@@ -86,14 +86,26 @@ test("maps the Postgres log fixture to UTC entries, newest first", async () => {
     "2026-12-02T03:00:00.157Z",
   ];
 
+  const cronSummaries = [
+    null,
+    null,
+    null,
+    { job: 2, status: "completed" },
+    { job: 2, status: "starting", command: "delete from public.invitations where started_at < now() - interval '37 days'" },
+    { job: 1, status: "completed" },
+    { job: 1, status: "starting", command: "select public.delete_idle_sessions()" },
+    { job: 3, status: "completed" },
+    { job: 3, status: "starting", command: "select public.purge_deleted_accounts()" },
+  ];
+
   await expect(readLogs({ minLevel: "LOG", minutes: 1440 })).resolves.toEqual({
     from: dayStart,
     to: now,
-    entries: fixture.result.map(({ severity, code, event_message }, index) => ({
+    entries: fixture.result.map(({ severity, code }, index) => ({
       time: times[index],
       severity,
       code,
-      message: event_message,
+      cron: cronSummaries[index],
     })),
     truncated: false,
   });
@@ -102,27 +114,26 @@ test("maps the Postgres log fixture to UTC entries, newest first", async () => {
 test("keeps the first 50 rows and reports the extra row", async () => {
   const result = Array.from({ length: 51 }, (_, index) => ({
     ...fixture.result[0],
-    event_message: `Log line ${index + 1}`,
+    event_message: `cron job ${index + 1} completed: 1 row`,
   }));
   mockResponse(Response.json({ result }));
 
   const output = await readLogs({ minLevel: "LOG" });
 
   expect(output.entries).toHaveLength(50);
-  expect(output.entries.at(-1)?.message).toBe("Log line 50");
+  expect(output.entries.at(-1)?.cron).toEqual({ job: 50, status: "completed" });
   expect(output.truncated).toBe(true);
 });
 
-test("shortens long messages and hides statement and detail text", async () => {
-  const hidden = "[hidden: statement or detail text]";
+test("never returns message text, only time, severity, SQLSTATE, and recognized cron status", async () => {
   const messages = [
-    "x".repeat(400),
+    "duration: 0.5 ms  statement: select * from profiles where email = 'person@example.com'",
     "statement: select private_value",
-    "STATEMENT: select private_value",
-    "execute query: select private_value",
-    "DETAIL: Key (email) already exists.",
-    "context: a local variable",
-    "PARAMETERS: $1 = 'value'",
+    'invalid input syntax for type uuid: "private-value"',
+    "DETAIL: Key (email)=(person@example.com) already exists.",
+    "PARAMETERS: $1 = 'private-value'",
+    "cron job 4 failed: duplicate key value for person@example.com",
+    "cron job x starting: select 1",
     "normal log message",
   ];
   mockResponse(Response.json({
@@ -131,8 +142,34 @@ test("shortens long messages and hides statement and detail text", async () => {
 
   const output = await readLogs({ minLevel: "LOG" });
 
-  expect(output.entries.map(({ message }) => message)).toEqual([
-    `${"x".repeat(300)}…`, hidden, hidden, hidden, hidden, hidden, hidden, "normal log message",
+  expect(output.entries.map(({ cron }) => cron)).toEqual([
+    null, null, null, null, null, { job: 4, status: "failed" }, null, null,
+  ]);
+  for (const entry of output.entries) {
+    expect(Object.keys(entry).sort()).toEqual(["code", "cron", "severity", "time"]);
+  }
+  expect(JSON.stringify(output)).not.toMatch(/private|person@example|profiles/);
+});
+
+test("recognizes cron lines and shortens a long command", async () => {
+  const command = `select ${"x".repeat(300)}`;
+  const messages = [
+    `cron job 7 starting: ${command}`,
+    "cron job 7 completed: 1 row",
+    "cron job 7 COMMAND completed: DELETE 0 0",
+    "cron job 7 COMMAND failed: private-value",
+  ];
+  mockResponse(Response.json({
+    result: messages.map((event_message) => ({ ...fixture.result[0], event_message })),
+  }));
+
+  const output = await readLogs({ minLevel: "LOG" });
+
+  expect(output.entries.map(({ cron }) => cron)).toEqual([
+    { job: 7, status: "starting", command: `${command.slice(0, 200)}…` },
+    { job: 7, status: "completed" },
+    { job: 7, status: "completed" },
+    { job: 7, status: "failed" },
   ]);
 });
 
@@ -141,18 +178,16 @@ test("uses null for an invalid timestamp or missing severity and code", async ()
 
   const output = await readLogs();
 
-  expect(output.entries).toEqual([{ time: null, severity: null, code: null, message: "A log line" }]);
+  expect(output.entries).toEqual([{ time: null, severity: null, code: null, cron: null }]);
 });
 
-test("validates the window and text filter and supplies defaults", () => {
-  for (const contains of ["'", ";", "%", "\\", "a".repeat(65)]) {
-    expect(inputSchema.safeParse({ contains }).success).toBe(false);
-  }
+test("validates the window and supplies defaults", () => {
+  expect(inputSchema.safeParse({ contains: "cron job" }).data).toEqual({ minutes: 60, minLevel: "WARNING", cronOnly: false });
   for (const minutes of [0, 1441]) {
     expect(inputSchema.safeParse({ minutes }).success).toBe(false);
   }
-  expect(inputSchema.safeParse({ contains: "Cron_job 2.0: starting-now" }).success).toBe(true);
-  expect(inputSchema.safeParse({}).data).toEqual({ minutes: 60, minLevel: "WARNING" });
+  expect(inputSchema.safeParse({ cronOnly: "yes" }).success).toBe(false);
+  expect(inputSchema.safeParse({}).data).toEqual({ minutes: 60, minLevel: "WARNING", cronOnly: false });
 });
 
 test("returns no entries when no lines match", async () => {
@@ -202,7 +237,7 @@ test("requires a token before making a request", async () => {
   expect(fetchMock).not.toHaveBeenCalled();
 });
 
-test("redacts the token in HTTP errors, query errors, and log messages", async () => {
+test("redacts the token in HTTP errors and query errors, and never returns log messages", async () => {
   mockResponse(Response.json({ message: `Rejected ${token} twice: ${token}` }, { status: 403 }));
   await expect(readLogs()).rejects.toThrow(
     /^Supabase Management API returned HTTP 403: Rejected \[redacted\] twice: \[redacted\]$/,
@@ -213,7 +248,7 @@ test("redacts the token in HTTP errors, query errors, and log messages", async (
 
   mockResponse(Response.json({ result: [{ ...fixture.result[0], event_message: `Token: ${token}` }] }));
   const output = await readLogs();
-  expect(output.entries[0]?.message).toBe("Token: [redacted]");
+  expect(JSON.stringify(output)).not.toContain(token);
 });
 
 test("redacts the token if fetch throws it in an error", async () => {

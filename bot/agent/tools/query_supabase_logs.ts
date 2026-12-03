@@ -19,12 +19,19 @@ function redactToken(message: string, token: string) {
   return message.replaceAll(token, "[redacted]");
 }
 
-function formatLogMessage(message: string, token: string) {
-  if (/^(statement:|execute |detail:|context:|parameters:)/i.test(message)) {
-    return "[hidden: statement or detail text]";
+// Log messages can hold SQL text and user input, so the tool never returns them.
+// It returns only pg_cron facts that match a fixed pattern.
+const cronLinePattern = /^cron job (\d+) (starting: |(?:COMMAND )?(?:completed|failed)\b)/;
+
+function summarizeCronLine(message: string) {
+  const match = cronLinePattern.exec(message);
+  if (!match) return null;
+  const job = Number(match[1]);
+  if (match[2] === "starting: ") {
+    const command = message.slice(match[0].length);
+    return { job, status: "starting", command: command.length > 200 ? `${command.slice(0, 200)}…` : command };
   }
-  const redacted = redactToken(message, token);
-  return redacted.length > 300 ? `${redacted.slice(0, 300)}…` : redacted;
+  return { job, status: match[2]!.endsWith("failed") ? "failed" : "completed" };
 }
 
 export default defineTool({
@@ -34,36 +41,34 @@ Use it to find database problems and check scheduled pg_cron jobs.
 Inputs:
 - minutes is how far back to read. The default is 60. The API allows at most 24 hours (1440 minutes) per call.
 - minLevel defaults to WARNING. This returns WARNING, ERROR, FATAL, and PANIC lines. Use LOG to read all levels.
-- contains keeps only messages that include this text, ignoring case. It is optional.
+- cronOnly keeps only pg_cron job lines. The default is false.
 
 Output:
 - from and to give the requested time window. All times are UTC.
-- entries holds up to 50 lines, newest first. Each line has time, severity, code, and message.
+- entries holds up to 50 lines, newest first. Each line has time, severity, code (the SQLSTATE), and cron.
+- The tool never returns log message text, because it can hold SQL and user data. A WARNING or ERROR line shows only its severity and SQLSTATE. Say so when the user asks for the text.
+- cron is null for lines that are not pg_cron job lines. For a pg_cron line, cron has job (the number) and status (starting, completed, or failed). A starting line also has command.
 - truncated is true when the query found more lines than the tool returned.
 
 How to read it:
-- With the default inputs, empty entries means no problems appeared in the logs for the window.
-- For pg_cron, use minLevel LOG and contains "cron job".
-- Each run writes "cron job N starting: <command>" and then "cron job N completed: <result>" or a failure line. "cron job N COMMAND completed: <result>" also shows completion.
-- A start without a completion can mean the run failed or is still running. A WARNING or ERROR that names the job can indicate failure.
-- Job 1 is delete-idle-sessions and runs daily at about 04:00 UTC.
-- Job 2 is delete-old-invitations and runs daily at about 05:00 UTC.
-- Job 3 is purge-deleted-accounts and runs daily at about 03:00 UTC.
-- The log shows only the job number. The number changes if someone recreates the job.
+- With the default inputs, empty entries means no WARNING or higher lines appeared in the returned logs for the window.
+- For pg_cron, use minLevel LOG and cronOnly true.
+- Each run writes a starting line and then a completed or failed line with the same job number.
+- A start without a completion can mean the run failed or is still running.
+- The completed and failed lines show only the job number, and the number changes if someone recreates the job. Identify a job by the command in the starting line of the same run. If the window has no starting line for a number, report only the number.
+- The expected jobs run daily: purge-deleted-accounts (select public.purge_deleted_accounts()) at about 03:00 UTC, delete-idle-sessions (select public.delete_idle_sessions()) at about 04:00 UTC, and delete-old-invitations (a delete from public.invitations) at about 05:00 UTC.
 - Checkpoint lines at LOG level are normal.
-- Log retention can be shorter than the requested window. If the oldest returned line is newer than from, report the gap. Do not claim that a job never ran.
+- Report the requested window (from and to), the number of entries, and truncated. When entries are empty or the oldest one is newer than from, that only means no matching line was logged. Do not report a retention gap or claim that a job never ran, unless you have separate evidence about log coverage.
 - If the API returns HTTP 429, tell the user to retry later. Do not retry in a loop.`,
   inputSchema: z.object({
     minutes: z.number().int().min(1).max(1440).default(60).describe("How far back to read, in minutes. The maximum is 1440 (24 hours)."),
     minLevel: z.enum(["WARNING", "LOG"]).default("WARNING").describe(
       "WARNING returns WARNING, ERROR, FATAL, and PANIC lines. LOG returns all lines, including pg_cron runs and checkpoints.",
     ),
-    contains: z.string().regex(/^[\w .:-]{1,64}$/).optional().describe(
-      "Keep only messages that include this text, ignoring case. Use 1 to 64 letters, digits, spaces, underscores, dots, colons, or dashes.",
-    ),
+    cronOnly: z.boolean().default(false).describe("Keep only pg_cron job lines."),
   }),
   label: { start: () => "Query Supabase logs" },
-  async execute({ minutes, minLevel, contains }, ctx) {
+  async execute({ minutes, minLevel, cronOnly }, ctx) {
     const token = process.env.SUPABASE_BOT_TOKEN;
     if (!token) throw new Error("SUPABASE_BOT_TOKEN is not set");
 
@@ -74,7 +79,7 @@ How to read it:
     if (minLevel === "WARNING") {
       sql += " and log_attributes['parsed.error_severity'] in ('WARNING', 'ERROR', 'FATAL', 'PANIC')";
     }
-    if (contains) sql += ` and event_message ilike '%${contains}%'`;
+    if (cronOnly) sql += " and event_message like 'cron job %'";
     sql += ` order by timestamp desc limit ${maxEntries + 1}`;
 
     const url = new URL(`https://api.supabase.com/v1/projects/${projectRef}/analytics/endpoints/logs`);
@@ -107,7 +112,7 @@ How to read it:
         time: Number.isNaN(time.getTime()) ? null : time.toISOString(),
         severity: severity == null ? null : redactToken(severity, token),
         code: code == null ? null : redactToken(code, token),
-        message: formatLogMessage(event_message, token),
+        cron: summarizeCronLine(event_message),
       };
     });
     return { from, to, entries, truncated: body.result.length > maxEntries };
