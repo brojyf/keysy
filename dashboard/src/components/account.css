@@ -720,14 +720,6 @@ th[aria-sort='descending'] .account-sort svg {
   width: 220px;
   border: 0;
   transform-origin: left top;
-  --menu-row-offset: -4px;
-  transition-duration: 128ms;
-  transition-timing-function: ease-out;
-}
-
-.account-menu.organization-menu:popover-open {
-  transition-duration: 160ms;
-  transition-timing-function: ease-out;
 }
 
 .organization-menu .organization-menu-label {
@@ -767,26 +759,6 @@ th[aria-sort='descending'] .account-sort svg {
 }
 
 .organization-menu-org[aria-current] { background: var(--color-menu-soft); }
-
-@media (prefers-reduced-motion: no-preference) {
-  .account-menu.organization-menu:popover-open > :is(.account-menu-item, .organization-menu-label) {
-    animation: account-menu-row-enter 120ms ease-out backwards;
-  }
-  .account-menu.organization-menu:popover-open > :nth-child(2) { animation-delay: 20ms; }
-  .account-menu.organization-menu:popover-open > :nth-child(3) { animation-delay: 40ms; }
-  .account-menu.organization-menu:popover-open > :nth-child(4) { animation-delay: 60ms; }
-  .account-menu.organization-menu:popover-open > :nth-child(5) { animation-delay: 80ms; }
-  .account-menu.organization-menu:popover-open > :nth-child(6) { animation-delay: 100ms; }
-  .account-menu.organization-menu:popover-open > :nth-child(7) { animation-delay: 120ms; }
-  .account-menu.organization-menu:popover-open > :nth-child(8) { animation-delay: 140ms; }
-}
-
-@starting-style {
-  .account-menu.organization-menu:popover-open {
-    opacity: 0;
-    transform: scale(0.95);
-  }
-}
 
 @media (prefers-reduced-motion: reduce) {
   .account-menu.organization-menu,

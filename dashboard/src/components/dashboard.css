@@ -524,7 +524,6 @@
   border: 0;
   text-wrap: pretty;
   font-variant-numeric: tabular-nums;
-  --menu-row-offset: 4px;
   transition:
     opacity 160ms ease-out,
     transform 160ms ease-out,
@@ -544,8 +543,10 @@
   transition-duration: 160ms;
 }
 
-#account-menu:not(:popover-open) {
-  transform: translateX(-8px) scale(0.95);
+@starting-style {
+  #account-menu:popover-open {
+    transform: scale(0.95);
+  }
 }
 
 #account-menu :is(.account-menu-item, .theme-switch button) {
@@ -570,16 +571,6 @@
   #account-menu .theme-thumb {
     transition: transform 200ms ease-in-out, background-color 200ms ease-in-out;
   }
-
-  #account-menu:popover-open > :is(.account-menu-identity, .account-menu-item, .account-menu-row) {
-    animation: account-menu-row-enter 120ms ease-out backwards;
-  }
-
-  /* The panel grows up from the avatar, so rows rise bottom-up. */
-  #account-menu:popover-open > .account-menu-identity { animation-delay: 60ms; }
-  #account-menu:popover-open > .account-menu-item { animation-delay: 40ms; }
-  #account-menu:popover-open > .account-menu-row { animation-delay: 20ms; }
-  #account-menu:popover-open > .account-menu-sign-out { animation-delay: 0ms; }
 }
 
 /* Rows move away from the trigger: set --menu-row-offset toward it (+ below, - above). */
@@ -623,10 +614,20 @@
   flex-direction: column;
   transform-origin: right top;
   --menu-row-offset: -4px;
-  transition-duration: 128ms;
+}
+.account-menu.inbox-menu:popover-open { display: flex; }
+
+/* Top-bar menus fade and scale from the trigger corner, without a slide. */
+.account-menu:is(.organization-menu, .inbox-menu) {
+  transition-duration: 160ms;
   transition-timing-function: ease-out;
 }
-.account-menu.inbox-menu:popover-open { display: flex; transition-duration: 160ms; transition-timing-function: ease-out; }
+@starting-style {
+  .account-menu:is(.organization-menu, .inbox-menu):popover-open {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+}
 .inbox-menu > :is(.inbox-menu-label, .account-menu-divider) { flex: none; }
 .inbox-menu-list { margin-inline: -4px; padding: 4px; overflow-y: auto; }
 .inbox-menu .account-menu-item { transition: background-color 150ms ease-out, color 150ms ease-out; }
