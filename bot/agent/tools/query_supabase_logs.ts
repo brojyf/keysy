@@ -21,17 +21,25 @@ function redactToken(message: string, token: string) {
 
 // Log messages can hold SQL text and user input, so the tool never returns them.
 // It returns only pg_cron facts that match a fixed pattern.
-const cronLinePattern = /^cron job (\d+) (starting: |(?:COMMAND )?(?:completed|failed)\b)/;
+// A job name appears only for these commands, which come from supabase/migrations.
+const cronJobNames = new Map([
+  ["select public.delete_idle_sessions()", "delete-idle-sessions"],
+  ["delete from public.invitations where started_at < now() - interval '37 days'", "delete-old-invitations"],
+  ["select public.purge_deleted_accounts()", "purge-deleted-accounts"],
+]);
+const cronLinePattern = /^cron job (\d+) (starting: |(?:COMMAND )?completed: )?/;
 
+// pg_cron.c writes "starting: <command>" and "completed: <result>" for a run.
+// Every other "cron job N ..." line is a failure: "failed", a fixed reason such as
+// "connection failed", or the SQL error text.
 function summarizeCronLine(message: string) {
   const match = cronLinePattern.exec(message);
   if (!match) return null;
   const job = Number(match[1]);
-  if (match[2] === "starting: ") {
-    const command = message.slice(match[0].length);
-    return { job, status: "starting", command: command.length > 200 ? `${command.slice(0, 200)}…` : command };
-  }
-  return { job, status: match[2]!.endsWith("failed") ? "failed" : "completed" };
+  if (match[2] === undefined) return { job, status: "failed" };
+  if (match[2] !== "starting: ") return { job, status: "completed" };
+  const name = cronJobNames.get(message.slice(match[0].length));
+  return name ? { job, status: "starting", name } : { job, status: "starting" };
 }
 
 export default defineTool({
@@ -47,7 +55,7 @@ Output:
 - from and to give the requested time window. All times are UTC.
 - entries holds up to 50 lines, newest first. Each line has time, severity, code (the SQLSTATE), and cron.
 - The tool never returns log message text, because it can hold SQL and user data. A WARNING or ERROR line shows only its severity and SQLSTATE. Say so when the user asks for the text.
-- cron is null for lines that are not pg_cron job lines. For a pg_cron line, cron has job (the number) and status (starting, completed, or failed). A starting line also has command.
+- cron is null for lines that are not pg_cron job lines. For a pg_cron line, cron has job (the number) and status (starting, completed, or failed). A failed status covers every pg_cron failure line, and the tool does not return the reason. A starting line also has name when its command is one of the known jobs.
 - truncated is true when the query found more lines than the tool returned.
 
 How to read it:
@@ -55,7 +63,7 @@ How to read it:
 - For pg_cron, use minLevel LOG and cronOnly true.
 - Each run writes a starting line and then a completed or failed line with the same job number.
 - A start without a completion can mean the run failed or is still running.
-- The completed and failed lines show only the job number, and the number changes if someone recreates the job. Identify a job by the command in the starting line of the same run. If the window has no starting line for a number, report only the number.
+- The completed and failed lines show only the job number, and the number changes if someone recreates the job. Identify a job by the name in the starting line of the same run. If the starting line has no name, or the window has no starting line for that number, report only the number. A starting line without a name means the job runs a command the tool does not know.
 - The expected jobs run daily: purge-deleted-accounts (select public.purge_deleted_accounts()) at about 03:00 UTC, delete-idle-sessions (select public.delete_idle_sessions()) at about 04:00 UTC, and delete-old-invitations (a delete from public.invitations) at about 05:00 UTC.
 - Checkpoint lines at LOG level are normal.
 - Report the requested window (from and to), the number of entries, and truncated. When entries are empty or the oldest one is newer than from, that only means no matching line was logged. Do not report a retention gap or claim that a job never ran, unless you have separate evidence about log coverage.

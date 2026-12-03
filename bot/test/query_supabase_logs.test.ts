@@ -91,11 +91,11 @@ test("maps the Postgres log fixture to UTC entries, newest first", async () => {
     null,
     null,
     { job: 2, status: "completed" },
-    { job: 2, status: "starting", command: "delete from public.invitations where started_at < now() - interval '37 days'" },
+    { job: 2, status: "starting", name: "delete-old-invitations" },
     { job: 1, status: "completed" },
-    { job: 1, status: "starting", command: "select public.delete_idle_sessions()" },
+    { job: 1, status: "starting", name: "delete-idle-sessions" },
     { job: 3, status: "completed" },
-    { job: 3, status: "starting", command: "select public.purge_deleted_accounts()" },
+    { job: 3, status: "starting", name: "purge-deleted-accounts" },
   ];
 
   await expect(readLogs({ minLevel: "LOG", minutes: 1440 })).resolves.toEqual({
@@ -151,13 +151,13 @@ test("never returns message text, only time, severity, SQLSTATE, and recognized 
   expect(JSON.stringify(output)).not.toMatch(/private|person@example|profiles/);
 });
 
-test("recognizes cron lines and shortens a long command", async () => {
-  const command = `select ${"x".repeat(300)}`;
+test("names a known cron command and returns only the number for an unknown one", async () => {
   const messages = [
-    `cron job 7 starting: ${command}`,
+    "cron job 7 starting: select public.delete_idle_sessions()",
+    "cron job 8 starting: select private_function('private-value')",
+    "cron job 8 starting: constructor",
     "cron job 7 completed: 1 row",
     "cron job 7 COMMAND completed: DELETE 0 0",
-    "cron job 7 COMMAND failed: private-value",
   ];
   mockResponse(Response.json({
     result: messages.map((event_message) => ({ ...fixture.result[0], event_message })),
@@ -166,11 +166,35 @@ test("recognizes cron lines and shortens a long command", async () => {
   const output = await readLogs({ minLevel: "LOG" });
 
   expect(output.entries.map(({ cron }) => cron)).toEqual([
-    { job: 7, status: "starting", command: `${command.slice(0, 200)}…` },
+    { job: 7, status: "starting", name: "delete-idle-sessions" },
+    { job: 8, status: "starting" },
+    { job: 8, status: "starting" },
     { job: 7, status: "completed" },
     { job: 7, status: "completed" },
-    { job: 7, status: "failed" },
   ]);
+  expect(JSON.stringify(output)).not.toContain("private");
+});
+
+test("maps every pg_cron failure line to the failed status without its text", async () => {
+  // Formats from pg_cron.c: a bare "failed", a fixed reason, and the SQL error text.
+  const messages = [
+    "cron job 9 failed",
+    "cron job 9 connection failed",
+    "cron job 9 connection lost",
+    "cron job 9 job startup timeout",
+    "cron job 9 job canceled",
+    "cron job 9 COPY not supported",
+    "cron job 9 could not start background process; more processes than max_worker_processes",
+    "cron job 9 ERROR:  duplicate key value violates unique constraint\nDETAIL:  Key (email)=(person@example.com) already exists.\n",
+  ];
+  mockResponse(Response.json({
+    result: messages.map((event_message) => ({ ...fixture.result[0], event_message })),
+  }));
+
+  const output = await readLogs({ minLevel: "LOG" });
+
+  expect(output.entries.map(({ cron }) => cron)).toEqual(messages.map(() => ({ job: 9, status: "failed" })));
+  expect(JSON.stringify(output)).not.toMatch(/person@example|duplicate/);
 });
 
 test("uses null for an invalid timestamp or missing severity and code", async () => {
