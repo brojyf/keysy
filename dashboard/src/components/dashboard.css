@@ -543,10 +543,6 @@
   transition-duration: 160ms;
 }
 
-#account-menu:not(:popover-open) {
-  transform: scale(0.95);
-}
-
 @starting-style {
   #account-menu:popover-open {
     transform: scale(0.95);
@@ -625,9 +621,6 @@
 .account-menu:is(.organization-menu, .inbox-menu) {
   transition-duration: 160ms;
   transition-timing-function: ease-out;
-}
-.account-menu:is(.organization-menu, .inbox-menu):not(:popover-open) {
-  transform: scale(0.95);
 }
 @starting-style {
   .account-menu:is(.organization-menu, .inbox-menu):popover-open {

@@ -184,7 +184,8 @@ test('account, organization, and inbox menus only fade and scale; rows do not sl
   try {
     const document = window.document
     const style = document.createElement('style')
-    style.textContent = stylesheet.replaceAll(':popover-open', '[data-popover-open]')
+    // Happy DOM cannot apply @starting-style. Apply its rules to open menus to read their entrance values.
+    style.textContent = stylesheet.replaceAll(':popover-open', '[data-popover-open]').replaceAll('@starting-style', '@media all')
     document.head.append(style)
     document.body.innerHTML = `
       <div id="account-menu" class="account-menu" data-popover-open><a class="account-menu-item">Account</a></div>
@@ -195,6 +196,17 @@ test('account, organization, and inbox menus only fade and scale; rows do not sl
       <div class="account-menu inbox-menu"></div>`
     for (const item of document.querySelectorAll('[data-popover-open] > .account-menu-item')) {
       assert.equal(window.getComputedStyle(item).animationName || 'none', 'none')
+    }
+    for (const menu of document.querySelectorAll('.account-menu[data-popover-open]')) {
+      const entrance = window.getComputedStyle(menu)
+      assert.equal(entrance.opacity, '0')
+      assert.equal(entrance.transform, 'scale(0.95)')
+      assert.equal(entrance.transitionDuration, '160ms')
+    }
+    // Happy DOM does not expand the transition shorthand, so read #account-menu's shorthand for its easing.
+    assert.match(window.getComputedStyle(document.querySelector('#account-menu[data-popover-open]')!).transition, /opacity 160ms ease-out,\s+transform 160ms ease-out/)
+    for (const menu of document.querySelectorAll('.account-menu:is(.organization-menu, .inbox-menu)[data-popover-open]')) {
+      assert.equal(window.getComputedStyle(menu).transitionTimingFunction, 'ease-out')
     }
     for (const menu of document.querySelectorAll('.account-menu:not([data-popover-open])')) {
       assert.equal(window.getComputedStyle(menu).transform, 'scale(0.95)')
