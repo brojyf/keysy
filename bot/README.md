@@ -41,6 +41,8 @@ Set `KAFKA_PASSWORD` to the password of the `keysy-bot` user on the `keysy-kafka
 
 Set `AIVEN_TOKEN` to a token of the `keysy-bot` Aiven application user, which has only the `project:services:read` and `service:metrics:read` permissions on the `keysy` project. The `query_aiven_services` tool uses it to read the state and metrics of `keysy-kafka` and `keysy-audit`.
 
+Set `SUPABASE_BOT_TOKEN` to a fine-grained Supabase access token scoped to the `keysy` project. Set only the Logs capability to Read only. The `query_supabase_logs` tool uses it to read the Postgres logs.
+
 Deploy your agent to [Vercel](https://vercel.com) from the project root:
 
 ```bash
