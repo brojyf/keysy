@@ -49,7 +49,7 @@ Grafana scrapes the metrics every minute.
 The database runs on a small instance. Read the actual values from the output.
 
 Output fields:
-- metricsAt: the UTC time of the data. The data can be 1 to 2 minutes old.
+- metricsAt: the UTC time of the last data point in the window. The data can be 1 to 2 minutes old.
 - metricsFresh: true when metricsAt is at most 5 minutes old. When it is false or metricsAt is null, the collector delivers old or no data. Then databaseUp, poolerUp, cpu, memory, disks, databaseSizeMiB, connections, and pooler are null. Say that the current state is unknown and give metricsAt. Do not say that the database is up or down.
 - databaseUp and poolerUp: whether PostgreSQL and PgBouncer respond.
 - cpu: core count, CPU percentages, and load averages. The CPU percentages cover the last 5 minutes.
@@ -124,7 +124,8 @@ How to read it:
       connectionSamples, max, supavisorSamples, pgbouncerClientsWaiting,
       peakCpuBusy, peakMemoryUsed, peakConnections, peakClientsWaiting, coveredSamples,
     ] = await Promise.all([
-      value(selector("node_time_seconds")),
+      // An instant query returns nothing after 5 minutes without data, so read the last sample in the window.
+      value(`last_over_time(${selector("node_time_seconds")}[${window}])`),
       value(selector("pg_up")),
       value(selector("pgbouncer_up")),
       value(`count(count by (cpu) (${selector("node_cpu_seconds_total")}))`),

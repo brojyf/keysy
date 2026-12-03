@@ -19,7 +19,7 @@ const memoryUsed = `100 * (1 - node_memory_MemAvailable_bytes${selector} / node_
 const connections = `sum(connection_stats_connection_count${selector})`;
 const clientsWaiting = `sum(pgbouncer_pools_client_waiting_connections${selector})`;
 const metricsTimeSeconds = 1795817780;
-const timeQuery = `node_time_seconds${selector}`;
+const timeQuery = `last_over_time(node_time_seconds${selector}[1h])`;
 const coverage = (window: string) => `count_over_time(node_time_seconds${selector}[${window}:1m])`;
 
 // Run every test 60 seconds after the node time, so the metrics are fresh.
@@ -266,6 +266,18 @@ test("returns unknown current metrics when the node time is missing", async () =
 
   await expect(execute({ window: "1h" }, ctx)).resolves.toMatchObject({
     metricsAt: null,
+    metricsFresh: false,
+    databaseUp: null,
+    cpu: null,
+  });
+});
+
+test("reports the last node time when the collector stopped more than 5 minutes ago", async () => {
+  mockQueries((query) => query === timeQuery ? vector([sample(metricsTimeSeconds)]) : vector([sample(1)]));
+  setSystemTime(new Date((metricsTimeSeconds + 600) * 1000));
+
+  await expect(execute({ window: "1h" }, ctx)).resolves.toMatchObject({
+    metricsAt: "2026-11-27T22:16:20.000Z",
     metricsFresh: false,
     databaseUp: null,
     cpu: null,
