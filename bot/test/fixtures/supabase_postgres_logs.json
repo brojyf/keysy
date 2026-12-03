@@ -1,0 +1,58 @@
+{
+  "result": [
+    {
+      "code": "00000",
+      "event_message": "checkpoint complete: wrote 25 buffers (0.1%); 0 WAL file(s) added, 0 removed, 3 recycled; write=2.542 s, sync=0.002 s, total=2.567 s; sync files=18, longest=0.002 s, average=0.001 s; distance=49152 kB, estimate=49152 kB; lsn=4/2F000080, redo lsn=4/2F000028",
+      "severity": "LOG",
+      "timestamp": "2026-12-03T00:45:05.785000"
+    },
+    {
+      "code": "00000",
+      "event_message": "checkpoint starting: time",
+      "severity": "LOG",
+      "timestamp": "2026-12-03T00:45:03.221000"
+    },
+    {
+      "code": "00000",
+      "event_message": "checkpoint complete: wrote 1 buffers (0.0%); 0 WAL file(s) added, 0 removed, 2 recycled; write=0.282 s, sync=0.007 s, total=0.330 s; sync files=1, longest=0.007 s, average=0.007 s; distance=32760 kB, estimate=32760 kB; lsn=4/2C000080, redo lsn=4/2C000028",
+      "severity": "LOG",
+      "timestamp": "2026-12-02T23:10:01.709000"
+    },
+    {
+      "code": "00000",
+      "event_message": "cron job 2 COMMAND completed: DELETE 0 0",
+      "severity": "LOG",
+      "timestamp": "2026-12-02T05:00:00.238000"
+    },
+    {
+      "code": "00000",
+      "event_message": "cron job 2 starting: delete from public.invitations where started_at < now() - interval '37 days'",
+      "severity": "LOG",
+      "timestamp": "2026-12-02T05:00:00.134000"
+    },
+    {
+      "code": "00000",
+      "event_message": "cron job 1 completed: 1 row",
+      "severity": "LOG",
+      "timestamp": "2026-12-02T04:00:00.232000"
+    },
+    {
+      "code": "00000",
+      "event_message": "cron job 1 starting: select public.delete_idle_sessions()",
+      "severity": "LOG",
+      "timestamp": "2026-12-02T04:00:00.080000"
+    },
+    {
+      "code": "00000",
+      "event_message": "cron job 3 completed: 1 row",
+      "severity": "LOG",
+      "timestamp": "2026-12-02T03:00:00.395000"
+    },
+    {
+      "code": "00000",
+      "event_message": "cron job 3 starting: select public.purge_deleted_accounts()",
+      "severity": "LOG",
+      "timestamp": "2026-12-02T03:00:00.157000"
+    }
+  ]
+}
