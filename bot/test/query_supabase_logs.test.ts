@@ -184,7 +184,8 @@ test("maps every pg_cron failure line to the failed status without its text", as
     "cron job 9 job startup timeout",
     "cron job 9 job canceled",
     "cron job 9 COPY not supported",
-    "cron job 9 could not start background process; more processes than max_worker_processes",
+    "cron job 9 could not start background process; more details may be available in the server log",
+    "cron job 9 unable to create a DSM segment; more details may be available in the server log",
     "cron job 9 ERROR:  duplicate key value violates unique constraint\nDETAIL:  Key (email)=(person@example.com) already exists.\n",
   ];
   mockResponse(Response.json({
@@ -195,6 +196,22 @@ test("maps every pg_cron failure line to the failed status without its text", as
 
   expect(output.entries.map(({ cron }) => cron)).toEqual(messages.map(() => ({ job: 9, status: "failed" })));
   expect(JSON.stringify(output)).not.toMatch(/person@example|duplicate/);
+});
+
+test("returns null for a cron-like line that has no known status", async () => {
+  const messages = [
+    "cron job 9 scheduler is ready",
+    "cron job 9 failed over to the standby",
+    "cron job 9 connection failed again",
+    "cron job 9",
+  ];
+  mockResponse(Response.json({
+    result: messages.map((event_message) => ({ ...fixture.result[0], event_message })),
+  }));
+
+  const output = await readLogs({ minLevel: "LOG" });
+
+  expect(output.entries.map(({ cron }) => cron)).toEqual(messages.map(() => null));
 });
 
 test("uses null for an invalid timestamp or missing severity and code", async () => {

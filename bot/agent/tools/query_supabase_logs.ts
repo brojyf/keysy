@@ -28,17 +28,23 @@ const cronJobNames = new Map([
   ["select public.purge_deleted_accounts()", "purge-deleted-accounts"],
 ]);
 const cronLinePattern = /^cron job (\d+) (starting: |(?:COMMAND )?completed: )?/;
+// The failure formats of pg_cron.c: "failed", a fixed reason, or the SQL error text.
+const cronFailurePattern = new RegExp(
+  "^(?:failed|connection failed|connection lost|job startup timeout|job canceled|COPY not supported)$" +
+    "|^(?:could not start background process|unable to create a DSM segment); more details may be available in the server log$" +
+    "|^(?:ERROR|FATAL|PANIC): ",
+);
 
 // pg_cron.c writes "starting: <command>" and "completed: <result>" for a run.
-// Every other "cron job N ..." line is a failure: "failed", a fixed reason such as
-// "connection failed", or the SQL error text.
+// A line in no known format returns null, so a normal log line is never called a failure.
 function summarizeCronLine(message: string) {
   const match = cronLinePattern.exec(message);
   if (!match) return null;
   const job = Number(match[1]);
-  if (match[2] === undefined) return { job, status: "failed" };
+  const rest = message.slice(match[0].length);
+  if (match[2] === undefined) return cronFailurePattern.test(rest) ? { job, status: "failed" } : null;
   if (match[2] !== "starting: ") return { job, status: "completed" };
-  const name = cronJobNames.get(message.slice(match[0].length));
+  const name = cronJobNames.get(rest);
   return name ? { job, status: "starting", name } : { job, status: "starting" };
 }
 
@@ -55,7 +61,7 @@ Output:
 - from and to give the requested time window. All times are UTC.
 - entries holds up to 50 lines, newest first. Each line has time, severity, code (the SQLSTATE), and cron.
 - The tool never returns log message text, because it can hold SQL and user data. A WARNING or ERROR line shows only its severity and SQLSTATE. Say so when the user asks for the text.
-- cron is null for lines that are not pg_cron job lines. For a pg_cron line, cron has job (the number) and status (starting, completed, or failed). A failed status covers every pg_cron failure line, and the tool does not return the reason. A starting line also has name when its command is one of the known jobs.
+- cron is null for lines that are not pg_cron job lines. For a pg_cron line, cron has job (the number) and status (starting, completed, or failed). A failed status covers the known pg_cron failure lines, and the tool does not return the reason. A cron line in an unknown format has cron null. A starting line also has name when its command is one of the known jobs.
 - truncated is true when the query found more lines than the tool returned.
 
 How to read it:
