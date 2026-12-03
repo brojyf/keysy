@@ -132,7 +132,7 @@ test("never returns message text, only time, severity, SQLSTATE, and recognized 
     'invalid input syntax for type uuid: "private-value"',
     "DETAIL: Key (email)=(person@example.com) already exists.",
     "PARAMETERS: $1 = 'private-value'",
-    "cron job 4 failed: duplicate key value for person@example.com",
+    "cron job 4 ERROR:  duplicate key value for person@example.com",
     "cron job x starting: select 1",
     "normal log message",
   ];
