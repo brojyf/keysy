@@ -61,7 +61,7 @@ Output fields:
 - databaseSizeMiB: size of the postgres database in MiB.
 - connections: database-side connection counts, limit, percent used, and counts by user.
 - pooler: pooled client counts by user and mode, and the number of PgBouncer clients that wait.
-- peaks: the highest CPU busy percent, memory used percent, connection count, and PgBouncer waiting client count over window. windowMinutes is the window length. Each peak has its own value, coveredMinutes (the number of minutes that have data for that metric), and complete. When complete is false, that peak covers only its coveredMinutes. Say so.
+- peaks: the highest CPU busy percent, memory used percent, connection count, and PgBouncer waiting client count over window. windowMinutes is the window length. Each peak has its own value, coveredMinutes (the number of minutes that have data for that metric), and complete. When complete is false, that peak covers only its coveredMinutes. Say so. When complete is null, the peak or its coverage is unavailable.
 - errors: one line for each failed query, in the form "field: error". The field is the output field that the failed query fills. That field is null. Other null fields have no data, not a failed query. Report the errors.
 - A null value means the measurement is unavailable.
 
@@ -114,17 +114,24 @@ How to read it:
     };
     const value = async (field: string, expression: string) => (await query(field, expression))[0]?.value ?? null;
     // The coverage counts the raw samples of each metric. A subquery would count steps that reuse the last sample.
-    const peak = async (field: string, expression: string, decimals: number, metrics: string[]): Promise<Peak> => {
+    // "min" needs every series of the metric. "max" needs any series, for metrics whose series come and go.
+    const samples = (series: "min" | "max", metric: string) => ({ series, metric });
+    const peak = async (
+      field: string, expression: string, decimals: number, inputs: ReturnType<typeof samples>[],
+    ): Promise<Peak> => {
       const [peakValue, ...sampleCounts] = await Promise.all([
-        value(field, `max_over_time((${expression})[${window}:1m])`),
-        ...metrics.map((metric) => value(field, `max(count_over_time(${metric}[${window}]))`)),
+        value(`${field}.value`, `max_over_time((${expression})[${window}:1m])`),
+        ...inputs.map(({ series, metric }) =>
+          value(`${field}.coveredMinutes`, `${series}(count_over_time(${metric}[${window}]))`)),
       ]);
       const covered = sampleCounts.includes(null) ? null : Math.min(...(sampleCounts as number[]));
       const coveredMinutes = covered === null ? null : Math.min(covered, windowMinutes[window]);
       return {
         value: round(peakValue, decimals),
         coveredMinutes,
-        complete: coveredMinutes === null ? null : coveredMinutes >= windowMinutes[window] - allowedMissingMinutes,
+        complete: peakValue === null || coveredMinutes === null
+          ? null
+          : coveredMinutes >= windowMinutes[window] - allowedMissingMinutes,
       };
     };
 
@@ -166,10 +173,10 @@ How to read it:
       value("connections.max", selector("max_connections_connection_count")),
       query("pooler.supavisorClients", `sum by (user, mode) (${selector("supavisor_connections_active")})`),
       value("pooler.pgbouncerClientsWaiting", clientsWaiting),
-      peak("peaks.cpuBusyPercent", cpuBusy, 1, [selector("node_cpu_seconds_total")]),
-      peak("peaks.memoryUsedPercent", `100 * (1 - ${memAvailable} / ${memTotal})`, 1, [memAvailable, memTotal]),
-      peak("peaks.connections", `sum(${connectionCount})`, 0, [connectionCount]),
-      peak("peaks.pgbouncerClientsWaiting", clientsWaiting, 0, [selector("pgbouncer_pools_client_waiting_connections")]),
+      peak("peaks.cpuBusyPercent", cpuBusy, 1, [samples("min", selector("node_cpu_seconds_total"))]),
+      peak("peaks.memoryUsedPercent", `100 * (1 - ${memAvailable} / ${memTotal})`, 1, [samples("max", memAvailable), samples("max", memTotal)]),
+      peak("peaks.connections", `sum(${connectionCount})`, 0, [samples("max", connectionCount)]),
+      peak("peaks.pgbouncerClientsWaiting", clientsWaiting, 0, [samples("max", selector("pgbouncer_pools_client_waiting_connections"))]),
     ]);
     if (failedCount === queryCount) throw new Error(firstFailure);
 
