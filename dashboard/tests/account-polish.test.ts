@@ -179,7 +179,7 @@ for (const dark of [false, true]) {
   }
 }
 
-test('account menu rows rise bottom-up, from the avatar the panel grows out of', async () => {
+test('account, organization, and inbox menus only fade and scale; rows do not slide in', async () => {
   const window = new Window()
   try {
     const document = window.document
@@ -187,16 +187,18 @@ test('account menu rows rise bottom-up, from the avatar the panel grows out of',
     style.textContent = stylesheet.replaceAll(':popover-open', '[data-popover-open]')
     document.head.append(style)
     document.body.innerHTML = `
-      <div id="account-menu" class="account-menu" data-popover-open>
-        <div class="account-menu-identity"></div>
-        <a class="account-menu-item">Account</a>
-        <div class="account-menu-row">Theme</div>
-        <button class="account-menu-item account-menu-sign-out">Sign out</button>
-      </div>`
-    const delay = (selector: string) => parseFloat(window.getComputedStyle(document.querySelector(selector)!).animationDelay) || 0
-    const topDown = ['.account-menu-identity', 'a.account-menu-item', '.account-menu-row', '.account-menu-sign-out'].map(delay)
-    assert.deepEqual(topDown, [60, 40, 20, 0])
-    assert.equal(window.getComputedStyle(document.querySelector('#account-menu')!).getPropertyValue('--menu-row-offset').trim(), '4px')
+      <div id="account-menu" class="account-menu" data-popover-open><a class="account-menu-item">Account</a></div>
+      <div class="account-menu organization-menu" data-popover-open><a class="account-menu-item">Acme</a></div>
+      <div class="account-menu inbox-menu" data-popover-open><button class="account-menu-item">Invitation</button></div>
+      <div id="account-menu" class="account-menu"></div>
+      <div class="account-menu organization-menu"></div>
+      <div class="account-menu inbox-menu"></div>`
+    for (const item of document.querySelectorAll('[data-popover-open] > .account-menu-item')) {
+      assert.equal(window.getComputedStyle(item).animationName || 'none', 'none')
+    }
+    for (const menu of document.querySelectorAll('.account-menu:not([data-popover-open])')) {
+      assert.equal(window.getComputedStyle(menu).transform, 'scale(0.95)')
+    }
   } finally {
     await window.happyDOM.close()
   }
