@@ -1,0 +1,206 @@
+import { defineTool } from "eve/tools";
+import { z } from "zod";
+
+// Grafana Cloud stack earnestsalad2096. The user is the Prometheus instance ID, not a secret.
+const prometheusQueryUrl = "https://prometheus-prod-67-prod-us-west-0.grafana.net/api/prom/api/v1/query";
+const prometheusUser = "3678847";
+const projectRef = "fwlaxjslfaqarfxiuskd";
+const bytesPerMiB = 1024 ** 2;
+const bytesPerGiB = 1024 ** 3;
+
+type Labels = Record<string, string | undefined>;
+type Sample = { metric: Labels; value: number | null };
+type PrometheusResponse =
+  | { status: "success"; data: { result: { metric: Labels; value: [number, string] }[] } }
+  | { status: "error"; errorType: string; error: string };
+
+function selector(name: string, matchers = "") {
+  return `${name}{supabase_project_ref="${projectRef}"${matchers}}`;
+}
+
+function round(value: number | null, decimals: number, unit = 1) {
+  return value === null ? null : Number((value / unit).toFixed(decimals));
+}
+
+function percent(value: number | null, total: number | null) {
+  return value === null || total === null || total <= 0 ? null : round(100 * value / total, 1);
+}
+
+function subtract(total: number | null, available: number | null) {
+  return total === null || available === null ? null : total - available;
+}
+
+function byMountpoint(samples: Sample[]) {
+  return new Map(samples.flatMap(({ metric: { mountpoint }, value }) =>
+    mountpoint === undefined ? [] : [[mountpoint, value] as const],
+  ));
+}
+
+function isUp(value: number | null) {
+  return value === null ? null : value === 1;
+}
+
+export default defineTool({
+  description: `Read Keysy production Supabase database metrics from Grafana Cloud Prometheus.
+Grafana scrapes the metrics every minute.
+The database runs on a small instance. Read the actual values from the output.
+
+Output fields:
+- metricsAt: the UTC time of the data. The data can be 1 to 2 minutes old.
+- databaseUp and poolerUp: whether PostgreSQL and PgBouncer respond.
+- cpu: core count, CPU percentages, and load averages. The CPU percentages cover the last 5 minutes.
+- memory: total and available memory, percent used, and swap in MiB.
+- disks: size, available space, and percent used for the root and data volumes.
+- databaseSizeMiB: size of the postgres database in MiB.
+- connections: database-side connection counts, limit, percent used, and counts by user.
+- pooler: pooled client counts by user and mode, and the number of PgBouncer clients that wait.
+- peaks: the highest CPU busy percent, memory used percent, connection count, and PgBouncer waiting client count over window.
+- A null value means the measurement is unavailable.
+
+How to read it:
+- High memory.usedPercent with rising memory.swapUsedMiB means memory pressure.
+- If connections.usedPercent is near 100, new connections can fail. At 100, new connections fail.
+- A pooler.pgbouncerClientsWaiting value above 0 means clients wait for a connection.
+- pooler.supavisorClients counts pooled client connections. connections counts database-side connections.
+- If databaseUp is false, the database does not answer.
+- If all measurements are unavailable, say that the Grafana scrape of Supabase may be down. Do not guess.`,
+  inputSchema: z.object({
+    window: z.enum(["1h", "6h", "24h"]).default("1h").describe("The time window for peak values."),
+  }),
+  label: { start: () => "Query Supabase metrics" },
+  async execute({ window }, ctx) {
+    const token = process.env.GRAFANA_TOKEN;
+    if (!token) throw new Error("GRAFANA_TOKEN is not set");
+
+    const authorization = `Basic ${btoa(`${prometheusUser}:${token}`)}`;
+    const query = async (expression: string): Promise<Sample[]> => {
+      const url = new URL(prometheusQueryUrl);
+      url.searchParams.set("query", expression);
+      try {
+        const response = await fetch(url, {
+          headers: { Authorization: authorization },
+          signal: ctx.abortSignal,
+        });
+        const body = (await response.json().catch(() => null)) as PrometheusResponse | null;
+        if (body?.status === "error") throw new Error(`${body.errorType}: ${body.error}`);
+        if (body?.status !== "success") throw new Error(`Grafana Prometheus returned HTTP ${response.status}`);
+        return body.data.result.map(({ metric, value: [, rawValue] }) => {
+          const value = Number(rawValue);
+          return { metric, value: Number.isFinite(value) ? value : null };
+        });
+      } catch (error) {
+        if (error instanceof Error && error.message.includes(token)) {
+          throw new Error(error.message.replaceAll(token, "[redacted]"));
+        }
+        throw error;
+      }
+    };
+    const value = async (expression: string) => (await query(expression))[0]?.value ?? null;
+    const peak = (expression: string) => value(`max_over_time((${expression})[${window}:1m])`);
+
+    const cpuRate = (matchers = "") => `sum(rate(${selector("node_cpu_seconds_total", matchers)}[5m]))`;
+    const cpuTotal = cpuRate();
+    const cpuBusy = `100 * (1 - ${cpuRate(",mode=~\"idle|iowait\"")} / ${cpuTotal})`;
+    const memTotal = selector("node_memory_MemTotal_bytes");
+    const memAvailable = selector("node_memory_MemAvailable_bytes");
+    const connectionCount = selector("connection_stats_connection_count");
+    const clientsWaiting = `sum(${selector("pgbouncer_pools_client_waiting_connections")})`;
+
+    const [
+      metricsTime, databaseStatus, poolerStatus,
+      cores, busyPercent, iowaitPercent, stealPercent, load1, load5, load15,
+      memoryTotal, memoryAvailable, swapTotal, swapFree,
+      sizeSamples, availableSamples, databaseSize,
+      connectionSamples, max, supavisorSamples, pgbouncerClientsWaiting,
+      peakCpuBusy, peakMemoryUsed, peakConnections, peakClientsWaiting,
+    ] = await Promise.all([
+      value(selector("node_time_seconds")),
+      value(selector("pg_up")),
+      value(selector("pgbouncer_up")),
+      value(`count(count by (cpu) (${selector("node_cpu_seconds_total")}))`),
+      value(cpuBusy),
+      value(`100 * ${cpuRate(",mode=\"iowait\"")} / ${cpuTotal}`),
+      value(`100 * ${cpuRate(",mode=\"steal\"")} / ${cpuTotal}`),
+      value(selector("node_load1")),
+      value(selector("node_load5")),
+      value(selector("node_load15")),
+      value(memTotal),
+      value(memAvailable),
+      value(selector("node_memory_SwapTotal_bytes")),
+      value(selector("node_memory_SwapFree_bytes")),
+      query(selector("node_filesystem_size_bytes")),
+      query(selector("node_filesystem_avail_bytes")),
+      value(selector("pg_database_size_bytes", ",datname=\"postgres\"")),
+      query(`sum by (username) (${connectionCount})`),
+      value(selector("max_connections_connection_count")),
+      query(`sum by (user, mode) (${selector("supavisor_connections_active")})`),
+      value(clientsWaiting),
+      peak(cpuBusy),
+      peak(`100 * (1 - ${memAvailable} / ${memTotal})`),
+      peak(`sum(${connectionCount})`),
+      peak(clientsWaiting),
+    ]);
+
+    const diskSizes = byMountpoint(sizeSamples);
+    const diskAvailable = byMountpoint(availableSamples);
+    const mountpoints = [...new Set([...diskSizes.keys(), ...diskAvailable.keys()])].sort();
+    const current = connectionSamples.length === 0 ? null : connectionSamples.reduce<number | null>(
+      (total, { value }) => total === null || value === null ? null : total + value,
+      0,
+    );
+
+    return {
+      metricsAt: metricsTime === null ? null : new Date(metricsTime * 1000).toJSON(),
+      databaseUp: isUp(databaseStatus),
+      poolerUp: isUp(poolerStatus),
+      cpu: {
+        cores,
+        busyPercent: round(busyPercent, 1),
+        iowaitPercent: round(iowaitPercent, 1),
+        stealPercent: round(stealPercent, 1),
+        load1: round(load1, 2),
+        load5: round(load5, 2),
+        load15: round(load15, 2),
+      },
+      memory: {
+        totalMiB: round(memoryTotal, 0, bytesPerMiB),
+        availableMiB: round(memoryAvailable, 0, bytesPerMiB),
+        usedPercent: percent(subtract(memoryTotal, memoryAvailable), memoryTotal),
+        swapTotalMiB: round(swapTotal, 0, bytesPerMiB),
+        swapUsedMiB: round(subtract(swapTotal, swapFree), 0, bytesPerMiB),
+      },
+      disks: mountpoints.map((mountpoint) => {
+        const size = diskSizes.get(mountpoint) ?? null;
+        const available = diskAvailable.get(mountpoint) ?? null;
+        return {
+          mountpoint,
+          sizeGiB: round(size, 2, bytesPerGiB),
+          availableGiB: round(available, 2, bytesPerGiB),
+          usedPercent: percent(subtract(size, available), size),
+        };
+      }),
+      databaseSizeMiB: round(databaseSize, 1, bytesPerMiB),
+      connections: {
+        current,
+        max,
+        usedPercent: percent(current, max),
+        byUser: connectionSamples.flatMap(({ metric: { username }, value: count }) =>
+          username === undefined ? [] : [{ user: username, count }],
+        ).sort((a, b) => (b.count ?? -Infinity) - (a.count ?? -Infinity) || a.user.localeCompare(b.user)),
+      },
+      pooler: {
+        supavisorClients: supavisorSamples.flatMap(({ metric: { user, mode }, value: count }) =>
+          user === undefined || mode === undefined ? [] : [{ user, mode, count }],
+        ),
+        pgbouncerClientsWaiting,
+      },
+      peaks: {
+        window,
+        cpuBusyPercent: round(peakCpuBusy, 1),
+        memoryUsedPercent: round(peakMemoryUsed, 1),
+        connections: peakConnections,
+        pgbouncerClientsWaiting: peakClientsWaiting,
+      },
+    };
+  },
+});
