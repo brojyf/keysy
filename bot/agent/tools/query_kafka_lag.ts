@@ -21,10 +21,11 @@ Output:
 - consumers: one entry for each consumer, with group and topic.
 - partitions: one entry for every partition of the topic, from the topic metadata. For each partition, earliestOffset (the first record Kafka still keeps; older records were deleted), committedOffset (the next record the consumer will read; null if it never committed), endOffset (the offset after the last record), and lag (records the consumer has not read yet, counted from earliestOffset when committedOffset is null or below it, because the consumer then starts at earliestOffset).
 - totalLag: the sum of lag over all partitions for the consumer.
+- error: set instead of partitions and totalLag when the query for that consumer failed. The other consumer's result is still valid.
 
 How to read it:
 - totalLag 0 for notify means keysy-notify read every email request. It does not prove that Resend delivered the emails.
-- totalLag 0 for audit means keysy-audit read every audit event.
+- totalLag 0 for audit only means the audit group reached the end offset of keysy.audit. It does not prove that every event was stored: keysy-audit drops invalid events and still moves past them. Check dropped events with query_grafana_logs.
 - A lag above 0 that stays or grows on later checks means the consumer is down or stuck. Check keysy-notify or keysy-audit logs with query_grafana_logs and the machine with query_fly_logs.
 - A lag above 0 right after a burst is normal for a short time.`,
   inputSchema: z.object({}),
@@ -42,8 +43,7 @@ How to read it:
       timeout: 10_000,
     });
     try {
-      const results = [];
-      for (const { group, topic } of consumers) {
+      const readConsumer = async ({ group, topic }: (typeof consumers)[number]) => {
         const metadata = await admin.metadata({ topics: [topic] });
         const partitionCount = metadata.topics.get(topic)?.partitionsCount ?? 0;
         const partitionIndexes = Array.from({ length: partitionCount }, (_, i) => i);
@@ -83,12 +83,17 @@ How to read it:
             lag: Number(endOffset - nextOffset),
           };
         });
-        results.push({
+        return {
           group,
           topic,
           partitions,
           totalLag: partitions.reduce((sum, p) => sum + p.lag, 0),
-        });
+        };
+      };
+      // One consumer's failure, such as a missing ACL or a timeout, must not hide the other's lag.
+      const results = [];
+      for (const consumer of consumers) {
+        results.push(await readConsumer(consumer).catch((error: unknown) => ({ ...consumer, error: (error as Error).message })));
       }
       return { checkedAt: new Date().toISOString(), consumers: results };
     } finally {

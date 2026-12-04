@@ -152,11 +152,20 @@ test("counts the lag from the earliest offset when records before it were delete
   });
 });
 
-test("closes the client and propagates a Kafka error", async () => {
+test("keeps the notify lag and reports the audit error when only the audit query fails", async () => {
   process.env.KAFKA_PASSWORD = "kafka_password";
+  committed.notify = [
+    { partitionIndex: 0, committedOffset: 8n },
+    { partitionIndex: 1, committedOffset: 2n },
+  ];
   failGroup = "audit";
 
-  await expect(execute({})).rejects.toThrow("Kafka call failed");
+  const output = await execute({}) as { consumers: unknown[] };
+
+  expect(output.consumers).toEqual([
+    expect.objectContaining({ group: "notify", topic: "keysy.email", totalLag: 3 }),
+    { group: "audit", topic: "keysy.audit", error: "Kafka call failed" },
+  ]);
   expect(adminOptions).toHaveLength(1);
   expect(closed).toEqual([true]);
 });

@@ -33,7 +33,7 @@ Examples:
 - 5xx responses of the api: {service_name="keysy-api"} | status=~"5.."
 - 5xx count per route in the last hour, with instant: true: sum by (route) (count_over_time({service_name="keysy-api"} | status=~"5.." [1h]))
 - Dropped emails: {service_name="keysy-notify"} | severity_text="ERROR"
-- Dropped audit events: {service_name="keysy-audit"} | severity_text="ERROR"
+- Dropped audit events: {service_name="keysy-audit"} |= "audit event dropped"
 
 On a query error, read the message, fix the LogQL, and call the tool again.`,
   inputSchema: z.object({
