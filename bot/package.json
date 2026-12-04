@@ -18,7 +18,7 @@
     "@ai-sdk/deepseek": "^3.0.89",
     "@platformatic/kafka": "^2.20.0",
     "@vercel/connect": ">=2.9.5",
-    "ai": "^7.0.181",
+    "ai": "^7.0.187",
     "eve": "^1.4.0",
     "zod": "4.6.7"
   },
