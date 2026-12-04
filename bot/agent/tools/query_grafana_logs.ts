@@ -14,10 +14,11 @@ export default defineTool({
 Use it to find errors and to read the logs of one request.
 
 Streams:
-- The only indexed label is service_name: keysy-api, keysy-auth, keysy-notify. Every query must select at least one of them. Never use a catch-all selector such as {service_name=~".+"}.
+- The only indexed label is service_name: keysy-api, keysy-auth, keysy-notify, keysy-audit. Every query must select at least one of them. Never use a catch-all selector such as {service_name=~".+"}.
 - Other fields are structured metadata. Filter them after the selector with a label filter, such as | severity_text="ERROR".
 - keysy-api and keysy-auth: one "request" line per HTTP request, with method, route, status, duration_ms, request_id, trace_id. keysy-api also has user_id.
 - keysy-notify: event_id, template, attempts, reason, exception_type, exception_message.
+- keysy-audit: event_id, action, attempts, reason, org_id, error. It stores audit events from keysy.audit and serves audit log reads to keysy-api. It does not write one "request" line per HTTP request.
 - Every entry has severity_text: DEBUG, INFO, WARN, ERROR.
 
 How to query:
@@ -27,11 +28,12 @@ How to query:
 - The skill "loki" has the full LogQL reference.
 
 Examples:
-- Errors and warnings in the last hour: {service_name=~"keysy-api|keysy-auth|keysy-notify"} | severity_text=~"ERROR|WARN"
+- Errors and warnings in the last hour: {service_name=~"keysy-api|keysy-auth|keysy-notify|keysy-audit"} | severity_text=~"ERROR|WARN"
 - All logs of one request ID: {service_name=~"keysy-api|keysy-auth"} | request_id="68263ecb-0582-4645-bdc4-b3f37b5eb873"
 - 5xx responses of the api: {service_name="keysy-api"} | status=~"5.."
 - 5xx count per route in the last hour, with instant: true: sum by (route) (count_over_time({service_name="keysy-api"} | status=~"5.." [1h]))
 - Dropped emails: {service_name="keysy-notify"} | severity_text="ERROR"
+- Dropped audit events: {service_name="keysy-audit"} |= "audit event dropped"
 
 On a query error, read the message, fix the LogQL, and call the tool again.`,
   inputSchema: z.object({
