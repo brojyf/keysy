@@ -35,6 +35,8 @@ has the KEK has no database.
   response keeps the request order. `api` sends one request per user request,
   never one request per secret.
 - Each item carries its AAD. `api` builds it as `org_id + "/" + secret id`.
+- `api` generates every DEK with `crypto/rand`. `kms` never generates a DEK.
+- An item that fails returns its own error. The other items still succeed.
 - Review each endpoint's design with the user before you implement it.
 
 ## Cryptography
