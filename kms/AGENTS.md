@@ -3,8 +3,10 @@
 `kms` holds the KEK (key encryption key) for secret values. It does two
 operations for `api`: wrap a DEK (data encryption key) and unwrap a DEK. It
 never sees secret values, it never stores anything, and it has no database
-access. Status: planned. Until `kms` exists, `api` wraps and unwraps DEKs in
-process; moving to `kms` replaces only those two functions in `api`.
+access. Status: `internal/kek` seals (wraps) and opens (unwraps) DEKs, and
+`/health` is the only endpoint; the seal and open endpoints come next. Until
+`kms` is deployed, `api` wraps and unwraps DEKs in process; moving to `kms`
+replaces only those two functions in `api`.
 
 ## Why it is separate
 
@@ -56,7 +58,13 @@ has the KEK has no database.
 
 ## Environment
 
-Required: `KEK`, `KMS_INTERNAL_KEY`. Optional: `KEK_PREVIOUS`, `PORT`.
+Required: `KEK`, `KMS_INTERNAL_KEY`. Optional: `KEK_PREVIOUS`, `PORT`
+(default `8083`).
+
+`KEK` and `KEK_PREVIOUS` are standard base64 of 32 random bytes. Generate one
+with `openssl rand -base64 32` and keep the printed text as the offline backup.
+`kms` refuses to start when `KEK` is missing, is not base64, or is not 32
+bytes.
 
 ## Checks
 

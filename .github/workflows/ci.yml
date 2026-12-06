@@ -34,6 +34,7 @@ jobs:
       supabase: ${{ steps.filter.outputs.supabase }}
       audit: ${{ steps.filter.outputs.audit }}
       notify: ${{ steps.filter.outputs.notify }}
+      kms: ${{ steps.filter.outputs.kms }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -91,6 +92,9 @@ jobs:
               - '.github/**'
             notify:
               - 'notify/**'
+              - '.github/**'
+            kms:
+              - 'kms/**'
               - '.github/**'
 
   secrets:
@@ -455,11 +459,37 @@ jobs:
       - name: Build
         run: go build ./...
 
+  kms:
+    name: KMS
+    needs: changes
+    if: needs.changes.outputs.kms == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: kms
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: kms/go.mod
+          cache-dependency-path: kms/go.sum
+      - name: Format
+        run: test -z "$(gofmt -l .)"
+      - name: Test
+        run: go test -race ./...
+      - name: Vet
+        run: go vet ./...
+      - name: Build
+        run: go build ./...
+
   # The only required check in the main ruleset. Add every new job to needs.
   # A skipped required job counts as passed, so always() keeps this job running.
   ci-passed:
     name: CI Passed
-    needs: [changes, secrets, dependency-review, bun-audit, dashboard, bot, web, wiki, auth, api, notify, supabase, audit, deploy, cli]
+    needs: [changes, secrets, dependency-review, bun-audit, dashboard, bot, web, wiki, auth, api, notify, supabase, audit, deploy, cli, kms]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
