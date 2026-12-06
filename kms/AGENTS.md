@@ -65,16 +65,17 @@ The move also rotates the KEK, because `api` could read the old one.
   A wrapped DEK is 60 bytes.
 - Wrap always uses `KEK`. Unwrap tries `KEK`, then `KEK_PREVIOUS` if it is set.
   There is no key ID column.
-- Rewrap opens with either KEK and seals with `KEK`. The DEK never leaves
-  `kms`.
+- Rewrap returns "current" if `KEK` opens the DEK. If only `KEK_PREVIOUS`
+  opens it, rewrap seals it with `KEK`. The DEK never leaves `kms`.
 
 ## KEK rotation
 
 Safe with many machines. `value_ciphertext` does not change.
 
 1. Set `KEK` = old, `KEK_PREVIOUS` = new. Wait until every machine runs it.
-2. Set `KEK` = new, `KEK_PREVIOUS` = old.
-3. Wait longer than the `api` request timeout (10 s).
+2. Set `KEK` = new, `KEK_PREVIOUS` = old. Wait until every machine runs it.
+3. Then wait longer than the `api` request timeout (10 s), so that writes that
+   got a DEK wrapped with the old KEK finish.
 4. Run `api`'s `cmd/rewrap`. It rewraps every row still on the old KEK and
    writes back only if `wrapped_dek` is unchanged. Run it again: it must report
    0 rewrapped and 0 failed.
