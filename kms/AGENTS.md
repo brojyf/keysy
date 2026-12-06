@@ -1,7 +1,7 @@
 # AGENTS.md
 
-`kms` holds the KEK (key encryption key) for secret values. It does two
-operations for `api`: wrap a DEK (data encryption key) and unwrap a DEK. It
+`kms` holds the KEK (key encryption key) for secret values. It does three
+operations for `api`: wrap, unwrap, and rewrap a DEK (data encryption key). It
 never sees secret values, it never stores anything, and it has no database
 access. Status: planned. Until `kms` exists, `api` wraps and unwraps DEKs in
 process; moving to `kms` replaces only those two functions in `api`.
@@ -44,9 +44,21 @@ has the KEK has no database.
   A wrapped DEK is 60 bytes.
 - Wrap always uses `KEK`. Unwrap tries `KEK`, then `KEK_PREVIOUS` if it is set.
   There is no key ID column.
-- KEK rotation: set the new `KEK`, move the old one to `KEK_PREVIOUS`, re-wrap
-  every `wrapped_dek` through `kms`, then remove `KEK_PREVIOUS`.
-  `value_ciphertext` does not change.
+- Rewrap opens with either KEK and seals with `KEK`. The DEK never leaves
+  `kms`.
+
+## KEK rotation
+
+Safe with many machines. `value_ciphertext` does not change.
+
+1. Set `KEK` = old, `KEK_PREVIOUS` = new. Wait until every machine runs it.
+2. Set `KEK` = new, `KEK_PREVIOUS` = old.
+3. Wait longer than the `api` request timeout (10 s).
+4. Run `api`'s `cmd/rewrap`. It rewraps every row still on the old KEK and
+   writes back only if `wrapped_dek` is unchanged. Run it again: it must report
+   0 rewrapped and 0 failed.
+5. Remove `KEK_PREVIOUS`. Destroy the offline copy of the old KEK only after
+   every database backup older than step 4 expires.
 
 ## Logging and limits
 
