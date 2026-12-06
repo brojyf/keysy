@@ -85,7 +85,9 @@ Safe with many machines. `value_ciphertext` does not change.
 ## Logging and limits
 
 - Log every unwrap request (item count, result, request ID) so that misuse by a
-  breached `api` is visible. Rate-limit unwrap.
+  breached `api` is visible.
+- Rate-limit unwrap by DEK count, not by request count. Limit the item count
+  per batch and the request body size.
 - Never log a KEK, a DEK, a wrapped DEK, or an AAD.
 
 ## Environment
