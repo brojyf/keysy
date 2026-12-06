@@ -4,27 +4,46 @@
 operations for `api`: wrap, unwrap, and rewrap a DEK (data encryption key). It
 never sees secret values, it never stores anything, and it has no database
 access. Status: planned. Until `kms` exists, `api` wraps and unwraps DEKs in
-process; moving to `kms` replaces only those two functions in `api`.
+process. Then `kms` runs on the `keysy` machine, and later it moves to a second
+Fly account.
 
 ## Why it is separate
 
 `api` can read `value_ciphertext` and `wrapped_dek` from the database. If `api`
 also held the KEK, one breach of `api` would expose every secret offline. With
 `kms` separate, the party that has the database has no KEK, and the party that
-has the KEK has no database.
+has the KEK has no database. This is true only after the move to the second
+Fly account.
 
 ## Deployment
 
-- Run `kms` as its own Fly app in a second Fly account. Never deploy it to the
-  `keysy` machine or the main Fly account.
-- Store the KEK only as a Fly secret of that app. Never give `kms` database,
-  Kafka, or Supabase credentials.
+On the `keysy` machine (first):
+
+- Run `kms` under s6 and listen only on 127.0.0.1.
+- The KEK is a Fly secret of the `keysy` app. `api` shares the machine, the
+  user, and the environment, so a breach of `api` exposes the KEK.
+
+In the second Fly account (target):
+
+- Run `kms` as its own Fly app. Store the KEK only as a Fly secret of that app.
+  Never give `kms` database, Kafka, or Supabase credentials.
 - Use a separate deploy credential for the second account. The main
   repository's Fly token must not be able to deploy `kms`.
-- Keep an offline backup of the KEK outside both Fly accounts. Without the KEK,
-  no secret can be decrypted.
 - Fly private networks do not connect across accounts, so `api` calls `kms`
   over the public network with TLS.
+
+Always keep an offline backup of the KEK outside Fly. Without the KEK, no
+secret can be decrypted.
+
+## Move to the second Fly account
+
+The move also rotates the KEK, because `api` could read the old one.
+
+1. Deploy `kms` in the second account with `KEK` = a new KEK and
+   `KEK_PREVIOUS` = the current KEK.
+2. Point `api` at the new `kms`, remove `kms` from the `keysy` machine, and
+   unset the KEK on the `keysy` app.
+3. Do steps 3 to 5 of KEK rotation.
 
 ## Interface
 
