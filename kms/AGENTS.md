@@ -1,0 +1,64 @@
+# AGENTS.md
+
+`kms` holds the KEK (key encryption key) for secret values. It does two
+operations for `api`: wrap a DEK (data encryption key) and unwrap a DEK. It
+never sees secret values, it never stores anything, and it has no database
+access. Status: planned. Until `kms` exists, `api` wraps and unwraps DEKs in
+process; moving to `kms` replaces only those two functions in `api`.
+
+## Why it is separate
+
+`api` can read `value_ciphertext` and `wrapped_dek` from the database. If `api`
+also held the KEK, one breach of `api` would expose every secret offline. With
+`kms` separate, the party that has the database has no KEK, and the party that
+has the KEK has no database.
+
+## Deployment
+
+- Run `kms` as its own Fly app in a second Fly account. Never deploy it to the
+  `keysy` machine or the main Fly account.
+- Store the KEK only as a Fly secret of that app. Never give `kms` database,
+  Kafka, or Supabase credentials.
+- Use a separate deploy credential for the second account. The main
+  repository's Fly token must not be able to deploy `kms`.
+- Keep an offline backup of the KEK outside both Fly accounts. Without the KEK,
+  no secret can be decrypted.
+- Fly private networks do not connect across accounts, so `api` calls `kms`
+  over the public network with TLS.
+
+## Interface
+
+- HTTP JSON with Go and Gin.
+- Every request except `/health` sends `KMS_INTERNAL_KEY` in `X-Internal-Key`,
+  or `kms` returns 401.
+- Wrap and unwrap are batch operations: one request carries many items, and the
+  response keeps the request order. `api` sends one request per user request,
+  never one request per secret.
+- Each item carries its AAD. `api` builds it as `org_id + "/" + secret id`.
+- Review each endpoint's design with the user before you implement it.
+
+## Cryptography
+
+- AES-256-GCM through Go's `cipher.NewGCMWithRandomNonce`: a random 12-byte
+  nonce goes in front of the ciphertext and a 16-byte tag goes after it.
+  A wrapped DEK is 60 bytes.
+- Wrap always uses `KEK`. Unwrap tries `KEK`, then `KEK_PREVIOUS` if it is set.
+  There is no key ID column.
+- KEK rotation: set the new `KEK`, move the old one to `KEK_PREVIOUS`, re-wrap
+  every `wrapped_dek` through `kms`, then remove `KEK_PREVIOUS`.
+  `value_ciphertext` does not change.
+
+## Logging and limits
+
+- Log every unwrap request (item count, result, request ID) so that misuse by a
+  breached `api` is visible. Rate-limit unwrap.
+- Never log a KEK, a DEK, a wrapped DEK, or an AAD.
+
+## Environment
+
+Required: `KEK`, `KMS_INTERNAL_KEY`. Optional: `KEK_PREVIOUS`, `PORT`.
+
+## Checks
+
+Run `gofmt -l .`, `go vet ./...`, `go test -race ./...`, and `go build ./...`.
+Tests must not call live services.
