@@ -14,6 +14,7 @@ and infrastructure files live in a single Git repository.
 | `auth/` | Reserved for the authentication service. |
 | `notify/` | Go process that consumes email requests from Kafka and sends them through Resend. |
 | `audit/` | Reserved for the audit service. |
+| `kms/` | Go service that holds the KEK and wraps and unwraps DEKs for the API. |
 | `status/` | Reserved for health checks that report whether the services are up. |
 | `cli/` | Go CLI, built with Cobra. |
 | `dashboard/` | React and TypeScript web app, built with Vite. |
