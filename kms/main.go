@@ -33,7 +33,7 @@ func main() {
 		log.Fatal(err)
 	}
 	server := &http.Server{
-		Addr: net.JoinHostPort("", port), Handler: router, ReadHeaderTimeout: 5 * time.Second,
+		Addr: net.JoinHostPort(os.Getenv("HOST"), port), Handler: router, ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout: 10 * time.Second, WriteTimeout: 20 * time.Second, IdleTimeout: 60 * time.Second,
 		MaxHeaderBytes: 16 << 10,
 	}

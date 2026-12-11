@@ -93,8 +93,8 @@ Safe with many machines. `value_ciphertext` does not change.
 
 ## Environment
 
-Required: `KEK`, `KMS_INTERNAL_KEY`. Optional: `KEK_PREVIOUS`, `PORT`
-(default `8083`).
+Required: `KEK`, `KMS_INTERNAL_KEY`. Optional: `KEK_PREVIOUS`, `HOST`
+(empty = all interfaces; s6 sets `127.0.0.1`), and `PORT` (default `8083`).
 
 `KEK` and `KEK_PREVIOUS` are standard base64 of 32 random bytes. Generate one
 with `openssl rand -base64 32` and keep the printed text as the offline backup.
