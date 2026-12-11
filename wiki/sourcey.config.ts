@@ -103,7 +103,7 @@ export default defineConfig({
         source: markdown({
           root: './audit',
           slugs: 'file',
-          groups: [{ group: 'General', pages: ['overview', databaseSchemaLink] }],
+          groups: [{ group: 'General', pages: ['overview', { href: '/database-schema#audit-database', label: 'Database schema' }] }],
         }),
       },
       {
