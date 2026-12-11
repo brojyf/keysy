@@ -15,7 +15,7 @@
       "sublabel": "Google sign-in only",
       "pos": [
         40,
-        180
+        40
       ],
       "size": [
         140,
@@ -48,6 +48,20 @@
       "size": [
         140,
         60
+      ]
+    },
+    {
+      "id": "kms",
+      "type": "security",
+      "label": "kms",
+      "sublabel": "KEK \u00b7 planned",
+      "size": [
+        92,
+        60
+      ],
+      "pos": [
+        40,
+        180
       ]
     },
     {
@@ -213,7 +227,7 @@
       "to": "auth",
       "label": "sign in",
       "fromSide": "left",
-      "toSide": "top"
+      "toSide": "right"
     },
     {
       "id": "auth-proxy",
@@ -221,7 +235,7 @@
       "to": "supabase",
       "label": "proxy Supabase Auth",
       "variant": "security",
-      "fromSide": "bottom",
+      "fromSide": "left",
       "toSide": "left"
     },
     {
@@ -241,6 +255,15 @@
       "variant": "emphasis",
       "fromSide": "bottom",
       "toSide": "top"
+    },
+    {
+      "id": "wrap-dek",
+      "from": "api",
+      "to": "kms",
+      "label": "wrap / unwrap DEK",
+      "variant": "dashed",
+      "fromSide": "left",
+      "toSide": "right"
     },
     {
       "id": "llm-call",
