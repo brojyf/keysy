@@ -16,7 +16,7 @@
   },
   "dependencies": {
     "@ai-sdk/deepseek": "^3.0.93",
-    "@platformatic/kafka": "^2.20.0",
+    "@platformatic/kafka": "^2.21.0",
     "@vercel/connect": ">=2.9.6",
     "ai": "^7.0.187",
     "eve": "^1.6.1",
