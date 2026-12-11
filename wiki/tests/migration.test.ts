@@ -385,6 +385,14 @@ test('API and Auth sidebars show their general pages and list every endpoint by 
   }
 });
 
+test('API and Audit sidebars link to the database schema pages', async () => {
+  const api = await Bun.file(new URL('api.html', output)).text();
+  expect(await matches(api, '#sidebar nav[aria-label="API"] a[href="/database-schema"]')).toHaveLength(1);
+
+  const audit = await Bun.file(new URL('audit/overview.html', output)).text();
+  expect(await matches(audit, '#sidebar nav[aria-label="Audit"] a[href="/database-schema#audit-database"]')).toHaveLength(1);
+});
+
 test('the API sidebar groups member endpoints under People', async () => {
   const html = await Bun.file(new URL('api.html', output)).text();
   const group = html.match(/<details[^>]*><summary><span class="nav-group-label">People<\/span>[\s\S]*?<\/details>/)?.[0] ?? '';

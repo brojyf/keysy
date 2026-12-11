@@ -6,6 +6,9 @@ description: "Audit service in the Keysy monorepo."
 `audit/` is the Go service that keeps the audit log.
 It consumes events from the `keysy.audit` Kafka topic and stores them in its own PostgreSQL database.
 A unique `event_id` makes a republished event a no-op.
-`audit` commits the Kafka offset only after the insert, retries database errors until they succeed, and drops malformed events.
+`audit` commits the Kafka offset after it stores an event or skips a duplicate.
+It commits after it deletes an org's log for an `org_deleted` event.
+It commits after it drops a malformed event.
+It retries database errors until they succeed.
 `api` reads the log through `GET /v0/orgs/{orgId}/events`.
 `audit/migrations` holds the goose migrations.
