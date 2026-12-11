@@ -15,7 +15,7 @@
     "typecheck": "tsc"
   },
   "dependencies": {
-    "@ai-sdk/deepseek": "^3.0.93",
+    "@ai-sdk/deepseek": "^3.0.95",
     "@platformatic/kafka": "^2.20.0",
     "@vercel/connect": ">=2.9.6",
     "ai": "^7.0.187",
