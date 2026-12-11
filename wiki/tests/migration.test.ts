@@ -24,6 +24,7 @@ const routes = [
   ['notify/overview', 'Introduction'],
   ...emailTemplates.map(([alias, title]) => [`notify/templates/${alias}`, title]),
   ['audit/overview', 'Introduction'],
+  ['audit/database-schema', 'Database schema'],
   ['cli/overview', 'Introduction'],
   ['cli/endpoints', 'Endpoint overview'],
   ['dashboard/overview', 'Introduction'],
