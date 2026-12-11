@@ -75,11 +75,16 @@ rotation, rewrap, and the move are planned in issue #404.
 - Rate-limit unwrap by DEK count, not by request count. Limit the item count
   per batch and the request body size.
 - Never log a KEK, a DEK, a wrapped DEK, or an AAD.
+- Logs go to stdout as JSON and, when `OTEL_EXPORTER_OTLP_ENDPOINT` is set, to
+  the OpenTelemetry Collector over OTLP/HTTP as service `keysy-kms`. On
+  SIGTERM, `kms` stops HTTP within 6 s and sends buffered logs within 9 s,
+  before s6 stops the collector.
 
 ## Environment
 
 Required: `KEK`, `KMS_INTERNAL_KEY`. Optional: `HOST`
-(empty = all interfaces; s6 sets `127.0.0.1`), and `PORT` (default `8083`).
+(empty = all interfaces; s6 sets `127.0.0.1`), `PORT` (default `8083`), and
+`OTEL_EXPORTER_OTLP_ENDPOINT` (unset = no export).
 
 `KEK` is standard base64 of 32 random bytes. Generate one
 with `openssl rand -base64 32` and keep the printed text as the offline backup.

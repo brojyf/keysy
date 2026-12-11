@@ -1,18 +1,23 @@
 package main
 
 import (
+	"context"
 	"log"
 	"log/slog"
 	"net"
 	"net/http"
 	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
 	"github.com/brojyf/keysy/kms/internal/config"
 	"github.com/brojyf/keysy/kms/internal/deks"
 	"github.com/brojyf/keysy/kms/internal/health"
 	"github.com/brojyf/keysy/kms/internal/kek"
+	"github.com/brojyf/keysy/kms/internal/telemetry"
 	"github.com/gin-gonic/gin"
+	"go.opentelemetry.io/contrib/bridges/otelslog"
 	"golang.org/x/time/rate"
 )
 
@@ -30,13 +35,21 @@ func main() {
 	if port == "" {
 		port = "8083"
 	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	stopTelemetry, err := telemetry.Start(ctx, "keysy-kms")
+	if err != nil {
+		log.Fatal("telemetry initialization failed")
+	}
+	logger := slog.New(slog.NewMultiHandler(slog.NewJSONHandler(os.Stdout, nil), otelslog.NewHandler("github.com/brojyf/keysy/kms")))
+	slog.SetDefault(logger)
 	gin.SetMode(gin.ReleaseMode)
 	router := gin.New()
 	router.GET("/health", health.Get)
 	handler := deks.Handler{
 		Keyring: keyring,
 		Limiter: rate.NewLimiter(deks.UnwrapRate, deks.UnwrapBurst),
-		Logger:  slog.New(slog.NewJSONHandler(os.Stdout, nil)),
+		Logger:  logger,
 		Key:     c.InternalKey,
 	}
 	v0 := router.Group("/v0", handler.RequireKey)
@@ -50,5 +63,20 @@ func main() {
 		ReadTimeout: 10 * time.Second, WriteTimeout: 20 * time.Second, IdleTimeout: 60 * time.Second,
 		MaxHeaderBytes: 16 << 10,
 	}
-	log.Fatal(server.ListenAndServe())
+	go func() {
+		if err := server.ListenAndServe(); err != http.ErrServerClosed {
+			log.Fatal(err)
+		}
+	}()
+	<-ctx.Done()
+	// s6 stops the collector 10 s after SIGTERM, so finish within 9 s:
+	// stop HTTP within 6 s, then send the buffered logs.
+	deadline, cancel := context.WithTimeout(context.Background(), 9*time.Second)
+	defer cancel()
+	stopCtx, stopCancel := context.WithTimeout(deadline, 6*time.Second)
+	defer stopCancel()
+	_ = server.Shutdown(stopCtx)
+	if err := stopTelemetry(deadline); err != nil {
+		logger.WarnContext(deadline, "telemetry shutdown failed", "error", err)
+	}
 }
