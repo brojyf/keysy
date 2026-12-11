@@ -24,7 +24,6 @@ const routes = [
   ['notify/overview', 'Introduction'],
   ...emailTemplates.map(([alias, title]) => [`notify/templates/${alias}`, title]),
   ['audit/overview', 'Introduction'],
-  ['audit/database-schema', 'Database schema'],
   ['cli/overview', 'Introduction'],
   ['cli/endpoints', 'Endpoint overview'],
   ['dashboard/overview', 'Introduction'],
@@ -358,16 +357,16 @@ test('API and Auth tabs render their OpenAPI contracts as the source of truth', 
   expect(stylesheet).toMatch(/#sourcey #authentication \{\s*display: none;/);
 });
 
-test('API and Auth sidebars show the introduction and list every endpoint by path, with cURL samples only', async () => {
-  for (const [route, label, firstEntries, groupCount] of [
-    ['api', 'API', ['Account', 'GET', '/v0/me'], 6],
-    ['auth', 'Auth', ['GET', '/v0/auth/google'], 0],
+test('API and Auth sidebars show their general pages and list every endpoint by path, with cURL samples only', async () => {
+  for (const [route, label, generalEntries, firstEntries, groupCount] of [
+    ['api', 'API', ['Introduction', 'Database schema'], ['Account', 'GET', '/v0/me'], 6],
+    ['auth', 'Auth', ['Introduction'], ['GET', '/v0/auth/google'], 0],
   ] as const) {
     const html = await Bun.file(new URL(`${route}.html`, output)).text();
     const sidebar = html.match(new RegExp(`<nav[^>]*aria-label="${label}"[^>]*>[\\s\\S]*?</nav>`))![0];
     const labels = [...sidebar.matchAll(/>([^<>]+)</g)].map((match) => match[1]!.trim()).filter(Boolean);
     const endpointLinks = (await matches(sidebar, 'a[href]')).map(({ href }) => href!).filter((href) => href.startsWith(`/${route}/operations/`));
-    expect(labels.slice(0, 3 + firstEntries.length)).toEqual(['General', 'Introduction', 'API endpoints', ...firstEntries]);
+    expect(labels.slice(0, 2 + generalEntries.length + firstEntries.length)).toEqual(['General', ...generalEntries, 'API endpoints', ...firstEntries]);
     // Sourcey publishes OPTIONS pages but omits them from sidebar navigation.
     expect(labels.filter((entry) => entry.startsWith('/'))).toHaveLength(await operationCount(route, false));
     expect(labels).toContain('/health');

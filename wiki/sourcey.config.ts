@@ -1,13 +1,16 @@
 import { readFileSync } from 'node:fs';
-import { defineConfig, markdown, openapi } from 'sourcey';
+import { defineConfig, markdown, openapi, type PageNavigation } from 'sourcey';
 import { architectureDiagram } from './components/architecture-diagram';
 import { emailTemplatePreview } from './components/email-template-preview';
 import { themedImage } from './components/themed-image';
 import { tokenDark, tokenLight, writeWikiTheme } from './design-tokens';
 
+// Links to the Overview tab's Database schema page from a service tab's sidebar.
+const databaseSchemaLink = { page: 'database-schema', tab: '', label: 'Database schema' };
+
 // Lists each operation by its path, in spec order, from the `paths` block's fixed indentation.
 // Grouped specs get one collapsed group per tag; short specs stay flat. OPTIONS preflights are left out.
-function endpointNavigation(specPath: string, grouped: boolean) {
+function endpointNavigation(specPath: string, grouped: boolean, generalPages: PageNavigation[] = []) {
   const spec = readFileSync(new URL(specPath, import.meta.url), 'utf8');
   const tagGroups = new Map<string, { group: string; collapsed: boolean; pages: { operation: string; label: string }[] }>();
   let path = '';
@@ -23,7 +26,7 @@ function endpointNavigation(specPath: string, grouped: boolean) {
   }
   const groups = [...tagGroups.values()];
   return [
-    { group: 'General', pages: [{ page: 'introduction', label: 'Introduction' }] },
+    { group: 'General', pages: [{ page: 'introduction', label: 'Introduction' }, ...generalPages] },
     { group: 'API endpoints', pages: grouped ? groups : groups.flatMap((group) => group.pages) },
   ];
 }
@@ -66,7 +69,7 @@ export default defineConfig({
         tab: 'API',
         slug: 'api',
         source: openapi('../openapi/api.yaml'),
-        navigation: endpointNavigation('../openapi/api.yaml', true),
+        navigation: endpointNavigation('../openapi/api.yaml', true, [databaseSchemaLink]),
         anchors: { introduction: { 'tag-members': 'tag-people' } },
         reference: { split: 'operations' },
         tryIt: false,
@@ -100,7 +103,7 @@ export default defineConfig({
         source: markdown({
           root: './audit',
           slugs: 'file',
-          groups: [{ group: 'General', pages: ['overview', 'database-schema'] }],
+          groups: [{ group: 'General', pages: ['overview', databaseSchemaLink] }],
         }),
       },
       {
