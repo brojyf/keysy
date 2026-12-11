@@ -1,12 +1,12 @@
 # AGENTS.md
 
-`kms` holds the KEK (key encryption key) for secret values. It does three
-operations for `api`: wrap, unwrap, and rewrap a DEK (data encryption key). It
+`kms` holds the KEK (key encryption key) for secret values. It does two
+operations for `api`: wrap and unwrap a DEK (data encryption key). It
 never sees secret values, it never stores anything, and it has no database
 access. Status: `internal/kek` seals (wraps) and opens (unwraps) DEKs, and
-`/health` is the only endpoint; the wrap, unwrap, and rewrap endpoints come
-next. Until `kms` is deployed, `api` wraps and unwraps DEKs in process. Then
-`kms` runs on the `keysy` machine, and later it moves to a second Fly account.
+`/health` is the only endpoint; the wrap and unwrap endpoints come next.
+Until `kms` is deployed, `api` wraps and unwraps DEKs in process. Then `kms`
+runs on the `keysy` machine, and later it moves to a second Fly account.
 
 ## Why it is separate
 
@@ -38,13 +38,8 @@ secret can be decrypted.
 
 ## Move to the second Fly account
 
-The move also rotates the KEK, because `api` could read the old one.
-
-1. Deploy `kms` in the second account with `KEK` = a new KEK and
-   `KEK_PREVIOUS` = the current KEK.
-2. Point `api` at the new `kms`, remove `kms` from the `keysy` machine, and
-   unset the KEK on the `keysy` app.
-3. Do steps 3 to 5 of KEK rotation.
+The move also rotates the KEK, because `api` could read the old one. KEK
+rotation, rewrap, and the move are planned in issue #404.
 
 ## Interface
 
@@ -64,24 +59,7 @@ The move also rotates the KEK, because `api` could read the old one.
 - AES-256-GCM through Go's `cipher.NewGCMWithRandomNonce`: a random 12-byte
   nonce goes in front of the ciphertext and a 16-byte tag goes after it.
   A wrapped DEK is 60 bytes.
-- Wrap always uses `KEK`. Unwrap tries `KEK`, then `KEK_PREVIOUS` if it is set.
-  There is no key ID column.
-- Rewrap returns "current" if `KEK` opens the DEK. If only `KEK_PREVIOUS`
-  opens it, rewrap seals it with `KEK`. The DEK never leaves `kms`.
-
-## KEK rotation
-
-Safe with many machines. `value_ciphertext` does not change.
-
-1. Set `KEK` = old, `KEK_PREVIOUS` = new. Wait until every machine runs it.
-2. Set `KEK` = new, `KEK_PREVIOUS` = old. Wait until every machine runs it.
-3. Then wait longer than the `api` request timeout (10 s), so that writes that
-   got a DEK wrapped with the old KEK finish.
-4. Run `api`'s `cmd/rewrap`. It rewraps every row still on the old KEK and
-   writes back only if `wrapped_dek` is unchanged. Run it again: it must report
-   0 rewrapped and 0 failed.
-5. Remove `KEK_PREVIOUS`. Destroy the offline copy of the old KEK only after
-   every database backup older than step 4 expires.
+- Wrap and unwrap use `KEK`. There is no key ID column.
 
 ## Logging and limits
 
@@ -93,10 +71,10 @@ Safe with many machines. `value_ciphertext` does not change.
 
 ## Environment
 
-Required: `KEK`, `KMS_INTERNAL_KEY`. Optional: `KEK_PREVIOUS`, `HOST`
+Required: `KEK`, `KMS_INTERNAL_KEY`. Optional: `HOST`
 (empty = all interfaces; s6 sets `127.0.0.1`), and `PORT` (default `8083`).
 
-`KEK` and `KEK_PREVIOUS` are standard base64 of 32 random bytes. Generate one
+`KEK` is standard base64 of 32 random bytes. Generate one
 with `openssl rand -base64 32` and keep the printed text as the offline backup.
 `kms` refuses to start when `KEK` is missing, is not base64, or is not 32
 bytes.

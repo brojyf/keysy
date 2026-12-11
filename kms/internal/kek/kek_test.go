@@ -12,9 +12,9 @@ var (
 	aad  = []byte("org-1/secret-1")
 )
 
-func mustKeyring(t *testing.T, current, previous []byte) *Keyring {
+func mustKeyring(t *testing.T, current []byte) *Keyring {
 	t.Helper()
-	k, err := New(current, previous)
+	k, err := New(current)
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
@@ -22,7 +22,7 @@ func mustKeyring(t *testing.T, current, previous []byte) *Keyring {
 }
 
 func TestSealThenOpenReturnsTheDEK(t *testing.T) {
-	k := mustKeyring(t, kekA, nil)
+	k := mustKeyring(t, kekA)
 	sealed, err := k.SealDEK(dek, aad)
 	if err != nil {
 		t.Fatalf("SealDEK: %v", err)
@@ -40,7 +40,7 @@ func TestSealThenOpenReturnsTheDEK(t *testing.T) {
 }
 
 func TestSealUsesANewNonceEachTime(t *testing.T) {
-	k := mustKeyring(t, kekA, nil)
+	k := mustKeyring(t, kekA)
 	first, _ := k.SealDEK(dek, aad)
 	second, _ := k.SealDEK(dek, aad)
 	if bytes.Equal(first, second) {
@@ -48,26 +48,8 @@ func TestSealUsesANewNonceEachTime(t *testing.T) {
 	}
 }
 
-func TestOpenFallsBackToThePreviousKEK(t *testing.T) {
-	sealed, _ := mustKeyring(t, kekA, nil).SealDEK(dek, aad)
-	opened, err := mustKeyring(t, kekB, kekA).OpenDEK(sealed, aad)
-	if err != nil {
-		t.Fatalf("OpenDEK: %v", err)
-	}
-	if !bytes.Equal(opened, dek) {
-		t.Fatal("opened DEK differs from the sealed DEK")
-	}
-}
-
-func TestSealAlwaysUsesTheCurrentKEK(t *testing.T) {
-	sealed, _ := mustKeyring(t, kekB, kekA).SealDEK(dek, aad)
-	if _, err := mustKeyring(t, kekB, nil).OpenDEK(sealed, aad); err != nil {
-		t.Fatalf("current KEK alone cannot open: %v", err)
-	}
-}
-
 func TestOpenFails(t *testing.T) {
-	sealed, _ := mustKeyring(t, kekA, nil).SealDEK(dek, aad)
+	sealed, _ := mustKeyring(t, kekA).SealDEK(dek, aad)
 	tampered := bytes.Clone(sealed)
 	tampered[20] ^= 1
 	cases := []struct {
@@ -76,12 +58,11 @@ func TestOpenFails(t *testing.T) {
 		sealed  []byte
 		aad     []byte
 	}{
-		{"wrong KEK", mustKeyring(t, kekB, nil), sealed, aad},
-		{"neither KEK matches", mustKeyring(t, kekB, kekB), sealed, aad},
-		{"other row's AAD", mustKeyring(t, kekA, nil), sealed, []byte("org-2/secret-1")},
-		{"tampered byte", mustKeyring(t, kekA, nil), tampered, aad},
-		{"wrong length", mustKeyring(t, kekA, nil), sealed[:SealedDEKSize-1], aad},
-		{"empty AAD", mustKeyring(t, kekA, nil), sealed, nil},
+		{"wrong KEK", mustKeyring(t, kekB), sealed, aad},
+		{"other row's AAD", mustKeyring(t, kekA), sealed, []byte("org-2/secret-1")},
+		{"tampered byte", mustKeyring(t, kekA), tampered, aad},
+		{"wrong length", mustKeyring(t, kekA), sealed[:SealedDEKSize-1], aad},
+		{"empty AAD", mustKeyring(t, kekA), sealed, nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -93,7 +74,7 @@ func TestOpenFails(t *testing.T) {
 }
 
 func TestSealRejectsBadInput(t *testing.T) {
-	k := mustKeyring(t, kekA, nil)
+	k := mustKeyring(t, kekA)
 	if _, err := k.SealDEK(dek[:KeySize-1], aad); err == nil {
 		t.Fatal("31-byte DEK accepted")
 	}
@@ -103,10 +84,7 @@ func TestSealRejectsBadInput(t *testing.T) {
 }
 
 func TestNewRejectsBadKEKLength(t *testing.T) {
-	if _, err := New(kekA[:16], nil); err == nil {
+	if _, err := New(kekA[:16]); err == nil {
 		t.Fatal("16-byte KEK accepted")
-	}
-	if _, err := New(kekA, kekB[:16]); err == nil {
-		t.Fatal("16-byte KEK_PREVIOUS accepted")
 	}
 }

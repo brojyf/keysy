@@ -19,7 +19,7 @@ func main() {
 		log.Fatal(err)
 	}
 	// Fail at startup on a bad KEK, not on the first request.
-	if _, err := kek.New(c.KEK, c.KEKPrevious); err != nil {
+	if _, err := kek.New(c.KEK); err != nil {
 		log.Fatal(err)
 	}
 	port := os.Getenv("PORT")

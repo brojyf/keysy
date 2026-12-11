@@ -15,25 +15,18 @@ const (
 	SealedDEKSize = 12 + KeySize + 16
 )
 
-// Keyring holds the current KEK and, during rotation, the previous KEK.
+// Keyring holds the KEK. KEK rotation (a previous KEK) is issue #404.
 type Keyring struct {
-	current  cipher.AEAD
-	previous cipher.AEAD // nil when KEK_PREVIOUS is not set
+	current cipher.AEAD
 }
 
-// New builds a Keyring. previous may be nil.
-func New(current, previous []byte) (*Keyring, error) {
-	k := &Keyring{}
-	var err error
-	if k.current, err = newAEAD(current); err != nil {
+// New builds a Keyring.
+func New(current []byte) (*Keyring, error) {
+	aead, err := newAEAD(current)
+	if err != nil {
 		return nil, fmt.Errorf("KEK: %w", err)
 	}
-	if previous != nil {
-		if k.previous, err = newAEAD(previous); err != nil {
-			return nil, fmt.Errorf("KEK_PREVIOUS: %w", err)
-		}
-	}
-	return k, nil
+	return &Keyring{current: aead}, nil
 }
 
 // newAEAD returns AES-256-GCM that makes a random 12-byte nonce
@@ -49,7 +42,7 @@ func newAEAD(key []byte) (cipher.AEAD, error) {
 	return cipher.NewGCMWithRandomNonce(block)
 }
 
-// SealDEK encrypts dek with the current KEK. aad binds the result to one secret row.
+// SealDEK encrypts dek with the KEK. aad binds the result to one secret row.
 func (k *Keyring) SealDEK(dek, aad []byte) ([]byte, error) {
 	if len(dek) != KeySize {
 		return nil, fmt.Errorf("seal DEK: DEK must be %d bytes, got %d", KeySize, len(dek))
@@ -60,7 +53,7 @@ func (k *Keyring) SealDEK(dek, aad []byte) ([]byte, error) {
 	return k.current.Seal(nil, nil, dek, aad), nil
 }
 
-// OpenDEK decrypts a sealed DEK. It tries the current KEK, then the previous KEK.
+// OpenDEK decrypts a sealed DEK.
 // A wrong KEK, a different AAD, or a changed byte all fail the tag check.
 func (k *Keyring) OpenDEK(sealed, aad []byte) ([]byte, error) {
 	if len(sealed) != SealedDEKSize {
@@ -69,13 +62,9 @@ func (k *Keyring) OpenDEK(sealed, aad []byte) ([]byte, error) {
 	if len(aad) == 0 {
 		return nil, errors.New("open DEK: AAD is required")
 	}
-	if dek, err := k.current.Open(nil, nil, sealed, aad); err == nil {
-		return dek, nil
+	dek, err := k.current.Open(nil, nil, sealed, aad)
+	if err != nil {
+		return nil, errors.New("open DEK: the KEK does not match")
 	}
-	if k.previous != nil {
-		if dek, err := k.previous.Open(nil, nil, sealed, aad); err == nil {
-			return dek, nil
-		}
-	}
-	return nil, errors.New("open DEK: no KEK matches")
+	return dek, nil
 }

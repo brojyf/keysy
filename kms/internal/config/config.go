@@ -9,8 +9,7 @@ import (
 )
 
 type Config struct {
-	KEK         []byte
-	KEKPrevious []byte // nil when KEK_PREVIOUS is not set
+	KEK []byte
 }
 
 // Load fails when KEK is missing or not base64. kek.New checks the key length.
@@ -18,23 +17,15 @@ type Config struct {
 func Load() (Config, error) {
 	var c Config
 	var err error
-	if c.KEK, err = decodeKey("KEK", true); err != nil {
-		return c, err
-	}
-	if c.KEKPrevious, err = decodeKey("KEK_PREVIOUS", false); err != nil {
-		return c, err
-	}
-	return c, nil
+	c.KEK, err = decodeKey("KEK")
+	return c, err
 }
 
 // decodeKey reads a standard base64 key, such as the output of `openssl rand -base64 32`.
-func decodeKey(name string, required bool) ([]byte, error) {
+func decodeKey(name string) ([]byte, error) {
 	value := strings.TrimSpace(os.Getenv(name))
 	if value == "" {
-		if required {
-			return nil, fmt.Errorf("%s is required", name)
-		}
-		return nil, nil
+		return nil, fmt.Errorf("%s is required", name)
 	}
 	key, err := base64.StdEncoding.DecodeString(value)
 	if err != nil {
