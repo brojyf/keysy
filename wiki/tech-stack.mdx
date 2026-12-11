@@ -8,7 +8,7 @@ description: "Keysy's technology choices."
 | Layer | Technology | Role |
 | --- | --- | --- |
 | Frontend | TypeScript 7 on Bun | Language, runtime and toolchain for web applications |
-| Dashboard | Next.js | Web application in `dashboard/` |
+| Dashboard | Vite, React and TanStack Router | Single-page application in `dashboard/` |
 | Landing page | Astro with React | Static marketing site in `web/` |
 | Backend services | Go, Gin, GORM and Air | HTTP services and event consumers; PostgreSQL access via GORM; automatic rebuilds and restarts via Air during development |
 
@@ -21,7 +21,7 @@ description: "Keysy's technology choices."
 | Cache | Dragonfly | Redis-compatible read cache for the `api` service |
 | Event streaming | Apache Kafka | Audit events and email requests in separate topics |
 | Audit store | PostgreSQL | Audit log, owned by the `audit` service |
-| Serverless compute | Cloudflare Workers | Hosting for `web/` and `wiki/` |
+| Serverless compute | Cloudflare Workers | Hosting for `web/`, `wiki/` and `dashboard/` |
 | Transactional email | Resend | Email delivery with idempotency keys |
 
 ## Platform and operations

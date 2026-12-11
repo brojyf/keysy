@@ -3,16 +3,9 @@ title: "Introduction"
 description: "Keysy's email delivery service."
 ---
 
-`notify/` contains the Go service that sends Keysy emails.
-It reads email requests from the `keysy.email` Kafka topic and sends them through Resend.
-It handles organization invitations and account deletion notices.
-
-The service retries temporary failures a few times and then drops the message.
-Each drop writes a "notify email dropped" log line.
-There is no dead-letter topic.
-
-## Email templates
-
-Each email request names a template alias and supplies its variables.
+`notify/` is the Go service that sends Keysy emails.
+It reads email requests from the `keysy.email` Kafka topic.
+Each request names a Resend template and supplies its variables.
 The template sets the sender and the subject.
-Each template page shows its fields, variables, and a preview with sample values.
+`notify` sends each email to Resend with the event ID as the idempotency key, so a resent event does not send a second email.
+It retries temporary failures a few times, then drops the message and logs "notify email dropped".
