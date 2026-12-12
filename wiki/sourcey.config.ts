@@ -107,6 +107,15 @@ export default defineConfig({
         }),
       },
       {
+        tab: 'KMS',
+        slug: 'kms',
+        source: markdown({
+          root: './kms',
+          slugs: 'file',
+          groups: [{ group: 'General', pages: ['overview'] }],
+        }),
+      },
+      {
         tab: 'CLI',
         slug: 'cli',
         source: markdown({

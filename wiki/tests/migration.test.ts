@@ -24,6 +24,7 @@ const routes = [
   ['notify/overview', 'Introduction'],
   ...emailTemplates.map(([alias, title]) => [`notify/templates/${alias}`, title]),
   ['audit/overview', 'Introduction'],
+  ['kms/overview', 'Introduction'],
   ['cli/overview', 'Introduction'],
   ['cli/endpoints', 'Endpoint overview'],
   ['dashboard/overview', 'Introduction'],
@@ -40,7 +41,7 @@ async function matches(html: string, selector: string) {
 }
 
 test('navigation gives each service a section and includes references under Overview', async () => {
-  expect(config.navigation.tabs.map((tab) => tab.tab)).toEqual(['Overview', 'API', 'Auth', 'Notify', 'Audit', 'CLI', 'Dashboard']);
+  expect(config.navigation.tabs.map((tab) => tab.tab)).toEqual(['Overview', 'API', 'Auth', 'Notify', 'Audit', 'KMS', 'CLI', 'Dashboard']);
   expect(config.prettyUrls).toBe('strip');
   const html = await Bun.file(new URL('index.html', output)).text();
   expect((await matches(html, '#sidebar nav[aria-label="Overview"] a')).map(({ href }) => href)).toEqual([
@@ -235,7 +236,7 @@ for (const [route, title] of routes) {
     expect(canonical?.href).toBe(publicUrl);
     expect(document?.lang).toBe('en');
     expect(await matches(html, 'link[rel="alternate"][hreflang]')).toHaveLength(0);
-    expect(await matches(html, '.sourcey-section-tabs > a')).toHaveLength(7);
+    expect(await matches(html, '.sourcey-section-tabs > a')).toHaveLength(8);
     const [activeTab] = await matches(html, '.sourcey-section-tabs > a[aria-current="page"]');
     const activeTabHref = ['api', 'auth'].includes(route!) ? `/${route}` : route!.includes('/') ? `/${route!.split('/')[0]}/overview` : '/';
     expect(activeTab?.href).toBe(activeTabHref);
@@ -250,8 +251,8 @@ for (const [route, title] of routes) {
     expect(await matches(html, '#theme-toggle svg g')).toHaveLength(1);
     if (!['api', 'auth'].includes(route!)) {
       expect(await matches(html, '#content-area > header .h-5')).toHaveLength(1);
-      // The Audit tab has one page, so it has no previous or next page.
-      if (route !== 'audit/overview') {
+      // The Audit and KMS tabs have one page each, so they have no previous or next page.
+      if (!['audit/overview', 'kms/overview'].includes(route!)) {
         const [pagination] = await matches(html, '#content-area > nav');
         expect(pagination?.['aria-label']).toBe('Previous and next page');
         expect(stylesheet).toContain(`#sourcey #content-area > nav[aria-label='${pagination!['aria-label']}']`);
