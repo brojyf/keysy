@@ -9,7 +9,8 @@ test('the implemented schema shows the diagram of the implemented tables', () =>
   expect(schema).toContain('<ThemedImage src="/architecture/implemented-schema.svg" darkSrc="/architecture/implemented-schema-dark.svg" alt="Implemented Supabase tables" />');
   for (const name of ['profiles', 'orgs', 'members', 'org_id', 'user_id', 'role', 'display_name', 'agent_auto_apply', 'deleted_at', 'auth.users.id',
     'invitations', 'started_at', 'last_sent_at', 'invited_by_email', 'invitation_window_started_at', 'invitation_window_sends',
-    'outbox', 'event_id', 'type', 'payload', 'created_at']) {
+    'outbox', 'event_id', 'type', 'payload', 'created_at',
+    'folders', 'path', 'secrets', 'folder_id', 'key', 'value_ciphertext', 'wrapped_dek']) {
     for (const diagram of diagrams) expect(diagram).toContain(`>${name}</text>`);
   }
 });
