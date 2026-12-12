@@ -2,6 +2,7 @@ package kek
 
 import (
 	"bytes"
+	"errors"
 	"testing"
 )
 
@@ -57,17 +58,22 @@ func TestOpenFails(t *testing.T) {
 		keyring *Keyring
 		sealed  []byte
 		aad     []byte
+		want    error
 	}{
-		{"wrong KEK", mustKeyring(t, kekB), sealed, aad},
-		{"other row's AAD", mustKeyring(t, kekA), sealed, []byte("org-2/secret-1")},
-		{"tampered byte", mustKeyring(t, kekA), tampered, aad},
-		{"wrong length", mustKeyring(t, kekA), sealed[:SealedDEKSize-1], aad},
-		{"empty AAD", mustKeyring(t, kekA), sealed, nil},
+		{"wrong KEK", mustKeyring(t, kekB), sealed, aad, errOpenFailed},
+		{"other row's AAD", mustKeyring(t, kekA), sealed, []byte("org-2/secret-1"), errOpenFailed},
+		{"tampered byte", mustKeyring(t, kekA), tampered, aad, errOpenFailed},
+		{"wrong length", mustKeyring(t, kekA), sealed[:SealedDEKSize-1], aad, nil},
+		{"empty AAD", mustKeyring(t, kekA), sealed, nil, errAADRequired},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if opened, err := tc.keyring.OpenDEK(tc.sealed, tc.aad); err == nil || opened != nil {
+			opened, err := tc.keyring.OpenDEK(tc.sealed, tc.aad)
+			if err == nil || opened != nil {
 				t.Fatalf("OpenDEK = (%x, %v), want (nil, error)", opened, err)
+			}
+			if tc.want != nil && !errors.Is(err, tc.want) {
+				t.Fatalf("OpenDEK error = %v, want error matching %v", err, tc.want)
 			}
 		})
 	}
@@ -78,8 +84,8 @@ func TestSealRejectsBadInput(t *testing.T) {
 	if _, err := k.SealDEK(dek[:KeySize-1], aad); err == nil {
 		t.Fatal("31-byte DEK accepted")
 	}
-	if _, err := k.SealDEK(dek, nil); err == nil {
-		t.Fatal("empty AAD accepted")
+	if _, err := k.SealDEK(dek, nil); !errors.Is(err, errAADRequired) {
+		t.Fatalf("SealDEK error = %v, want error matching %v", err, errAADRequired)
 	}
 }
 

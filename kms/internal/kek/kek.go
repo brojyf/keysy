@@ -15,6 +15,11 @@ const (
 	SealedDEKSize = 12 + KeySize + 16
 )
 
+var (
+	errOpenFailed  = errors.New("open DEK: authentication failed: wrong KEK, wrong AAD, or changed ciphertext")
+	errAADRequired = errors.New("AAD is required")
+)
+
 // Keyring holds the KEK. KEK rotation (a previous KEK) is issue #404.
 type Keyring struct {
 	current cipher.AEAD
@@ -48,23 +53,23 @@ func (k *Keyring) SealDEK(dek, aad []byte) ([]byte, error) {
 		return nil, fmt.Errorf("seal DEK: DEK must be %d bytes, got %d", KeySize, len(dek))
 	}
 	if len(aad) == 0 {
-		return nil, errors.New("seal DEK: AAD is required")
+		return nil, fmt.Errorf("seal DEK: %w", errAADRequired)
 	}
 	return k.current.Seal(nil, nil, dek, aad), nil
 }
 
 // OpenDEK decrypts a sealed DEK.
-// A wrong KEK, a different AAD, or a changed byte all fail the tag check.
+// Authentication failures can result from a wrong KEK, AAD, or ciphertext.
 func (k *Keyring) OpenDEK(sealed, aad []byte) ([]byte, error) {
 	if len(sealed) != SealedDEKSize {
 		return nil, fmt.Errorf("open DEK: sealed DEK must be %d bytes, got %d", SealedDEKSize, len(sealed))
 	}
 	if len(aad) == 0 {
-		return nil, errors.New("open DEK: AAD is required")
+		return nil, fmt.Errorf("open DEK: %w", errAADRequired)
 	}
 	dek, err := k.current.Open(nil, nil, sealed, aad)
 	if err != nil {
-		return nil, errors.New("open DEK: authentication failed")
+		return nil, errOpenFailed
 	}
 	return dek, nil
 }
