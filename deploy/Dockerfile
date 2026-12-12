@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# One image runs nginx, api, auth, notify, audit, and the OTel collector under s6.
+# One image runs nginx, api, auth, notify, audit, kms, and the OTel collector under s6.
 # Build with the repository root as the context.
 
 FROM golang:1.27.3 AS api-build
@@ -23,6 +23,13 @@ RUN go mod download
 COPY audit ./
 RUN CGO_ENABLED=0 go build -trimpath -o /out/audit .
 
+FROM golang:1.27.3 AS kms-build
+WORKDIR /src/kms
+COPY kms/go.mod kms/go.sum ./
+RUN go mod download
+COPY kms ./
+RUN CGO_ENABLED=0 go build -trimpath -o /out/kms .
+
 FROM golang:1.27.3 AS auth-build
 WORKDIR /src/auth
 COPY auth/go.mod auth/go.sum ./
@@ -42,6 +49,7 @@ COPY --from=api-build /out/api /usr/local/bin/keysy-api
 COPY --from=auth-build /out/auth /usr/local/bin/keysy-auth
 COPY --from=notify-build /out/notify /usr/local/bin/keysy-notify
 COPY --from=audit-build /out/audit /usr/local/bin/keysy-audit
+COPY --from=kms-build /out/kms /usr/local/bin/keysy-kms
 COPY deploy/nginx.conf /etc/nginx/nginx.conf
 # s6-supervise writes its state into each service directory.
 COPY --chown=node:node deploy/s6 /etc/s6
