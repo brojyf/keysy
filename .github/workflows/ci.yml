@@ -435,6 +435,16 @@ jobs:
         run: docker build -t keysy-ci -f deploy/Dockerfile .
       - name: Test nginx and s6 configs
         run: docker run --rm -v "$PWD/deploy:/deploy:ro" keysy-ci node --test '/deploy/*.test.mjs'
+      # Config tests use stand-ins; this proves the image's kms, s6 run script, and nginx agree on the port.
+      - name: Check kms health through nginx
+        run: |
+          docker run -d --name keysy-ci -p 8000:8000 -e KEK="$(openssl rand -base64 32)" -e KMS_INTERNAL_KEY=ci-test-key keysy-ci
+          for attempt in $(seq 30); do
+            curl -fsS http://127.0.0.1:8000/health/kms && exit 0
+            sleep 1
+          done
+          docker logs keysy-ci
+          exit 1
 
   cli:
     name: CLI

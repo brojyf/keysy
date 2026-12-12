@@ -39,10 +39,10 @@ test("starts audit on loopback only", async () => {
   assert.equal(execFileSync("sh", ["-c", script], { encoding: "utf8", env: { PATH: process.env.PATH } }), "127.0.0.1");
 });
 
-// kms has no public route, so only processes in this machine may reach its port.
-test("starts kms on loopback only", async () => {
-  const script = (await readFile(new URL("s6/kms/run", import.meta.url), "utf8")).replace("exec /usr/local/bin/keysy-kms", 'printf %s "$HOST"');
-  assert.equal(execFileSync("sh", ["-c", script], { encoding: "utf8", env: { PATH: process.env.PATH } }), "127.0.0.1");
+// nginx forwards /health/kms to kms on port 8083.
+test("starts kms on loopback port 8083", async () => {
+  const script = (await readFile(new URL("s6/kms/run", import.meta.url), "utf8")).replace("exec /usr/local/bin/keysy-kms", 'printf %s "$HOST:$PORT"');
+  assert.equal(execFileSync("sh", ["-c", script], { encoding: "utf8", env: { PATH: process.env.PATH, PORT: "9999" } }), "127.0.0.1:8083");
 });
 
 test("stops the collector after api, auth, notify, audit, and kms flush telemetry, even when nginx hangs", { timeout: 20_000 }, async () => {
