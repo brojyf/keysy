@@ -13,6 +13,9 @@ import (
 	"time"
 )
 
+// WrappedDEKSize is the 12-byte nonce, 32-byte DEK, and 16-byte GCM tag.
+const WrappedDEKSize = 60
+
 // WrapItem is one DEK to wrap. AAD is org_id + "/" + secret id.
 type WrapItem struct {
 	DEK []byte `json:"dek"`
@@ -80,8 +83,8 @@ func (c Client) Wrap(ctx context.Context, requestID string, items []WrapItem) ([
 	}
 	wrapped := make([][]byte, len(items))
 	for i, item := range result.Items {
-		if len(item.WrappedDEK) == 0 {
-			return nil, fmt.Errorf("kms wrap returned an empty item at %d", i)
+		if len(item.WrappedDEK) != WrappedDEKSize {
+			return nil, fmt.Errorf("kms wrap returned an invalid item length %d at %d", len(item.WrappedDEK), i)
 		}
 		wrapped[i] = item.WrappedDEK
 	}

@@ -3,6 +3,7 @@ package kms
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -13,6 +14,7 @@ import (
 )
 
 func TestWrapSendsItemsAndReturnsWrappedDEKsInOrder(t *testing.T) {
+	first, second := bytes.Repeat([]byte{1}, 60), bytes.Repeat([]byte{2}, 60)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost || r.URL.Path != "/v0/wrap" {
 			t.Errorf("request = %s %s", r.Method, r.URL.Path)
@@ -29,14 +31,14 @@ func TestWrapSendsItemsAndReturnsWrappedDEKsInOrder(t *testing.T) {
 		if len(body.Items) != 2 || !bytes.Equal(body.Items[0].DEK, []byte{1}) || body.Items[1].AAD != "org/b" {
 			t.Errorf("items = %+v", body.Items)
 		}
-		_, _ = io.WriteString(w, `{"items":[{"wrapped_dek":"AQ=="},{"wrapped_dek":"Ag=="}]}`)
+		_, _ = io.WriteString(w, `{"items":[{"wrapped_dek":"`+base64.StdEncoding.EncodeToString(first)+`"},{"wrapped_dek":"`+base64.StdEncoding.EncodeToString(second)+`"}]}`)
 	}))
 	defer server.Close()
 	got, err := Client{URL: server.URL, Key: "key"}.Wrap(context.Background(), "req-1", []WrapItem{{DEK: []byte{1}, AAD: "org/a"}, {DEK: []byte{2}, AAD: "org/b"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 2 || !bytes.Equal(got[0], []byte{1}) || !bytes.Equal(got[1], []byte{2}) {
+	if len(got) != 2 || !bytes.Equal(got[0], first) || !bytes.Equal(got[1], second) {
 		t.Fatalf("wrapped = %v", got)
 	}
 }
@@ -46,8 +48,9 @@ func TestWrapFails(t *testing.T) {
 	for name, body := range map[string]string{
 		"status":         "",
 		"count mismatch": `{"items":[]}`,
-		"empty item":     `{"items":[{"wrapped_dek":""}]}`,
-		"trailing data":  `{"items":[{"wrapped_dek":"AQ=="}]} {}`,
+		"short item":     `{"items":[{"wrapped_dek":"` + base64.StdEncoding.EncodeToString(make([]byte, 59)) + `"}]}`,
+		"long item":      `{"items":[{"wrapped_dek":"` + base64.StdEncoding.EncodeToString(make([]byte, 61)) + `"}]}`,
+		"trailing data":  `{"items":[{"wrapped_dek":"` + base64.StdEncoding.EncodeToString(make([]byte, 60)) + `"}]} {}`,
 		"invalid json":   `{`,
 	} {
 		t.Run(name, func(t *testing.T) {

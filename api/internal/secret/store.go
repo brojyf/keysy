@@ -71,8 +71,20 @@ func (s Store) Save(ctx context.Context, requestID, callerID, orgID string, requ
 		}
 		existing := map[string]string{}
 		if len(folderIDs) == 1 {
+			keySet := map[string]bool{}
+			var keys []string
+			for _, change := range request.Changes {
+				if !keySet[change.Key] {
+					keySet[change.Key] = true
+					keys = append(keys, change.Key)
+				}
+				if key := change.NewKey; key != "" && !keySet[key] {
+					keySet[key] = true
+					keys = append(keys, key)
+				}
+			}
 			var rows []struct{ ID, Key string }
-			if err := tx.Raw("SELECT id, key FROM public.secrets WHERE folder_id = ?", folderIDs[0]).Scan(&rows).Error; err != nil {
+			if err := tx.Raw("SELECT id, key FROM public.secrets WHERE folder_id = ? AND key IN ?", folderIDs[0], keys).Scan(&rows).Error; err != nil {
 				return err
 			}
 			for _, r := range rows {
