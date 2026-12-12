@@ -15,11 +15,22 @@ insert into public.secrets (folder_id, key, value_ciphertext, wrapped_dek) value
   ('71000000-0000-0000-0000-000000000002', 'STRIPE_KEY', '\x01', '\x02');
 
 do $$
+declare
+  api_role name;
 begin
   assert (select relrowsecurity from pg_class where oid = 'public.folders'::regclass),
     'Folders must enable RLS';
   assert (select relrowsecurity from pg_class where oid = 'public.secrets'::regclass),
     'Secrets must enable RLS';
+
+  foreach api_role in array array['anon', 'authenticated', 'service_role'] loop
+    assert not has_table_privilege(api_role, 'public.folders',
+      'SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER'),
+      format('%s must have no privileges on folders', api_role);
+    assert not has_table_privilege(api_role, 'public.secrets',
+      'SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER'),
+      format('%s must have no privileges on secrets', api_role);
+  end loop;
 
   -- Valid paths, including the longest segment and the longest path.
   insert into public.folders (org_id, path) values
@@ -107,8 +118,21 @@ $$;
 -- Deleting a folder deletes its secrets. Deleting an org deletes its folders
 -- and their secrets, and leaves other orgs alone.
 do $$
+declare
+  web_folder_id uuid;
 begin
-  delete from public.folders where path = 'web';
+  select id into strict web_folder_id from public.folders
+    where org_id = '70000000-0000-0000-0000-000000000001' and path = 'web';
+  insert into public.secrets (folder_id, key, value_ciphertext, wrapped_dek)
+    values (web_folder_id, 'WEB_KEY', '\x01', '\x02');
+  delete from public.folders where id = web_folder_id;
+
+  assert not exists (select from public.secrets
+    where folder_id = web_folder_id and key = 'WEB_KEY'),
+    'Deleting a folder must delete its secrets';
+  assert not exists (select from public.folders where id = web_folder_id),
+    'Deleting a folder must remove its row';
+
   delete from public.orgs where id = '70000000-0000-0000-0000-000000000001';
 
   assert not exists (select from public.folders

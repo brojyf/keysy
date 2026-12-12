@@ -29,3 +29,6 @@ create table public.secrets (
 
 alter table public.folders enable row level security;
 alter table public.secrets enable row level security;
+
+-- Remove default Data API grants, including for service_role, which bypasses RLS.
+revoke all on public.folders, public.secrets from anon, authenticated, service_role;
