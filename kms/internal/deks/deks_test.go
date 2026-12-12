@@ -8,7 +8,9 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -218,6 +220,28 @@ func TestBodyOverTheCapIsRejected(t *testing.T) {
 	}
 }
 
+func TestBodyMustContainOneJSONValue(t *testing.T) {
+	f := newFixture(t, nil)
+	wrapped := b64(f.wrap(t, testAAD)[0])
+	for path, body := range map[string]string{
+		"/v0/wrap":   wrapBody([2]string{b64(testDEK), testAAD}),
+		"/v0/unwrap": unwrapBody([2]string{wrapped, testAAD}),
+	} {
+		t.Run(path, func(t *testing.T) {
+			wantError(t, f.post(path, internalKey, body+"x"), http.StatusBadRequest, "INVALID_REQUEST")
+			if response := f.post(path, internalKey, body+" \n"); response.Code != http.StatusOK {
+				t.Fatalf("trailing whitespace: status = %d, want 200", response.Code)
+			}
+		})
+	}
+}
+
+func TestBodyPaddingOverTheCapIsRejected(t *testing.T) {
+	f := newFixture(t, nil)
+	body := wrapBody([2]string{b64(testDEK), testAAD}) + strings.Repeat(" ", MaxBodyBytes)
+	wantError(t, f.post("/v0/wrap", internalKey, body), http.StatusRequestEntityTooLarge, "BODY_TOO_LARGE")
+}
+
 func TestUnwrapFailsOnlyTheBadItems(t *testing.T) {
 	f := newFixture(t, nil)
 	wrapped := f.wrap(t, testAAD)[0]
@@ -283,6 +307,36 @@ func TestUnwrapRateLimitCountsDEKs(t *testing.T) {
 	}
 	// Wrap spends no tokens.
 	f.wrap(t, testAAD, testAAD, testAAD, testAAD)
+}
+
+func TestConcurrentRateLimitRefusalsKeepTokens(t *testing.T) {
+	f := newFixture(t, rate.NewLimiter(rate.Every(time.Hour), 3))
+	item := [2]string{b64(f.wrap(t, testAAD)[0]), testAAD}
+	if response := f.post("/v0/unwrap", internalKey, unwrapBody(item, item)); response.Code != http.StatusOK {
+		t.Fatalf("2 DEKs: status = %d, want 200", response.Code)
+	}
+	for range 10 {
+		var wg sync.WaitGroup
+		responses := make([]*httptest.ResponseRecorder, 200)
+		for i := range responses {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				responses[i] = f.post("/v0/unwrap", internalKey, unwrapBody(item, item))
+			}()
+		}
+		wg.Wait()
+		for _, response := range responses {
+			wantError(t, response, http.StatusTooManyRequests, "RATE_LIMITED")
+			seconds, err := strconv.Atoi(response.Header().Get("Retry-After"))
+			if err != nil || seconds < 1 {
+				t.Fatalf("Retry-After = %q, want a positive integer", response.Header().Get("Retry-After"))
+			}
+		}
+	}
+	if response := f.post("/v0/unwrap", internalKey, unwrapBody(item)); response.Code != http.StatusOK {
+		t.Fatalf("1 DEK after refused requests: status = %d, want 200", response.Code)
+	}
 }
 
 func TestLogsNeverHoldKeyMaterialOrAAD(t *testing.T) {

@@ -64,7 +64,7 @@ func (k *Keyring) OpenDEK(sealed, aad []byte) ([]byte, error) {
 	}
 	dek, err := k.current.Open(nil, nil, sealed, aad)
 	if err != nil {
-		return nil, errors.New("open DEK: the KEK does not match")
+		return nil, errors.New("open DEK: authentication failed")
 	}
 	return dek, nil
 }

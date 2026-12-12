@@ -70,12 +70,15 @@ func main() {
 	}()
 	<-ctx.Done()
 	// s6 stops the collector 10 s after SIGTERM, so finish within 9 s:
-	// stop HTTP within 6 s, then send the buffered logs.
+	// stop HTTP within 6 s, close what is left, then send the buffered logs.
 	deadline, cancel := context.WithTimeout(context.Background(), 9*time.Second)
 	defer cancel()
 	stopCtx, stopCancel := context.WithTimeout(deadline, 6*time.Second)
 	defer stopCancel()
-	_ = server.Shutdown(stopCtx)
+	if err := server.Shutdown(stopCtx); err != nil {
+		logger.WarnContext(deadline, "http shutdown timed out; closing connections", "error", err)
+		_ = server.Close()
+	}
 	if err := stopTelemetry(deadline); err != nil {
 		logger.WarnContext(deadline, "telemetry shutdown failed", "error", err)
 	}

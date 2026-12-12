@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"math"
 	"net/http"
@@ -114,10 +115,10 @@ func (h Handler) Unwrap(c *gin.Context) {
 	}
 	// Check the limit after validation, so a rejected request spends no tokens.
 	now := time.Now()
-	reservation := h.Limiter.ReserveN(now, len(request.Items))
-	if delay := reservation.DelayFrom(now); delay > 0 {
-		reservation.CancelAt(now)
-		c.Header("Retry-After", strconv.Itoa(max(1, int(math.Ceil(delay.Seconds())))))
+	if !h.Limiter.AllowN(now, len(request.Items)) {
+		missing := float64(len(request.Items)) - h.Limiter.TokensAt(now)
+		seconds := math.Ceil(missing / float64(h.Limiter.Limit()))
+		c.Header("Retry-After", strconv.Itoa(max(1, int(seconds))))
 		h.fail(c, http.StatusTooManyRequests, "RATE_LIMITED", "Too many DEKs. Retry later.", "items", len(request.Items))
 		return
 	}
@@ -148,11 +149,16 @@ func (h Handler) Unwrap(c *gin.Context) {
 
 func (h Handler) decode(c *gin.Context, v any) bool {
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, MaxBodyBytes)
-	if err := json.NewDecoder(c.Request.Body).Decode(v); err != nil {
+	body, err := io.ReadAll(c.Request.Body)
+	if err != nil {
 		if tooLarge := (*http.MaxBytesError)(nil); errors.As(err, &tooLarge) {
 			h.fail(c, http.StatusRequestEntityTooLarge, "BODY_TOO_LARGE", fmt.Sprintf("Send at most %d bytes.", MaxBodyBytes))
 			return false
 		}
+		h.fail(c, http.StatusBadRequest, "INVALID_REQUEST", "Send a JSON body with base64 values.")
+		return false
+	}
+	if err := json.Unmarshal(body, v); err != nil {
 		h.fail(c, http.StatusBadRequest, "INVALID_REQUEST", "Send a JSON body with base64 values.")
 		return false
 	}
