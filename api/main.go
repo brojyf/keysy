@@ -14,6 +14,7 @@ import (
 
 	"github.com/brojyf/keysy/api/internal/config"
 	"github.com/brojyf/keysy/api/internal/jwks"
+	"github.com/brojyf/keysy/api/internal/kms"
 	"github.com/brojyf/keysy/api/internal/middleware"
 	"github.com/brojyf/keysy/api/internal/outbox"
 	"github.com/brojyf/keysy/api/internal/router"
@@ -70,6 +71,7 @@ func main() {
 		WebAppURL: c.WebAppURL,
 		AuditURL:  c.AuditURL,
 		AuditKey:  c.AuditInternalKey,
+		KMS:       kms.Client{URL: c.KMSURL, Key: c.KMSInternalKey},
 		Session:   middleware.Session(c.CookieKey, c.LocalHTTP, c.SupabaseURL+"/auth/v1", keys.KeyfuncCtx, keys.Available),
 	})
 	server := &http.Server{Addr: ":" + c.Port, Handler: engine, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 20 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 << 10}

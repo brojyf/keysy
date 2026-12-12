@@ -14,6 +14,7 @@ kill_timeout = "15s"
 [env]
   AUTH_URL = "https://auth.keysy.net"
   AUDIT_URL = "http://127.0.0.1:8082"
+  KMS_URL = "http://127.0.0.1:8083"
   WEB_APP_URL = "https://dashboard.keysy.net/"
   COOKIE_DOMAIN = "keysy.net"
   SUPABASE_URL = "https://fwlaxjslfaqarfxiuskd.supabase.co"

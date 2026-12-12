@@ -1,0 +1,208 @@
+package secret
+
+import (
+	"context"
+	"errors"
+	"strings"
+
+	"github.com/brojyf/keysy/api/internal/kms"
+	"github.com/google/uuid"
+	"gorm.io/gorm"
+)
+
+type Wrapper interface {
+	Wrap(ctx context.Context, requestID string, items []kms.WrapItem) ([][]byte, error)
+}
+
+type Store struct {
+	DB  *gorm.DB
+	KMS Wrapper
+}
+
+var (
+	ErrOrgNotFound       = errors.New("organization not found")
+	ErrForbidden         = errors.New("secrets forbidden")
+	ErrSecretNotFound    = errors.New("secret not found")
+	ErrSecretKeyExists   = errors.New("secret key exists")
+	ErrFolderHasChildren = errors.New("folder has subfolders with secrets")
+	ErrParentHasSecrets  = errors.New("parent folder has secrets")
+	ErrKMSUnavailable    = errors.New("kms unavailable")
+)
+
+type row struct {
+	ID         string
+	Key        string
+	Ciphertext []byte
+	WrappedDEK []byte
+	Exists     bool
+}
+
+// Save applies one folder's changes in one transaction: deletes, then renames, then values.
+// Only the Owner and Admins can save; Developers get access through services later.
+// The org row lock (FOR NO KEY UPDATE) serializes saves per org, so the folder rule checks see every
+// committed save. It does not block member changes, which take FOR KEY SHARE on the same row.
+// kms wraps the DEKs inside the transaction, because an existing secret keeps its ID and its AAD needs that ID.
+func (s Store) Save(ctx context.Context, requestID, callerID, orgID string, request SaveRequest) error {
+	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var orgs []int
+		if err := tx.Raw("SELECT 1 FROM public.orgs WHERE id = ? FOR NO KEY UPDATE", orgID).Scan(&orgs).Error; err != nil {
+			return err
+		}
+		if len(orgs) == 0 {
+			return ErrOrgNotFound
+		}
+		// FOR KEY SHARE makes a member removal wait for this save, or this save see the removal.
+		var roles []string
+		if err := tx.Raw(`SELECT members.role FROM public.members AS members
+			JOIN public.profiles AS profiles ON profiles.id = members.user_id AND profiles.deleted_at IS NULL
+			WHERE members.org_id = ? AND members.user_id = ? FOR KEY SHARE OF members`, orgID, callerID).Scan(&roles).Error; err != nil {
+			return err
+		}
+		if len(roles) == 0 {
+			return ErrOrgNotFound
+		}
+		if roles[0] != "owner" && roles[0] != "admin" {
+			return ErrForbidden
+		}
+
+		var folderIDs []string
+		if err := tx.Raw("SELECT id FROM public.folders WHERE org_id = ? AND path = ?", orgID, request.Folder).Scan(&folderIDs).Error; err != nil {
+			return err
+		}
+		existing := map[string]string{}
+		if len(folderIDs) == 1 {
+			var rows []struct{ ID, Key string }
+			if err := tx.Raw("SELECT id, key FROM public.secrets WHERE folder_id = ?", folderIDs[0]).Scan(&rows).Error; err != nil {
+				return err
+			}
+			for _, r := range rows {
+				existing[r.Key] = r.ID
+			}
+		}
+
+		deleted := map[string]bool{}
+		var deletes []string
+		creates := false
+		for _, change := range request.Changes {
+			_, found := existing[change.Key]
+			switch {
+			case change.Delete:
+				if found {
+					deleted[change.Key] = true
+					deletes = append(deletes, change.Key)
+				}
+			case change.NewKey != "" && !found:
+				return ErrSecretNotFound
+			case change.NewKey == "" && !found:
+				creates = true
+			}
+		}
+		for _, change := range request.Changes {
+			if _, taken := existing[change.NewKey]; change.NewKey != "" && taken && !deleted[change.NewKey] {
+				return ErrSecretKeyExists
+			}
+		}
+		if creates {
+			if err := checkFolderRule(tx, orgID, request.Folder); err != nil {
+				return err
+			}
+		}
+
+		var renames, writes []row
+		var items []kms.WrapItem
+		defer func() {
+			for _, item := range items {
+				clear(item.DEK)
+			}
+		}()
+		for _, change := range request.Changes {
+			if change.Delete {
+				continue
+			}
+			id, found := existing[change.Key]
+			if !found {
+				id = uuid.NewString()
+			}
+			key := change.Key
+			if change.NewKey != "" {
+				key = change.NewKey
+				renames = append(renames, row{ID: id, Key: key})
+			}
+			if change.Value == nil {
+				continue
+			}
+			ciphertext, dek, err := seal(*change.Value, aad(orgID, id))
+			if err != nil {
+				return err
+			}
+			items = append(items, kms.WrapItem{DEK: dek, AAD: aad(orgID, id)})
+			writes = append(writes, row{ID: id, Key: key, Ciphertext: ciphertext, Exists: found})
+		}
+		if len(items) > 0 {
+			wrapped, err := s.KMS.Wrap(ctx, requestID, items)
+			if err != nil {
+				return errors.Join(ErrKMSUnavailable, err)
+			}
+			for i := range writes {
+				writes[i].WrappedDEK = wrapped[i]
+			}
+		}
+		if len(deletes) > 0 {
+			if err := tx.Exec("DELETE FROM public.secrets WHERE folder_id = ? AND key IN ?", folderIDs[0], deletes).Error; err != nil {
+				return err
+			}
+		}
+		for _, r := range renames {
+			if err := tx.Exec("UPDATE public.secrets SET key = ? WHERE id = ?", r.Key, r.ID).Error; err != nil {
+				return err
+			}
+		}
+		// The org lock serializes saves, so no other save can create this folder now.
+		if creates && len(folderIDs) == 0 {
+			folderIDs = make([]string, 1)
+			if err := tx.Raw("INSERT INTO public.folders (org_id, path) VALUES (?, ?) RETURNING id", orgID, request.Folder).Scan(&folderIDs[0]).Error; err != nil {
+				return err
+			}
+		}
+		for _, r := range writes {
+			query := "INSERT INTO public.secrets (id, folder_id, key, value_ciphertext, wrapped_dek) VALUES (@id, @folder, @key, @ciphertext, @dek)"
+			if r.Exists {
+				query = "UPDATE public.secrets SET value_ciphertext = @ciphertext, wrapped_dek = @dek WHERE id = @id"
+			}
+			if err := tx.Exec(query, map[string]any{"id": r.ID, "folder": folderIDs[0], "key": r.Key, "ciphertext": r.Ciphertext, "dek": r.WrappedDEK}).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+// checkFolderRule enforces that a folder holds secrets or subfolders, not both.
+// Empty folders are hidden, so only folders that hold secrets count.
+func checkFolderRule(tx *gorm.DB, orgID, folder string) error {
+	var children []int
+	if err := tx.Raw(`SELECT 1 FROM public.folders AS folders JOIN public.secrets AS secrets ON secrets.folder_id = folders.id
+		WHERE folders.org_id = ? AND starts_with(folders.path, ?) LIMIT 1`, orgID, folder+"/").Scan(&children).Error; err != nil {
+		return err
+	}
+	if len(children) > 0 {
+		return ErrFolderHasChildren
+	}
+	segments := strings.Split(folder, "/")
+	if len(segments) == 1 {
+		return nil
+	}
+	parents := make([]string, len(segments)-1)
+	for i := range parents {
+		parents[i] = strings.Join(segments[:i+1], "/")
+	}
+	var holders []int
+	if err := tx.Raw(`SELECT 1 FROM public.folders AS folders JOIN public.secrets AS secrets ON secrets.folder_id = folders.id
+		WHERE folders.org_id = ? AND folders.path IN ? LIMIT 1`, orgID, parents).Scan(&holders).Error; err != nil {
+		return err
+	}
+	if len(holders) > 0 {
+		return ErrParentHasSecrets
+	}
+	return nil
+}

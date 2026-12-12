@@ -8,11 +8,13 @@ import (
 	"github.com/brojyf/keysy/api/internal/health"
 	"github.com/brojyf/keysy/api/internal/inbox"
 	"github.com/brojyf/keysy/api/internal/invitation"
+	"github.com/brojyf/keysy/api/internal/kms"
 	"github.com/brojyf/keysy/api/internal/me"
 	"github.com/brojyf/keysy/api/internal/member"
 	"github.com/brojyf/keysy/api/internal/middleware"
 	"github.com/brojyf/keysy/api/internal/org"
 	"github.com/brojyf/keysy/api/internal/profile"
+	"github.com/brojyf/keysy/api/internal/secret"
 	"github.com/brojyf/keysy/api/internal/session"
 	"github.com/gin-gonic/gin"
 	"go.opentelemetry.io/otel"
@@ -26,6 +28,7 @@ type Deps struct {
 	WebAppURL string
 	AuditURL  string
 	AuditKey  string
+	KMS       kms.Client
 	Session   gin.HandlerFunc
 }
 
@@ -72,6 +75,7 @@ func New(d Deps) *gin.Engine {
 	v0.DELETE("/orgs/:orgId/members/:userId", member.Remove(members))
 	v0.POST("/orgs/:orgId/leave", member.Leave(members))
 	v0.POST("/orgs/:orgId/transfer-ownership", member.TransferOwnership(members))
+	v0.PATCH("/orgs/:orgId/secrets", secret.Save(secret.Store{DB: d.DB, KMS: d.KMS}))
 	v0.GET("/orgs/:orgId/invitations", invitation.List(invitations))
 	v0.POST("/orgs/:orgId/invitations", invitation.Create(invitations))
 	v0.PATCH("/orgs/:orgId/invitations/:invitationId", invitation.ChangeRole(invitations))

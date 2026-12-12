@@ -5,8 +5,8 @@ operations for `api`: wrap and unwrap a DEK (data encryption key). It
 never sees secret values, it never stores anything, and it has no database
 access. Status: `internal/kek` seals (wraps) and opens (unwraps) DEKs, and
 `internal/deks` serves `POST /v0/wrap` and `POST /v0/unwrap`.
-`kms` now runs under s6 on the `keysy` machine at 127.0.0.1:8083. `api` does
-not call it yet. Later, `kms` moves to a second Fly account.
+`kms` now runs under s6 on the `keysy` machine at 127.0.0.1:8083. `api` calls
+`POST /v0/wrap` when it saves secrets. Later, `kms` moves to a second Fly account.
 
 ## Why it is separate
 
