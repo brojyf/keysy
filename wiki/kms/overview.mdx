@@ -5,8 +5,8 @@ description: "KMS service in the Keysy monorepo."
 
 `kms/` is the Go service that holds the KEK (key encryption key) for secret values.
 It wraps and unwraps DEKs (data encryption keys) for `api`.
-It never sees secret values, stores nothing, and has no database access.
-`api` generates every DEK and sends one batch request per user request to `POST /v0/wrap` or `POST /v0/unwrap`.
+It never sees secret values, stores nothing, and does not read the database. It still runs as the same user and with the same environment as `api`, so it can read the database credentials until it moves to its own Fly app.
+When `api` starts to call it, `api` will generate every DEK and send one batch request per user request to `POST /v0/wrap` or `POST /v0/unwrap`.
 Every request except `/health` sends `KMS_INTERNAL_KEY` in `X-Internal-Key`.
 `kms` now runs under s6 on the `keysy` machine at 127.0.0.1:8083, and `api` does not call it yet.
 Keysy expects to deploy `kms` separately, as its own Fly app in a second Fly account.
