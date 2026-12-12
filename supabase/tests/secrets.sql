@@ -10,9 +10,9 @@ insert into public.folders (id, org_id, path) values
   ('71000000-0000-0000-0000-000000000001', '70000000-0000-0000-0000-000000000001', 'production/api'),
   ('71000000-0000-0000-0000-000000000002', '70000000-0000-0000-0000-000000000002', 'production/api');
 
-insert into public.secrets (folder_id, key, value_ciphertext, wrapped_dek) values
-  ('71000000-0000-0000-0000-000000000001', 'STRIPE_KEY', '\x01', '\x02'),
-  ('71000000-0000-0000-0000-000000000002', 'STRIPE_KEY', '\x01', '\x02');
+insert into public.secrets (id, folder_id, key, value_ciphertext, wrapped_dek) values
+  ('72000000-0000-0000-0000-000000000001', '71000000-0000-0000-0000-000000000001', 'STRIPE_KEY', '\x01', '\x02'),
+  ('72000000-0000-0000-0000-000000000002', '71000000-0000-0000-0000-000000000002', 'STRIPE_KEY', '\x01', '\x02');
 
 do $$
 declare
@@ -71,29 +71,36 @@ $$;
 do $$
 begin
   -- Valid keys, including the longest key.
-  insert into public.secrets (folder_id, key, value_ciphertext, wrapped_dek) values
-    ('71000000-0000-0000-0000-000000000001', '_PRIVATE', '\x01', '\x02'),
-    ('71000000-0000-0000-0000-000000000001', 'A1', '\x01', '\x02'),
-    ('71000000-0000-0000-0000-000000000001', repeat('K', 64), '\x01', '\x02');
+  insert into public.secrets (id, folder_id, key, value_ciphertext, wrapped_dek) values
+    ('72000000-0000-0000-0000-000000000003', '71000000-0000-0000-0000-000000000001', '_PRIVATE', '\x01', '\x02'),
+    ('72000000-0000-0000-0000-000000000004', '71000000-0000-0000-0000-000000000001', 'A1', '\x01', '\x02'),
+    ('72000000-0000-0000-0000-000000000005', '71000000-0000-0000-0000-000000000001', repeat('K', 64), '\x01', '\x02');
 
   begin
-    insert into public.secrets (folder_id, key, value_ciphertext, wrapped_dek)
-    values ('71000000-0000-0000-0000-000000000001', 'STRIPE_KEY', '\x01', '\x02');
+    insert into public.secrets (id, folder_id, key, value_ciphertext, wrapped_dek)
+    values ('72000000-0000-0000-0000-000000000006', '71000000-0000-0000-0000-000000000001', 'STRIPE_KEY', '\x01', '\x02');
     raise exception 'A second secret with the same key in one folder must fail';
   exception when unique_violation then null;
   end;
 
   begin
-    insert into public.secrets (folder_id, key, wrapped_dek)
-    values ('71000000-0000-0000-0000-000000000001', 'NO_VALUE', '\x02');
+    insert into public.secrets (id, folder_id, key, wrapped_dek)
+    values ('72000000-0000-0000-0000-000000000007', '71000000-0000-0000-0000-000000000001', 'NO_VALUE', '\x02');
     raise exception 'A secret without a ciphertext must fail';
   exception when not_null_violation then null;
   end;
 
   begin
-    insert into public.secrets (folder_id, key, value_ciphertext)
-    values ('71000000-0000-0000-0000-000000000001', 'NO_DEK', '\x01');
+    insert into public.secrets (id, folder_id, key, value_ciphertext)
+    values ('72000000-0000-0000-0000-000000000008', '71000000-0000-0000-0000-000000000001', 'NO_DEK', '\x01');
     raise exception 'A secret without a wrapped DEK must fail';
+  exception when not_null_violation then null;
+  end;
+
+  begin
+    insert into public.secrets (folder_id, key, value_ciphertext, wrapped_dek)
+    values ('71000000-0000-0000-0000-000000000001', 'NO_ID', '\x01', '\x02');
+    raise exception 'A secret without an id must fail';
   exception when not_null_violation then null;
   end;
 end;
@@ -106,8 +113,8 @@ declare
 begin
   foreach invalid_key in array array['', '1KEY', 'api_key', 'API-KEY', 'API.KEY', 'API KEY', repeat('K', 65)] loop
     begin
-      insert into public.secrets (folder_id, key, value_ciphertext, wrapped_dek)
-      values ('71000000-0000-0000-0000-000000000001', invalid_key, '\x01', '\x02');
+      insert into public.secrets (id, folder_id, key, value_ciphertext, wrapped_dek)
+      values ('72000000-0000-0000-0000-000000000009', '71000000-0000-0000-0000-000000000001', invalid_key, '\x01', '\x02');
       raise exception 'Key % must fail', quote_literal(invalid_key);
     exception when check_violation then null;
     end;
@@ -123,8 +130,8 @@ declare
 begin
   select id into strict web_folder_id from public.folders
     where org_id = '70000000-0000-0000-0000-000000000001' and path = 'web';
-  insert into public.secrets (folder_id, key, value_ciphertext, wrapped_dek)
-    values (web_folder_id, 'WEB_KEY', '\x01', '\x02');
+  insert into public.secrets (id, folder_id, key, value_ciphertext, wrapped_dek)
+    values ('72000000-0000-0000-0000-000000000010', web_folder_id, 'WEB_KEY', '\x01', '\x02');
   delete from public.folders where id = web_folder_id;
 
   assert not exists (select from public.secrets

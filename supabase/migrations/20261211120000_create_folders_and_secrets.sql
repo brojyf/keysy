@@ -1,7 +1,7 @@
--- A folder row exists only while the folder holds secrets. Parent folders come
--- from the paths. api enforces the rules this schema does not: a folder holds
--- secrets or subfolders but not both, a value is at most 64 KB before
--- encryption, and deleting the last secret of a folder also deletes the folder.
+-- A folder row stays when the folder becomes empty, and api hides empty
+-- folders. Parent folders come from the paths. api enforces the rules this
+-- schema does not: a folder holds secrets or subfolders but not both, and a
+-- value is at most 64 KB before encryption.
 create table public.folders (
   id uuid primary key default gen_random_uuid(),
   org_id uuid not null references public.orgs (id) on delete cascade,
@@ -14,9 +14,10 @@ create table public.folders (
 );
 
 -- api encrypts each value with its own DEK (AES-256-GCM, AAD = org_id/id) and
--- stores the DEK wrapped by kms.
+-- stores the DEK wrapped by kms. api generates the id before it encrypts, so
+-- the column has no default.
 create table public.secrets (
-  id uuid primary key default gen_random_uuid(),
+  id uuid primary key,
   folder_id uuid not null references public.folders (id) on delete cascade,
   key text not null,
   value_ciphertext bytea not null,
