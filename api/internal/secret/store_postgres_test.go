@@ -1,0 +1,366 @@
+package secret
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/brojyf/keysy/api/internal/kms"
+	"github.com/brojyf/keysy/api/internal/pgtest"
+	"gorm.io/gorm"
+)
+
+const (
+	ownerID   = "10000000-0000-0000-0000-000000000001"
+	adminID   = "10000000-0000-0000-0000-000000000002"
+	devID     = "10000000-0000-0000-0000-000000000003"
+	otherID   = "10000000-0000-0000-0000-000000000004"
+	deletedID = "10000000-0000-0000-0000-000000000005"
+	orgID     = testOrgID
+	missingID = "20000000-0000-0000-0000-000000000009"
+)
+
+// fakeKMS "wraps" a DEK by prefixing it with its AAD, so tests can check which AAD each row got.
+type fakeKMS struct {
+	err   error
+	calls int
+}
+
+func (f *fakeKMS) Wrap(_ context.Context, requestID string, items []kms.WrapItem) ([][]byte, error) {
+	f.calls++
+	if f.err != nil {
+		return nil, f.err
+	}
+	wrapped := make([][]byte, len(items))
+	for i, item := range items {
+		wrapped[i] = append([]byte(item.AAD+"|"), item.DEK...)
+	}
+	return wrapped, nil
+}
+
+type stored struct {
+	ID, Folder, Key string
+	Ciphertext      []byte
+	WrappedDEK      []byte
+}
+
+func value(s string) *string { return &s }
+
+func TestStoreSavePostgres(t *testing.T) {
+	db := pgtest.Open(t)
+	if err := db.Exec(`INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
+			('10000000-0000-0000-0000-000000000001', 'owner@example.com', '{"full_name": "Owner"}'),
+			('10000000-0000-0000-0000-000000000002', 'admin@example.com', '{"full_name": "Admin"}'),
+			('10000000-0000-0000-0000-000000000003', 'dev@example.com', '{"full_name": "Dev"}'),
+			('10000000-0000-0000-0000-000000000004', 'other@example.com', '{"full_name": "Other"}'),
+			('10000000-0000-0000-0000-000000000005', 'deleted@example.com', '{"full_name": "Deleted"}');
+		UPDATE public.profiles SET deleted_at = now() WHERE id = '10000000-0000-0000-0000-000000000005';
+		INSERT INTO public.orgs (id, name) VALUES
+			('20000000-0000-0000-0000-000000000001', 'Org'),
+			('20000000-0000-0000-0000-000000000002', 'Other');
+		INSERT INTO public.members (org_id, user_id, role) VALUES
+			('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', 'owner'),
+			('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000002', 'admin'),
+			('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000003', 'developer'),
+			('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000005', 'admin'),
+			('20000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000004', 'owner')`).Error; err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	reset := func(t *testing.T) {
+		t.Helper()
+		if err := db.Exec("DELETE FROM public.folders").Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	rows := func(t *testing.T) []stored {
+		t.Helper()
+		var result []stored
+		if err := db.Raw(`SELECT secrets.id, folders.path AS folder, secrets.key, secrets.value_ciphertext AS ciphertext, secrets.wrapped_dek
+			FROM public.secrets JOIN public.folders ON folders.id = secrets.folder_id ORDER BY folders.path, secrets.key`).Scan(&result).Error; err != nil {
+			t.Fatal(err)
+		}
+		return result
+	}
+	keys := func(t *testing.T) []string {
+		t.Helper()
+		var result []string
+		for _, r := range rows(t) {
+			result = append(result, r.Folder+"/"+r.Key)
+		}
+		return result
+	}
+	save := func(t *testing.T, store Store, caller, org, folder string, changes ...Change) error {
+		t.Helper()
+		return store.Save(ctx, "req-1", caller, org, SaveRequest{Folder: folder, Changes: changes})
+	}
+	mustSave := func(t *testing.T, folder string, changes ...Change) {
+		t.Helper()
+		if err := save(t, Store{DB: db, KMS: &fakeKMS{}}, ownerID, orgID, folder, changes...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// decrypt reverses fakeKMS and seal, and checks the AAD is org_id/secret id.
+	decrypt := func(t *testing.T, r stored) string {
+		t.Helper()
+		wantAAD := orgID + "/" + r.ID
+		prefix, dek, ok := bytes.Cut(r.WrappedDEK, []byte("|"))
+		if !ok || string(prefix) != wantAAD {
+			t.Fatalf("wrapped DEK AAD = %q, want %q", prefix, wantAAD)
+		}
+		plaintext, err := open(t, dek, r.Ciphertext, wantAAD)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(plaintext)
+	}
+
+	t.Run("creates the folder and secrets with one kms call", func(t *testing.T) {
+		reset(t)
+		k := &fakeKMS{}
+		if err := save(t, Store{DB: db, KMS: k}, adminID, orgID, "production/api",
+			Change{Key: "DATABASE_URL", Value: value("postgres://db")}, Change{Key: "EMPTY", Value: value("")}); err != nil {
+			t.Fatal(err)
+		}
+		got := rows(t)
+		if k.calls != 1 || len(got) != 2 || got[0].Folder != "production/api" || decrypt(t, got[0]) != "postgres://db" || decrypt(t, got[1]) != "" {
+			t.Fatalf("calls = %d, rows = %+v", k.calls, got)
+		}
+	})
+
+	t.Run("update keeps the secret ID and replaces the value", func(t *testing.T) {
+		reset(t)
+		mustSave(t, "app", Change{Key: "TOKEN", Value: value("old")})
+		before := rows(t)[0]
+		mustSave(t, "app", Change{Key: "TOKEN", Value: value("new")})
+		after := rows(t)[0]
+		if after.ID != before.ID || bytes.Equal(after.WrappedDEK, before.WrappedDEK) || decrypt(t, after) != "new" {
+			t.Fatalf("before %+v, after %+v", before, after)
+		}
+	})
+
+	t.Run("rename keeps the ID and the ciphertext without kms", func(t *testing.T) {
+		reset(t)
+		mustSave(t, "app", Change{Key: "OLD", Value: value("v")})
+		before := rows(t)[0]
+		k := &fakeKMS{}
+		if err := save(t, Store{DB: db, KMS: k}, ownerID, orgID, "app", Change{Key: "OLD", NewKey: "NEW"}); err != nil {
+			t.Fatal(err)
+		}
+		after := rows(t)[0]
+		if k.calls != 0 || after.Key != "NEW" || after.ID != before.ID || !bytes.Equal(after.Ciphertext, before.Ciphertext) {
+			t.Fatalf("calls = %d, before %+v, after %+v", k.calls, before, after)
+		}
+	})
+
+	t.Run("rename and set value in one change", func(t *testing.T) {
+		reset(t)
+		mustSave(t, "app", Change{Key: "OLD", Value: value("v1")})
+		id := rows(t)[0].ID
+		mustSave(t, "app", Change{Key: "OLD", NewKey: "NEW", Value: value("v2")})
+		got := rows(t)
+		if len(got) != 1 || got[0].Key != "NEW" || got[0].ID != id || decrypt(t, got[0]) != "v2" {
+			t.Fatalf("rows = %+v", got)
+		}
+	})
+
+	t.Run("delete then rename into the deleted name", func(t *testing.T) {
+		reset(t)
+		mustSave(t, "app", Change{Key: "A", Value: value("a")}, Change{Key: "B", Value: value("b")})
+		mustSave(t, "app", Change{Key: "B", Delete: true}, Change{Key: "A", NewKey: "B"})
+		got := rows(t)
+		if len(got) != 1 || got[0].Key != "B" || decrypt(t, got[0]) != "a" {
+			t.Fatalf("rows = %+v", got)
+		}
+	})
+
+	t.Run("deleting a missing key or folder is a no-op", func(t *testing.T) {
+		reset(t)
+		mustSave(t, "app", Change{Key: "A", Value: value("a")})
+		mustSave(t, "app", Change{Key: "MISSING", Delete: true})
+		mustSave(t, "nowhere", Change{Key: "A", Delete: true})
+		if got := keys(t); len(got) != 1 {
+			t.Fatalf("keys = %v", got)
+		}
+	})
+
+	t.Run("deleting the last secret keeps the folder and reuses its ID", func(t *testing.T) {
+		reset(t)
+		mustSave(t, "app", Change{Key: "A", Value: value("a")})
+		var before, after []string
+		db.Raw("SELECT id FROM public.folders").Scan(&before)
+		mustSave(t, "app", Change{Key: "A", Delete: true})
+		mustSave(t, "app", Change{Key: "B", Value: value("b")})
+		db.Raw("SELECT id FROM public.folders").Scan(&after)
+		if len(before) != 1 || len(after) != 1 || before[0] != after[0] {
+			t.Fatalf("folders before %v, after %v", before, after)
+		}
+	})
+
+	t.Run("conflicts write nothing", func(t *testing.T) {
+		reset(t)
+		mustSave(t, "app", Change{Key: "A", Value: value("a")}, Change{Key: "B", Value: value("b")})
+		mustSave(t, "parent/child", Change{Key: "A", Value: value("a")})
+		for _, tc := range []struct {
+			name, folder string
+			changes      []Change
+			want         error
+		}{
+			{"missing rename source", "app", []Change{{Key: "C", Value: value("c")}, {Key: "MISSING", NewKey: "D"}}, ErrSecretNotFound},
+			{"rename in a missing folder", "nowhere", []Change{{Key: "A", NewKey: "B"}}, ErrSecretNotFound},
+			{"rename target exists", "app", []Change{{Key: "C", Value: value("c")}, {Key: "A", NewKey: "B"}}, ErrSecretKeyExists},
+			{"folder holds folders", "parent", []Change{{Key: "X", Value: value("x")}}, ErrFolderHasChildren},
+			{"parent holds secrets", "app/sub", []Change{{Key: "X", Value: value("x")}}, ErrParentHasSecrets},
+			{"grandparent holds secrets", "parent/child/deep/er", []Change{{Key: "X", Value: value("x")}}, ErrParentHasSecrets},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				k := &fakeKMS{}
+				if err := save(t, Store{DB: db, KMS: k}, ownerID, orgID, tc.folder, tc.changes...); !errors.Is(err, tc.want) {
+					t.Fatalf("err = %v, want %v", err, tc.want)
+				}
+				if got := strings.Join(keys(t), ","); got != "app/A,app/B,parent/child/A" || k.calls != 0 {
+					t.Fatalf("keys = %s, kms calls = %d", got, k.calls)
+				}
+			})
+		}
+	})
+
+	t.Run("empty subfolders and similar prefixes do not count", func(t *testing.T) {
+		reset(t)
+		mustSave(t, "app/sub", Change{Key: "A", Value: value("a")})
+		// As a LIKE pattern, "ap_/%" would match "app/sub" and block this save.
+		mustSave(t, "ap_", Change{Key: "C", Value: value("c")})
+		mustSave(t, "app/sub", Change{Key: "A", Delete: true})
+		mustSave(t, "app", Change{Key: "B", Value: value("b")})
+		if got := strings.Join(keys(t), ","); got != "ap_/C,app/B" {
+			t.Fatalf("keys = %s", got)
+		}
+	})
+
+	t.Run("updating an existing folder skips the folder rule", func(t *testing.T) {
+		reset(t)
+		mustSave(t, "app", Change{Key: "A", Value: value("a")})
+		mustSave(t, "app", Change{Key: "A", Value: value("b")})
+	})
+
+	t.Run("callers", func(t *testing.T) {
+		for _, tc := range []struct {
+			name, caller, org string
+			want              error
+		}{
+			{"developer", devID, orgID, ErrForbidden},
+			{"non-member", otherID, orgID, ErrOrgNotFound},
+			{"deleted profile", deletedID, orgID, ErrOrgNotFound},
+			{"missing org", ownerID, missingID, ErrOrgNotFound},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				reset(t)
+				k := &fakeKMS{}
+				if err := save(t, Store{DB: db, KMS: k}, tc.caller, tc.org, "app", Change{Key: "A", Value: value("a")}); !errors.Is(err, tc.want) {
+					t.Fatalf("err = %v, want %v", err, tc.want)
+				}
+				if len(rows(t)) != 0 || k.calls != 0 {
+					t.Fatal("the save wrote rows or called kms")
+				}
+			})
+		}
+	})
+
+	t.Run("kms failure rolls back", func(t *testing.T) {
+		reset(t)
+		mustSave(t, "app", Change{Key: "A", Value: value("a")})
+		err := save(t, Store{DB: db, KMS: &fakeKMS{err: errors.New("timeout")}}, ownerID, orgID, "app",
+			Change{Key: "A", Delete: true}, Change{Key: "B", Value: value("b")})
+		if !errors.Is(err, ErrKMSUnavailable) {
+			t.Fatalf("err = %v", err)
+		}
+		if got := strings.Join(keys(t), ","); got != "app/A" {
+			t.Fatalf("keys = %s", got)
+		}
+	})
+
+	t.Run("saves in one org run one at a time", func(t *testing.T) {
+		reset(t)
+		// The first save holds the org lock while a second save tries to put secrets in the parent folder.
+		started := make(chan struct{})
+		release := make(chan struct{})
+		blocking := blockingKMS{started: started, release: release}
+		first := make(chan error, 1)
+		go func() {
+			first <- Store{DB: db, KMS: blocking}.Save(ctx, "req-1", ownerID, orgID, SaveRequest{Folder: "a/b", Changes: []Change{{Key: "A", Value: value("a")}}})
+		}()
+		<-started
+		second := make(chan error, 1)
+		go func() {
+			second <- save(t, Store{DB: db, KMS: &fakeKMS{}}, adminID, orgID, "a", Change{Key: "B", Value: value("b")})
+		}()
+		select {
+		case err := <-second:
+			t.Fatalf("second save finished while the first held the lock: %v", err)
+		case <-time.After(300 * time.Millisecond):
+		}
+		close(release)
+		if err := <-first; err != nil {
+			t.Fatal(err)
+		}
+		if err := <-second; !errors.Is(err, ErrFolderHasChildren) {
+			t.Fatalf("second err = %v", err)
+		}
+	})
+
+	t.Run("member changes do not wait for a save", func(t *testing.T) {
+		reset(t)
+		started := make(chan struct{})
+		release := make(chan struct{})
+		done := make(chan error, 1)
+		go func() {
+			done <- Store{DB: db, KMS: blockingKMS{started: started, release: release}}.Save(ctx, "req-1", ownerID, orgID, SaveRequest{Folder: "a", Changes: []Change{{Key: "A", Value: value("a")}}})
+		}()
+		<-started
+		lockCtx, lockCancel := context.WithTimeout(ctx, 2*time.Second)
+		defer lockCancel()
+		err := db.WithContext(lockCtx).Transaction(func(tx *gorm.DB) error {
+			return tx.Exec("SELECT 1 FROM public.orgs WHERE id = ? FOR KEY SHARE", orgID).Error
+		})
+		close(release)
+		if err != nil {
+			t.Fatalf("FOR KEY SHARE waited for the save: %v", err)
+		}
+		if err := <-done; err != nil {
+			t.Fatal(err)
+		}
+	})
+
+	t.Run("orgs are separate", func(t *testing.T) {
+		reset(t)
+		mustSave(t, "app", Change{Key: "A", Value: value("a")})
+		if err := save(t, Store{DB: db, KMS: &fakeKMS{}}, otherID, "20000000-0000-0000-0000-000000000002", "app", Change{Key: "A", NewKey: "B"}); !errors.Is(err, ErrSecretNotFound) {
+			t.Fatalf("err = %v", err)
+		}
+	})
+
+	t.Run("many changes in one save", func(t *testing.T) {
+		reset(t)
+		changes := make([]Change, MaxChanges)
+		for i := range changes {
+			changes[i] = Change{Key: fmt.Sprintf("K%d", i), Value: value("v")}
+		}
+		mustSave(t, "bulk", changes...)
+		if got := len(rows(t)); got != MaxChanges {
+			t.Fatalf("rows = %d, want %d", got, MaxChanges)
+		}
+	})
+}
+
+type blockingKMS struct{ started, release chan struct{} }
+
+func (b blockingKMS) Wrap(ctx context.Context, requestID string, items []kms.WrapItem) ([][]byte, error) {
+	close(b.started)
+	<-b.release
+	return (&fakeKMS{}).Wrap(ctx, requestID, items)
+}

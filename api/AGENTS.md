@@ -2,7 +2,7 @@
 
 `api` is Keysy's application API (Go, Gin, GORM). Keep the service small:
 configuration, middleware, profile lookup and update, session list/revoke,
-org list/create/delete, and the org member and invitation lists.
+org list/create/delete, the org member and invitation lists, and secret saves.
 `DELETE /v0/me` schedules account deletion and revokes all sessions unless the user owns an org.
 `POST /v0/me/cancel-deletion` clears a pending account deletion; it returns 204 even when none is pending, and 401 when the account was purged.
 `PATCH /v0/me` updates the display name or agent auto-apply preference.
@@ -38,8 +38,13 @@ The order is not specified. No invitations returns an empty array. Missing and d
 non-members, and callers with soft-deleted profiles return 404.
 `DELETE /v0/orgs/{orgId}` permanently deletes an org and its memberships only for an owner. A successful deletion queues an `org_deleted` audit event.
 User accounts and profiles remain. Missing, deleted, and non-owner targets return 404.
+`PATCH /v0/orgs/{orgId}/secrets` saves one folder: `{"folder", "changes": [{"key", "newKey"?, "value"?, "delete"?}]}`, at most 1000 changes and 1 MiB.
+Only owners and admins can save; developers get 403 SECRETS_FORBIDDEN until services exist. One transaction locks the org row FOR NO KEY UPDATE,
+which serializes saves per org without blocking member changes (FOR KEY SHARE), then the caller's member row FOR KEY SHARE. It applies deletes,
+then renames, then values. A secret keeps its ID across renames and value changes. Each value gets a new DEK (AES-256-GCM, AAD = `org_id/secret_id`),
+and one `POST /v0/wrap` call to kms wraps all DEKs inside the transaction. A rename alone does not call kms. Never log values, DEKs, or wrapped DEKs.
 `DATABASE_URL` needs SELECT and UPDATE on `public.profiles`, plus SELECT and
-INSERT on `public.orgs` and `public.members`, UPDATE and DELETE on `public.orgs` and `public.members`, SELECT on `public.invitations`, and
+INSERT on `public.orgs` and `public.members`, UPDATE and DELETE on `public.orgs` and `public.members`, SELECT on `public.invitations`, SELECT and INSERT on `public.folders`, SELECT, INSERT, UPDATE, and DELETE on `public.secrets`, and
 EXECUTE on `public.list_user_sessions(uuid)` and
 `public.revoke_user_session(uuid, uuid)` and `public.revoke_all_user_sessions(uuid)`.
 The outbox relay needs SELECT, UPDATE, and DELETE on `public.outbox`; FOR UPDATE requires UPDATE.
@@ -48,6 +53,7 @@ bypass RLS; direct client access remains blocked. CORS allows GET, POST,
 PATCH, and DELETE with only the `Content-Type` request header. Use English for
 all repository content. Keep `../openapi/api.yaml` in sync with implemented routes.
 
+`KMS_URL` and `KMS_INTERNAL_KEY` are required; `api` calls kms with a 5 s timeout from the request context, sends the key in `X-Internal-Key` and the request ID in `X-Request-ID`, and never follows redirects. A kms failure returns 503 SECRETS_UNAVAILABLE.
 `AUDIT_URL` is required and points to the internal audit HTTP service. `AUDIT_INTERNAL_KEY` is required; `api` sends it to `audit` in `X-Internal-Key`.
 `GET /v0/orgs/{orgId}/audit-log` returns audit events to owners and admins; developers receive an empty page.
 

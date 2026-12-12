@@ -3,7 +3,7 @@ info:
   title: Keysy API
   version: 0.0.0
   description: |
-    The Keysy API is the backend service behind the dashboard. It manages accounts, sessions, orgs, members, and invitations. This is the v0 draft.
+    The Keysy API is the backend service behind the dashboard. It manages accounts, sessions, orgs, members, invitations, and secrets. This is the v0 draft.
 
     It does not cover sign-in or session renewal, which belong to the [auth service](/auth), or emails and notifications, which belong to the [notify service](/notify/overview).
 
@@ -17,6 +17,7 @@ tags:
   - name: People
   - name: Audit log
   - name: Invitations
+  - name: Secrets
   - name: Health
 paths:
   /v0/me:
@@ -871,6 +872,174 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /v0/orgs/{orgId}/secrets:
+    parameters:
+      - $ref: '#/components/parameters/OrgId'
+    patch:
+      tags: [Secrets]
+      security:
+        - accessCookie: []
+      operationId: saveSecrets
+      summary: Save a folder's secrets
+      description: |
+        Applies one save of one folder in one transaction: deletes first, then renames, then values. Only the Owner and Admins can save.
+        A change with only `value` creates the key or replaces its value. A rename keeps the secret's ID and value.
+        A rename may take the name of a key that the same request deletes. Chains and swaps (A→B with B→C, or A↔B) are not supported; save them separately.
+        Deleting a missing key does nothing. The first secret creates the folder. A folder holds secrets or folders that hold secrets, not both.
+        Each value is encrypted with its own key; the response never contains a value.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [folder, changes]
+              example:
+                folder: production/api
+                changes:
+                  - key: OLD_TOKEN
+                    delete: true
+                  - key: STRIPE_KEY
+                    newKey: STRIPE_SECRET_KEY
+                    value: sk_live_example
+                  - key: DATABASE_URL
+                    value: postgres://user:password@host/db
+              properties:
+                folder:
+                  type: string
+                  maxLength: 512
+                  pattern: '^[a-z0-9_-]{1,64}(/[a-z0-9_-]{1,64})*$'
+                changes:
+                  type: array
+                  minItems: 1
+                  maxItems: 1000
+                  description: Each key appears in one change at most. The body is at most 1 MiB.
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [key]
+                    description: Send `delete`, or at least one of `newKey` and `value`.
+                    properties:
+                      key:
+                        type: string
+                        pattern: '^[A-Z_][A-Z0-9_]{0,63}$'
+                      newKey:
+                        type: string
+                        pattern: '^[A-Z_][A-Z0-9_]{0,63}$'
+                      value:
+                        type: string
+                        description: At most 64 KB. An empty string is a valid value.
+                      delete:
+                        type: boolean
+      responses:
+        '204':
+          description: The changes were saved. The response body is empty.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Access-Control-Allow-Origin:
+              $ref: '#/components/headers/AllowOrigin'
+            Access-Control-Allow-Credentials:
+              $ref: '#/components/headers/AllowCredentials'
+        '400':
+          description: INVALID_REQUEST, INVALID_FOLDER_PATH, INVALID_SECRET_KEY, or SECRET_VALUE_TOO_LARGE.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Access-Control-Allow-Origin:
+              $ref: '#/components/headers/AllowOrigin'
+            Access-Control-Allow-Credentials:
+              $ref: '#/components/headers/AllowCredentials'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: INVALID_ORIGIN, or SECRETS_FORBIDDEN when the caller is a Developer.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Access-Control-Allow-Origin:
+              $ref: '#/components/headers/AllowOrigin'
+            Access-Control-Allow-Credentials:
+              $ref: '#/components/headers/AllowCredentials'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: ORG_NOT_FOUND if the org is missing, the caller is not a member, or the caller's account is scheduled for deletion.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Access-Control-Allow-Origin:
+              $ref: '#/components/headers/AllowOrigin'
+            Access-Control-Allow-Credentials:
+              $ref: '#/components/headers/AllowCredentials'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: SECRET_NOT_FOUND when a renamed key no longer exists; SECRET_KEY_EXISTS when a new key already exists; FOLDER_HAS_SUBFOLDERS when the folder holds folders with secrets; PARENT_HAS_SECRETS when a parent folder holds secrets. Nothing is saved.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Access-Control-Allow-Origin:
+              $ref: '#/components/headers/AllowOrigin'
+            Access-Control-Allow-Credentials:
+              $ref: '#/components/headers/AllowCredentials'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: INVALID_REQUEST when the body is larger than 1 MiB.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Access-Control-Allow-Origin:
+              $ref: '#/components/headers/AllowOrigin'
+            Access-Control-Allow-Credentials:
+              $ref: '#/components/headers/AllowCredentials'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          description: SECRETS_UNAVAILABLE when values cannot be encrypted right now, KEYS_UNAVAILABLE, or REQUEST_TIMEOUT.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Access-Control-Allow-Origin:
+              $ref: '#/components/headers/AllowOrigin'
+            Access-Control-Allow-Credentials:
+              $ref: '#/components/headers/AllowCredentials'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v0/orgs/{orgId}/invitations:
     parameters:
       - $ref: '#/components/parameters/OrgId'

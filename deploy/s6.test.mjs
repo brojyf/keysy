@@ -45,18 +45,20 @@ test("starts kms on loopback port 8083", async () => {
   assert.equal(execFileSync("sh", ["-c", script], { encoding: "utf8", env: { PATH: process.env.PATH, PORT: "9999" } }), "127.0.0.1:8083");
 });
 
-test("stops the collector after api, auth, notify, audit, and kms flush telemetry, even when nginx hangs", { timeout: 20_000 }, async () => {
+test("stops kms after api and the collector after api, auth, notify, audit, and kms flush telemetry, even when nginx hangs", { timeout: 20_000 }, async () => {
   const directory = await mkdtemp(join(tmpdir(), "s6-test-"));
   const scanDirectory = join(directory, "s6");
   const collectorUp = join(directory, "collector-up");
   const flushLog = join(directory, "flushes");
+  const apiDown = join(directory, "api-down");
   await cp(new URL("s6", import.meta.url), scanDirectory, { recursive: true });
 
   const fakeCollector = join(directory, "otelcol");
   await writeFile(fakeCollector, `#!/bin/sh\ntouch ${collectorUp}\ntrap 'rm ${collectorUp}; exit 0' TERM\nwhile :; do sleep 0.1; done\n`, { mode: 0o755 });
   // Like api, auth, notify, audit, and kms, the fake stops serving first and sends buffered telemetry after.
+  // kms records whether api was already down when kms was told to stop.
   const fakeService = (name) => `#!/bin/sh
-trap 'sleep 0.5; test -e ${collectorUp} && echo ${name}-flushed >> ${flushLog} || echo ${name}-lost >> ${flushLog}; exit 0' TERM
+trap '${name === "kms" ? `test -e ${apiDown} && echo kms-after-api >> ${flushLog} || echo kms-before-api >> ${flushLog}; ` : ""}sleep 0.5; test -e ${collectorUp} && echo ${name}-flushed >> ${flushLog} || echo ${name}-lost >> ${flushLog}; ${name === "api" ? `touch ${apiDown}; ` : ""}exit 0' TERM
 while :; do sleep 0.1; done
 `;
   const replaceRun = async (service, from, to) => {
@@ -90,7 +92,7 @@ while :; do sleep 0.1; done
     }
     assert.equal(await collectorRunning(), false, "the collector did not stop within the shutdown window");
     const flushes = (await readFile(flushLog, "utf8")).trim().split("\n").sort();
-    assert.deepEqual(flushes, ["api-flushed", "audit-flushed", "auth-flushed", "kms-flushed", "notify-flushed"]);
+    assert.deepEqual(flushes, ["api-flushed", "audit-flushed", "auth-flushed", "kms-after-api", "kms-flushed", "notify-flushed"]);
   } finally {
     execFileSync("s6-svc", ["-k", join(scanDirectory, "nginx")]);
     svscan.kill("SIGKILL");

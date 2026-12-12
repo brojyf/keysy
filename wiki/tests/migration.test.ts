@@ -343,7 +343,7 @@ test('API and Auth tabs render their OpenAPI contracts as the source of truth', 
   expect(api).toContain('The Keysy API is the backend service behind the dashboard.');
   expect(api).toContain('openapi/api.yaml');
   expect(api).not.toContain('Roles are per org');
-  for (const operation of ['Create an org', 'Rename an org', "List an org's members", "List an org's invitations"]) {
+  for (const operation of ['Create an org', 'Rename an org', "List an org's members", "List an org's invitations", "Save a folder's secrets"]) {
     expect(api).toContain(operation);
   }
   const auth = await Bun.file(new URL('auth.html', output)).text();
@@ -360,7 +360,7 @@ test('API and Auth tabs render their OpenAPI contracts as the source of truth', 
 
 test('API and Auth sidebars show their general pages and list every endpoint by path, with cURL samples only', async () => {
   for (const [route, label, generalEntries, firstEntries, groupCount] of [
-    ['api', 'API', ['Introduction', 'Database schema'], ['Account', 'GET', '/v0/me'], 6],
+    ['api', 'API', ['Introduction', 'Database schema'], ['Account', 'GET', '/v0/me'], 7],
     ['auth', 'Auth', ['Introduction'], ['GET', '/v0/auth/google'], 0],
   ] as const) {
     const html = await Bun.file(new URL(`${route}.html`, output)).text();
