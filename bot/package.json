@@ -15,11 +15,11 @@
     "typecheck": "tsc"
   },
   "dependencies": {
-    "@ai-sdk/deepseek": "^3.0.93",
-    "@platformatic/kafka": "^2.20.0",
-    "@vercel/connect": ">=2.9.6",
-    "ai": "^7.0.187",
-    "eve": "^1.6.1",
+    "@ai-sdk/deepseek": "^3.0.95",
+    "@platformatic/kafka": "^2.21.0",
+    "@vercel/connect": ">=2.9.9",
+    "ai": "^7.1.2",
+    "eve": "^1.10.0",
     "zod": "4.6.7"
   },
   "overrides": {

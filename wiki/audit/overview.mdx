@@ -3,23 +3,12 @@ title: "Introduction"
 description: "Audit service in the Keysy monorepo."
 ---
 
-`audit/` holds the audit service. It consumes Kafka events, stores them in Postgres, and serves `/health`.
-`audit/migrations` holds goose SQL migrations. CI applies them to a disposable
-Postgres, and the deploy workflow applies them to the audit database.
-
-## Integration
-
-`audit` consumes events from Kafka and inserts them into the audit database.
-See [System design](/system-design).
-
-Each outbox row gets its `event_id` when api writes it. If the Outbox Relay
-publishes a row again, for example because api stopped before it deleted
-the row, the event keeps the same `event_id`. The audit table has a
-unique constraint on `event_id`, and `audit` inserts with
-`ON CONFLICT DO NOTHING`, so a republished event adds no second record.
-`audit` commits its Kafka offset only after the insert succeeds or finds the
-`event_id` already stored, so a crash before the insert leaves the event to be
-consumed again.
-
-Database errors are retried until the insert succeeds. Malformed events are logged
-and dropped, then their offsets are committed.
+`audit/` is the Go service that keeps the audit log.
+It consumes events from the `keysy.audit` Kafka topic and stores them in its own PostgreSQL database.
+A unique `event_id` makes a republished event a no-op.
+`audit` commits the Kafka offset after it stores an event or skips a duplicate.
+It commits after it deletes an org's log for an `org_deleted` event.
+It commits after it drops a malformed event.
+It retries database errors until they succeed.
+`api` reads the log through `GET /v0/orgs/{orgId}/events`.
+`audit/migrations` holds the goose migrations.
