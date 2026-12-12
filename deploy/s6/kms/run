@@ -1,0 +1,6 @@
+#!/bin/sh
+# kms exits at startup when KEK or KMS_INTERNAL_KEY is missing or invalid. s6 restarts it every second.
+# Only api calls kms, from this machine.
+export HOST=127.0.0.1
+export PORT=8083
+exec /usr/local/bin/keysy-kms

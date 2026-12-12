@@ -10,7 +10,7 @@ kill_timeout = "15s"
 # GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GRAFANA_CLOUD_OTLP_ENDPOINT, GRAFANA_CLOUD_OTLP_AUTH,
 # KAFKA_BROKERS, KAFKA_USERNAME, KAFKA_PASSWORD, NOTIFY_KAFKA_USERNAME,
 # NOTIFY_KAFKA_PASSWORD, RESEND_API_KEY, AUDIT_KAFKA_USERNAME, AUDIT_KAFKA_PASSWORD,
-# AUDIT_DATABASE_URL, AUDIT_INTERNAL_KEY.
+# AUDIT_DATABASE_URL, AUDIT_INTERNAL_KEY, KEK, KMS_INTERNAL_KEY.
 [env]
   AUTH_URL = "https://auth.keysy.net"
   AUDIT_URL = "http://127.0.0.1:8082"
@@ -26,6 +26,16 @@ kill_timeout = "15s"
   auto_stop_machines = "suspend"
   auto_start_machines = true
   min_machines_running = 1
+
+# kms listens on loopback only, so the check goes through nginx. A failing check fails the deploy.
+[checks.kms]
+  type = "http"
+  port = 8000
+  method = "get"
+  path = "/health/kms"
+  grace_period = "10s"
+  interval = "15s"
+  timeout = "2s"
 
 [[vm]]
   size = "shared-cpu-1x"

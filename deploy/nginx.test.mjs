@@ -23,6 +23,7 @@ const authUpstream = createServer((request, response) => {
 // Each echo upstream answers with its name and the path nginx sent.
 const echoUpstream = (name) => createServer((request, response) => response.end(`${name} ${request.url}`));
 const apiUpstream = echoUpstream("api");
+const kmsUpstream = echoUpstream("kms");
 let lastAuthPath;
 let nginx;
 let nginxLog = "";
@@ -50,6 +51,7 @@ async function waitFor(condition) {
 before(async () => {
   await new Promise((resolve) => authUpstream.listen(8080, "127.0.0.1", resolve));
   await new Promise((resolve) => apiUpstream.listen(8081, "127.0.0.1", resolve));
+  await new Promise((resolve) => kmsUpstream.listen(8083, "127.0.0.1", resolve));
   nginx = spawn("nginx", ["-c", fileURLToPath(new URL("nginx.conf", import.meta.url)), "-g", "daemon off;"]);
   nginx.stderr.on("data", (chunk) => (nginxLog += chunk));
   await waitFor(() => requestAuth("/").then(() => true, () => false));
@@ -59,6 +61,7 @@ after(() => {
   nginx.kill();
   authUpstream.close();
   apiUpstream.close();
+  kmsUpstream.close();
 });
 
 test("passes the largest auth response headers", async () => {
@@ -75,6 +78,7 @@ test("serves health paths on the default server", async () => {
   assert.equal((await requestHost("machine.internal", "/health/api")).body, "api /health");
   await requestHost("machine.internal", "/health/auth");
   assert.equal(lastAuthPath, "/health");
+  assert.equal((await requestHost("machine.internal", "/health/kms")).body, "kms /health");
 });
 
 test("returns 404 for unknown hosts", async () => {
