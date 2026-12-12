@@ -71,8 +71,11 @@ rotation, rewrap, and the move are planned in issue #404.
 
 ## Environment
 
-Required: `KEK`, `KMS_INTERNAL_KEY`. Optional: `HOST`
+Required today: `KEK`. Optional: `HOST`
 (empty = all interfaces; s6 sets `127.0.0.1`), and `PORT` (default `8083`).
+
+`KMS_INTERNAL_KEY` will be required when the protected wrap/unwrap endpoints
+are added.
 
 `KEK` is standard base64 of 32 random bytes. Generate one
 with `openssl rand -base64 32` and keep the printed text as the offline backup.
