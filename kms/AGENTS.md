@@ -4,7 +4,7 @@
 operations for `api`: wrap and unwrap a DEK (data encryption key). It
 never sees secret values, it never stores anything, and it has no database
 access. Status: `internal/kek` seals (wraps) and opens (unwraps) DEKs, and
-`/health` is the only endpoint; the wrap and unwrap endpoints come next.
+`internal/deks` serves `POST /v0/wrap` and `POST /v0/unwrap`.
 Until `kms` is deployed, `api` wraps and unwraps DEKs in process. Then `kms`
 runs on the `keysy` machine, and later it moves to a second Fly account.
 
@@ -51,7 +51,14 @@ rotation, rewrap, and the move are planned in issue #404.
   never one request per secret.
 - Each item carries its AAD. `api` builds it as `org_id + "/" + secret id`.
 - `api` generates every DEK with `crypto/rand`. `kms` never generates a DEK.
-- An item that fails returns its own error. The other items still succeed.
+- `POST /v0/wrap` takes `{"items":[{"dek","aad"}]}` and returns
+  `{"items":[{"wrapped_dek"}]}`. Any invalid item fails the whole request with
+  400, because only a bug in `api` can send one.
+- `POST /v0/unwrap` takes `{"items":[{"wrapped_dek","aad"}]}` and returns
+  `{"items":[{"dek"} or {"error":{"code":"OPEN_FAILED"}}]}`. A malformed
+  request fails as a whole; an item that does not open fails alone, and the
+  other items still succeed. The response never says why an item failed.
+- Values are standard base64. Limits are constants in `internal/deks`.
 - Review each endpoint's design with the user before you implement it.
 
 ## Cryptography
@@ -68,14 +75,16 @@ rotation, rewrap, and the move are planned in issue #404.
 - Rate-limit unwrap by DEK count, not by request count. Limit the item count
   per batch and the request body size.
 - Never log a KEK, a DEK, a wrapped DEK, or an AAD.
+- Logs go to stdout as JSON and, when `OTEL_EXPORTER_OTLP_ENDPOINT` is set, to
+  the OpenTelemetry Collector over OTLP/HTTP as service `keysy-kms`. On
+  SIGTERM, `kms` stops HTTP within 6 s and sends buffered logs within 9 s,
+  before s6 stops the collector.
 
 ## Environment
 
-Required today: `KEK`. Optional: `HOST`
-(empty = all interfaces; s6 sets `127.0.0.1`), and `PORT` (default `8083`).
-
-`KMS_INTERNAL_KEY` will be required when the protected wrap/unwrap endpoints
-are added.
+Required: `KEK`, `KMS_INTERNAL_KEY`. Optional: `HOST`
+(empty = all interfaces; s6 sets `127.0.0.1`), `PORT` (default `8083`), and
+`OTEL_EXPORTER_OTLP_ENDPOINT` (unset = no export).
 
 `KEK` is standard base64 of 32 random bytes. Generate one
 with `openssl rand -base64 32` and keep the printed text as the offline backup.
