@@ -27,6 +27,16 @@ kill_timeout = "15s"
   auto_start_machines = true
   min_machines_running = 1
 
+# kms listens on loopback only, so the check goes through nginx. A failing check fails the deploy.
+[checks.kms]
+  type = "http"
+  port = 8000
+  method = "get"
+  path = "/health/kms"
+  grace_period = "10s"
+  interval = "15s"
+  timeout = "2s"
+
 [[vm]]
   size = "shared-cpu-1x"
   memory = "256mb"
