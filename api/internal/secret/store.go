@@ -36,34 +36,38 @@ type Folder struct {
 }
 
 // List returns the org's folders that hold secrets, ordered by path, with their keys ordered.
-// Only the Owner and Admins can list. It takes no locks: a role change during the call can still list keys once.
+// Only the Owner and Admins can list. One statement reads the role and list from one snapshot.
 func (s Store) List(ctx context.Context, callerID, orgID string) ([]Folder, error) {
-	db := s.DB.WithContext(ctx)
-	var roles []string
-	if err := db.Raw(`SELECT members.role FROM public.members AS members
+	// One snapshot needs no transaction or lock. The inner join hides empty folders.
+	// COLLATE "C" sorts by bytes, so the order does not depend on the database locale.
+	var rows []struct {
+		Role      string
+		Path, Key *string
+	}
+	if err := s.DB.WithContext(ctx).Raw(`SELECT members.role, folders.path, secrets.key
+		FROM public.members AS members
 		JOIN public.profiles AS profiles ON profiles.id = members.user_id AND profiles.deleted_at IS NULL
-		WHERE members.org_id = ? AND members.user_id = ?`, orgID, callerID).Scan(&roles).Error; err != nil {
+		LEFT JOIN (public.folders AS folders JOIN public.secrets AS secrets ON secrets.folder_id = folders.id)
+			ON folders.org_id = members.org_id AND members.role IN ('owner', 'admin')
+		WHERE members.org_id = ? AND members.user_id = ?
+		ORDER BY folders.path COLLATE "C", secrets.key COLLATE "C"`, orgID, callerID).Scan(&rows).Error; err != nil {
 		return nil, err
 	}
-	if len(roles) == 0 {
+	if len(rows) == 0 {
 		return nil, ErrOrgNotFound
 	}
-	if roles[0] != "owner" && roles[0] != "admin" {
+	if rows[0].Role != "owner" && rows[0].Role != "admin" {
 		return nil, ErrForbidden
-	}
-	// The inner join leaves out folders without secrets. COLLATE "C" sorts by bytes, so the order does not depend on the database locale.
-	var rows []struct{ Path, Key string }
-	if err := db.Raw(`SELECT folders.path, secrets.key FROM public.folders AS folders
-		JOIN public.secrets AS secrets ON secrets.folder_id = folders.id
-		WHERE folders.org_id = ? ORDER BY folders.path COLLATE "C", secrets.key COLLATE "C"`, orgID).Scan(&rows).Error; err != nil {
-		return nil, err
 	}
 	folders := make([]Folder, 0)
 	for _, r := range rows {
-		if n := len(folders); n == 0 || folders[n-1].Folder != r.Path {
-			folders = append(folders, Folder{Folder: r.Path})
+		if r.Path == nil {
+			continue
 		}
-		folders[len(folders)-1].Keys = append(folders[len(folders)-1].Keys, r.Key)
+		if n := len(folders); n == 0 || folders[n-1].Folder != *r.Path {
+			folders = append(folders, Folder{Folder: *r.Path})
+		}
+		folders[len(folders)-1].Keys = append(folders[len(folders)-1].Keys, *r.Key)
 	}
 	return folders, nil
 }
