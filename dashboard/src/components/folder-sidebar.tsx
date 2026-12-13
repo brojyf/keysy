@@ -1,0 +1,94 @@
+import { useQuery } from '@tanstack/react-query'
+import { Link } from '@tanstack/react-router'
+import { ChevronRight, Folder } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { useCurrentUser } from './current-user'
+import { buildFolderTree, pathAndAncestors, type FolderNode } from '../lib/folder-tree'
+import { organizationPath } from '../lib/organization-route'
+import { secretFolderQueryOptions, SecretsForbiddenError } from '../lib/secret-queries'
+import './folder-sidebar.css'
+
+// Figma Secrets · Browse: the folder tree has no root row; top-level folders start at depth 0.
+export default function FolderSidebar({ currentPath }: { currentPath: string }) {
+  const { user, organization, onSignedOut } = useCurrentUser()
+  const organizationID = organization?.id ?? ''
+  const folderQuery = useQuery({ ...secretFolderQueryOptions(user.id, organizationID, onSignedOut), enabled: !!organization })
+  const tree = useMemo(() => buildFolderTree((folderQuery.data ?? []).map(({ folder }) => folder)), [folderQuery.data])
+  const [expanded, setExpanded] = useState(() => new Set(pathAndAncestors(currentPath)))
+  const [expandedFor, setExpandedFor] = useState(currentPath)
+  // Opening a folder, from the tree or a link, expands it and its parents; collapsed siblings stay collapsed.
+  if (expandedFor !== currentPath) {
+    setExpandedFor(currentPath)
+    setExpanded(new Set([...expanded, ...pathAndAncestors(currentPath)]))
+  }
+  const toggle = (path: string) => {
+    const next = new Set(expanded)
+    if (!next.delete(path)) next.add(path)
+    setExpanded(next)
+  }
+
+  return (
+    <aside className="account-sidebar">
+      <p className="account-sidebar-title">Secrets</p>
+      {folderQuery.isPending ? (
+        <>
+          <p role="status" className="visually-hidden">Loading folders...</p>
+          <FolderTreeSkeleton />
+        </>
+      ) : folderQuery.isError ? (
+        <p className="folder-tree-message" role="alert">
+          {folderQuery.error instanceof SecretsForbiddenError ? 'Only the Owner and Admins can see secrets.' : 'Could not load folders. Refresh the page to try again.'}
+        </p>
+      ) : (
+        <nav aria-label="Folders">
+          <FolderList nodes={tree} depth={0} organizationID={organizationID} currentPath={currentPath} expanded={expanded} onToggle={toggle} />
+        </nav>
+      )}
+    </aside>
+  )
+}
+
+type FolderListProps = { nodes: FolderNode[]; depth: number; organizationID: string; currentPath: string; expanded: Set<string>; onToggle: (path: string) => void }
+
+function FolderList({ nodes, depth, ...props }: FolderListProps) {
+  const { organizationID, currentPath, expanded, onToggle } = props
+  return (
+    <ul className="folder-tree">
+      {nodes.map(({ name, path, children }) => {
+        const open = children.length > 0 && expanded.has(path)
+        const current = path === currentPath
+        return (
+          <li key={path}>
+            <div className={current ? 'folder-row folder-row-current' : 'folder-row'} style={{ paddingLeft: 8 + depth * 16 }}>
+              {children.length > 0
+                ? (
+                  <button className="folder-toggle" type="button" aria-expanded={open} aria-label={`${open ? 'Collapse' : 'Expand'} ${name}`} onClick={() => onToggle(path)}>
+                    <ChevronRight size={14} strokeWidth={2} absoluteStrokeWidth aria-hidden />
+                  </button>
+                )
+                : <span className="folder-toggle" aria-hidden />}
+              <Link className="folder-link" to={organizationPath(organizationID, `/secrets/${path}`)} aria-current={current ? 'page' : undefined}>
+                <Folder size={14} strokeWidth={2} absoluteStrokeWidth aria-hidden />
+                <span className="folder-name">{name}</span>
+              </Link>
+            </div>
+            {open && <FolderList nodes={children} depth={depth + 1} {...props} />}
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+function FolderTreeSkeleton() {
+  return (
+    <div className="folder-tree-skeleton" aria-hidden>
+      {[54, 32, 78].map((width) => (
+        <div key={width} className="folder-tree-skeleton-row">
+          <div className="skeleton-bone" style={{ width: 14, height: 14, borderRadius: 4 }} />
+          <div className="skeleton-bone" style={{ width, height: 12, borderRadius: 6 }} />
+        </div>
+      ))}
+    </div>
+  )
+}

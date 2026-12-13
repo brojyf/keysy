@@ -31,6 +31,16 @@ test('people routes match members, invitations, and the members alias', () => {
   expect(router.routesById['/people'].options.component).toBe(router.routesById['/orgs/$orgId/people/'].options.component)
 })
 
+test('secrets routes put the folder path after /secrets', () => {
+  const router = createRouter({ routeTree, history: createMemoryHistory({ initialEntries: ['/'] }) })
+  const root = router.matchRoutes('/orgs/example/secrets').at(-1)
+  expect(root?.routeId).toBe('/orgs/$orgId/secrets/$')
+  expect(root?.params).toMatchObject({ orgId: 'example', _splat: '' })
+  const folder = router.matchRoutes('/orgs/example/secrets/production/api').at(-1)
+  expect(folder?.routeId).toBe('/orgs/$orgId/secrets/$')
+  expect(folder?.params).toMatchObject({ orgId: 'example', _splat: 'production/api' })
+})
+
 test('organization pages remount when the organization changes, the shell does not', async () => {
   const { createDashboardRouter } = await import('../src/router')
   const router = createDashboardRouter()
