@@ -85,9 +85,9 @@ test('the current folder and its parents start expanded, and the current row is 
   expect(rows()).toEqual([
     ['8px', 'leaf', 'analytics', '/orgs/org-1/secrets/analytics', null],
     ['8px', 'true', 'production', '/orgs/org-1/secrets/production', null],
-    ['16px', 'leaf', 'api', '/orgs/org-1/secrets/production/api', null],
-    ['16px', 'true', 'shared', '/orgs/org-1/secrets/production/shared', 'page'],
-    ['24px', 'leaf', 'resend', '/orgs/org-1/secrets/production/shared/resend', null],
+    ['20px', 'leaf', 'api', '/orgs/org-1/secrets/production/api', null],
+    ['20px', 'true', 'shared', '/orgs/org-1/secrets/production/shared', 'page'],
+    ['32px', 'leaf', 'resend', '/orgs/org-1/secrets/production/shared/resend', null],
     ['8px', 'false', 'staging', '/orgs/org-1/secrets/staging', null],
   ])
 })
@@ -255,9 +255,9 @@ test('clicking the open folder name again closes and opens it; other clicks do n
   expect(container.querySelector('button[aria-label$=" staging"]')!.getAttribute('aria-expanded')).toBe('false')
 })
 
-test('each nested list draws its guide line clear of the child chevrons', async () => {
+test('each nested list draws its guide line under the tip of the parent chevron', async () => {
   await renderSidebar('production/shared')
-  // Parent padding (8 + 8 per level) plus 4px: left of the parent chevron's center, so the child chevron has room.
+  // Parent padding (8 + 12 per level) plus half of the 14px chevron, where its tip points down.
   const guides = [...container.querySelectorAll<HTMLElement>('.folder-tree')].map((list) => list.style.getPropertyValue('--guide-left'))
-  expect(guides).toEqual(['', '12px', '20px'])
+  expect(guides).toEqual(['', '15px', '27px'])
 })

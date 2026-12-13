@@ -54,13 +54,13 @@ type FolderListProps = { nodes: FolderNode[]; depth: number; organizationID: str
 function FolderList({ nodes, depth, ...props }: FolderListProps) {
   const { organizationID, currentPath, expanded, onToggle } = props
   return (
-    <ul className="folder-tree" style={depth ? { '--guide-left': `${4 + depth * 8}px` } as CSSProperties : undefined}>
+    <ul className="folder-tree" style={depth ? { '--guide-left': `${3 + depth * 12}px` } as CSSProperties : undefined}>
       {nodes.map(({ name, path, children }) => {
         const open = children.length > 0 && expanded.has(path)
         const current = path === currentPath
         return (
           <li key={path}>
-            <div className={current ? 'folder-row folder-row-current' : 'folder-row'} style={{ paddingLeft: 8 + depth * 8 }}>
+            <div className={current ? 'folder-row folder-row-current' : 'folder-row'} style={{ paddingLeft: 8 + depth * 12 }}>
               {children.length > 0
                 ? (
                   <button className="folder-toggle" type="button" aria-expanded={open} aria-label={`${open ? 'Collapse' : 'Expand'} ${name}`} onClick={() => onToggle(path)}>

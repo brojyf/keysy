@@ -1,4 +1,4 @@
-/* Figma Secrets · Browse: folder rows are 28px with 2px gaps; each depth indents 8px. */
+/* Figma Secrets · Browse: folder rows are 28px with 2px gaps; each depth indents 12px. */
 /* Carbon's standard curve for expansion: it eases in and out, so the rows do not jump. */
 .folder-tree-scroll {
   --folder-motion: cubic-bezier(0.2, 0, 0.38, 0.9);
@@ -46,7 +46,7 @@
   min-width: min-content;
 }
 
-/* A guide line runs under each open parent's chevron, left of its center so the child chevrons have room. */
+/* A guide line runs straight down from the tip of each open parent's chevron. */
 .folder-tree .folder-tree {
   position: relative;
 }
@@ -56,7 +56,8 @@
   position: absolute;
   top: 0;
   bottom: 0;
-  left: var(--guide-left);
+  /* Half the line's width, so the line and not its edge sits on the tip. */
+  left: calc(var(--guide-left) - 0.5px);
   width: 1px;
   background: var(--color-line);
   pointer-events: none;
