@@ -108,4 +108,85 @@ func TestStoreSaveAuditPostgres(t *testing.T) {
 			t.Fatalf("events = %v", got)
 		}
 	})
+
+	t.Run("outbox insert failure rolls back the save", func(t *testing.T) {
+		start(t)
+		type secretRow struct {
+			ID, Folder, Key        string
+			Ciphertext, WrappedDEK []byte
+		}
+		secrets := func() []secretRow {
+			t.Helper()
+			var rows []secretRow
+			if err := db.Raw(`SELECT secrets.id, folders.path AS folder, secrets.key,
+				secrets.value_ciphertext AS ciphertext, secrets.wrapped_dek
+				FROM public.secrets JOIN public.folders ON folders.id = secrets.folder_id
+				ORDER BY folders.path, secrets.key`).Scan(&rows).Error; err != nil {
+				t.Fatal(err)
+			}
+			return rows
+		}
+		before := secrets()
+		lockCtx, cancelLock := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancelLock()
+		blocker := db.WithContext(lockCtx).Begin()
+		defer blocker.Rollback()
+		if err := blocker.Exec("LOCK TABLE public.outbox IN EXCLUSIVE MODE").Error; err != nil {
+			t.Fatal(err)
+		}
+		var blockerPID int
+		if err := blocker.Raw("SELECT pg_backend_pid()").Scan(&blockerPID).Error; err != nil {
+			t.Fatal(err)
+		}
+		saveCtx, cancelSave := context.WithCancel(lockCtx)
+		defer cancelSave()
+		done := make(chan error, 1)
+		go func() {
+			done <- (Store{DB: db, KMS: &fakeKMS{}}).Save(saveCtx, "req-1", adminID, orgID, SaveRequest{
+				Folder: "production/api", Changes: []Change{
+					{Key: "OLD_TOKEN", Delete: true},
+					{Key: "API_KEY", NewKey: "OPENAI_API_KEY"},
+					{Key: "DATABASE_URL", Value: value("new-db")},
+					{Key: "STRIPE_KEY", Value: value("sk")},
+				},
+			})
+		}()
+		waitForLockWaiter(t, db.WithContext(lockCtx), blockerPID)
+		cancelSave()
+		select {
+		case err := <-done:
+			if err == nil {
+				t.Fatal("save succeeded, want the outbox insert error")
+			}
+		case <-lockCtx.Done():
+			t.Fatal("save did not return after cancellation")
+		}
+		if err := blocker.Rollback().Error; err != nil {
+			t.Fatal(err)
+		}
+		if after := secrets(); !reflect.DeepEqual(after, before) {
+			t.Fatalf("secrets after save = %v, want %v", after, before)
+		}
+		if got := queuedEvents(t, db); len(got) != 0 {
+			t.Fatalf("events = %v", got)
+		}
+	})
+}
+
+func waitForLockWaiter(t *testing.T, db *gorm.DB, blockerPID int) {
+	t.Helper()
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		var waiting int
+		if err := db.Raw(`SELECT count(*) FROM pg_stat_activity
+			WHERE datname = current_database() AND wait_event_type = 'Lock'
+			AND ? = ANY(pg_blocking_pids(pid))`, blockerPID).Scan(&waiting).Error; err != nil {
+			t.Fatal(err)
+		}
+		if waiting > 0 {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("save did not wait for the outbox lock")
+		}
+	}
 }
