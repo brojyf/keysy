@@ -58,7 +58,7 @@ async function renderSidebar(currentPath: string, { role = 'owner' as 'owner' | 
 
 // Each visible row: indent, toggle state, name, link, and whether it is the current folder.
 function rows() {
-  return [...container.querySelectorAll<HTMLElement>('.folder-row')].map((row) => {
+  return [...container.querySelectorAll<HTMLElement>('.folder-row')].filter((row) => !row.closest('[inert]')).map((row) => {
     const toggle = row.querySelector('button')
     const link = row.querySelector('a')!
     return [row.style.paddingLeft, toggle ? toggle.getAttribute('aria-expanded') : 'leaf', link.textContent, link.getAttribute('href'), link.getAttribute('aria-current')]
@@ -85,9 +85,9 @@ test('the current folder and its parents start expanded, and the current row is 
   expect(rows()).toEqual([
     ['8px', 'leaf', 'analytics', '/orgs/org-1/secrets/analytics', null],
     ['8px', 'true', 'production', '/orgs/org-1/secrets/production', null],
-    ['24px', 'leaf', 'api', '/orgs/org-1/secrets/production/api', null],
-    ['24px', 'true', 'shared', '/orgs/org-1/secrets/production/shared', 'page'],
-    ['40px', 'leaf', 'resend', '/orgs/org-1/secrets/production/shared/resend', null],
+    ['16px', 'leaf', 'api', '/orgs/org-1/secrets/production/api', null],
+    ['16px', 'true', 'shared', '/orgs/org-1/secrets/production/shared', 'page'],
+    ['24px', 'leaf', 'resend', '/orgs/org-1/secrets/production/shared/resend', null],
     ['8px', 'false', 'staging', '/orgs/org-1/secrets/staging', null],
   ])
 })
@@ -99,6 +99,18 @@ test('the chevron expands and collapses a folder without changing the current fo
   expect(container.querySelector('button[aria-expanded="true"]')?.getAttribute('aria-label')).toBe('Collapse staging')
   await toggle('staging')
   expect(rows().map(([, state, name]) => [state, name])).toEqual([['leaf', 'analytics'], ['false', 'production'], ['false', 'staging']])
+})
+
+test('collapsed rows stay, out of reach, until they have animated closed', async () => {
+  await renderSidebar('')
+  await toggle('staging')
+  const children = link('api').closest<HTMLElement>('.folder-children')!
+  expect(children.hasAttribute('inert')).toBe(false)
+  await toggle('staging')
+  expect(children.hasAttribute('inert')).toBe(true)
+  expect(children.querySelector('.folder-name')?.textContent).toBe('api')
+  await act(() => { children.dispatchEvent(new browser.Event('transitionend', { bubbles: true }) as never) })
+  expect(children.querySelector('.folder-name')).toBeNull()
 })
 
 test('opening another folder expands its parents and keeps other folders as they were', async () => {

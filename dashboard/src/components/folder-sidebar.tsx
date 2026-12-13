@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { ChevronRight } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { useCurrentUser } from './current-user'
 import FolderLink from './folder-link'
 import ResizableSidebar from './resizable-sidebar'
@@ -60,7 +60,7 @@ function FolderList({ nodes, depth, ...props }: FolderListProps) {
         const current = path === currentPath
         return (
           <li key={path}>
-            <div className={current ? 'folder-row folder-row-current' : 'folder-row'} style={{ paddingLeft: 8 + depth * 16 }}>
+            <div className={current ? 'folder-row folder-row-current' : 'folder-row'} style={{ paddingLeft: 8 + depth * 8 }}>
               {children.length > 0
                 ? (
                   <button className="folder-toggle" type="button" aria-expanded={open} aria-label={`${open ? 'Collapse' : 'Expand'} ${name}`} onClick={() => onToggle(path)}>
@@ -70,11 +70,23 @@ function FolderList({ nodes, depth, ...props }: FolderListProps) {
                 : <span className="folder-toggle" aria-hidden />}
               <FolderLink to={organizationPath(organizationID, `/secrets/${path}`)} name={name} current={current} hasSubfolders={children.length > 0} />
             </div>
-            {open && <FolderList nodes={children} depth={depth + 1} {...props} />}
+            {children.length > 0 && <FolderChildren open={open}><FolderList nodes={children} depth={depth + 1} {...props} /></FolderChildren>}
           </li>
         )
       })}
     </ul>
+  )
+}
+
+// The rows stay mounted while they animate closed, then leave so they do not keep the tree wide.
+function FolderChildren({ open, children }: { open: boolean; children: ReactNode }) {
+  const [mounted, setMounted] = useState(open)
+  if (open && !mounted) setMounted(true)
+  return (
+    <div className={open ? 'folder-children folder-children-open' : 'folder-children'} inert={!open}
+      onTransitionEnd={(event) => { if (!open && event.target === event.currentTarget) setMounted(false) }}>
+      {mounted && children}
+    </div>
   )
 }
 
