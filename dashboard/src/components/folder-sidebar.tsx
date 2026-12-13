@@ -12,7 +12,7 @@ import './folder-sidebar.css'
 export default function FolderSidebar({ currentPath }: { currentPath: string }) {
   const { user, organization, onSignedOut } = useCurrentUser()
   const organizationID = organization?.id ?? ''
-  const folderQuery = useQuery({ ...secretFolderQueryOptions(user.id, organizationID, onSignedOut), enabled: !!organization })
+  const folderQuery = useQuery({ ...secretFolderQueryOptions(user.id, organizationID, organization?.role, onSignedOut), enabled: !!organization })
   const tree = useMemo(() => buildFolderTree((folderQuery.data ?? []).map(({ folder }) => folder)), [folderQuery.data])
   const [expanded, setExpanded] = useState(() => new Set(pathAndAncestors(currentPath)))
   const [expandedFor, setExpandedFor] = useState(currentPath)
@@ -67,7 +67,7 @@ function FolderList({ nodes, depth, ...props }: FolderListProps) {
                   </button>
                 )
                 : <span className="folder-toggle" aria-hidden />}
-              <Link className="folder-link" to={organizationPath(organizationID, `/secrets/${path}`)} aria-current={current ? 'page' : undefined}>
+              <Link className="folder-link" to={organizationPath(organizationID, `/secrets/${path}`)} activeOptions={{ exact: true }} aria-current={current ? 'page' : undefined}>
                 <Folder size={14} strokeWidth={2} absoluteStrokeWidth aria-hidden />
                 <span className="folder-name">{name}</span>
               </Link>

@@ -45,8 +45,9 @@ afterEach(async () => {
   await browser.happyDOM.close()
 })
 
-async function renderSidebar(currentPath: string) {
-  const currentUser = { user, organizations: [organization], organization, onSignedOut: () => {} } as never
+async function renderSidebar(currentPath: string, { role = 'owner' as 'owner' | 'developer', onSignedOut = () => {} } = {}) {
+  const current = { ...organization, role }
+  const currentUser = { user, organizations: [current], organization: current, onSignedOut } as never
   await act(async () => root.render(
     <CurrentUserContext.Provider value={currentUser}>
       <QueryClientProvider client={client}><FolderSidebar currentPath={currentPath} /></QueryClientProvider>
@@ -129,4 +130,30 @@ test('a failed load asks for a refresh', async () => {
   request.mockImplementation(() => Promise.resolve(new Response(null, { status: 500 })))
   await renderSidebar('')
   expect(container.querySelector('[role="alert"]')?.textContent).toBe('Could not load folders. Refresh the page to try again.')
+})
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+test('a role change does not show the folders cached for the old role', async () => {
+  await renderSidebar('')
+  await act(() => root.render(null))
+  let respond!: (response: Response) => void
+  request.mockImplementation(() => new Promise<Response>((resolve) => { respond = resolve }))
+  await renderSidebar('', { role: 'developer' })
+  expect(rows()).toEqual([])
+  expect(container.querySelector('[role="status"]')?.textContent).toBe('Loading folders...')
+  await act(async () => { respond(new Response(null, { status: 403 })); await settle() })
+  expect(container.querySelector('[role="alert"]')?.textContent).toBe('Only the Owner and Admins can see secrets.')
+})
+
+test('a request abandoned during the session refresh does not sign out', async () => {
+  let refresh: ((response: Response) => void) | undefined
+  request.mockImplementation((url: string) => url.endsWith('/v0/auth/refresh')
+    ? new Promise<Response>((resolve) => { refresh = resolve })
+    : Promise.resolve(new Response(null, { status: 401 })))
+  const onSignedOut = mock(() => {})
+  await renderSidebar('', { onSignedOut })
+  await act(() => root.render(null))
+  await act(async () => { refresh!(new Response(null, { status: 401 })); await settle() })
+  expect(onSignedOut).not.toHaveBeenCalled()
 })
