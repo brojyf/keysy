@@ -46,7 +46,7 @@
   min-width: min-content;
 }
 
-/* A guide line runs under each open parent's chevron. */
+/* A guide line runs under each open parent's chevron, left of its center so the child chevrons have room. */
 .folder-tree .folder-tree {
   position: relative;
 }

@@ -54,7 +54,7 @@ type FolderListProps = { nodes: FolderNode[]; depth: number; organizationID: str
 function FolderList({ nodes, depth, ...props }: FolderListProps) {
   const { organizationID, currentPath, expanded, onToggle } = props
   return (
-    <ul className="folder-tree" style={depth ? { '--guide-left': `${7 + depth * 8}px` } as CSSProperties : undefined}>
+    <ul className="folder-tree" style={depth ? { '--guide-left': `${4 + depth * 8}px` } as CSSProperties : undefined}>
       {nodes.map(({ name, path, children }) => {
         const open = children.length > 0 && expanded.has(path)
         const current = path === currentPath
