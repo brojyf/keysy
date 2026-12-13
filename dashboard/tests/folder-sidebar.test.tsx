@@ -188,8 +188,9 @@ test('a folder with subfolders has a heavier icon than a leaf folder', async () 
   await renderSidebar('')
   // lucide scales the stroke to its 24px view box; this is the stroke in screen pixels.
   const stroke = (name: string) => Number(link(name).querySelector('svg')!.getAttribute('stroke-width')) * 14 / 24
-  expect(stroke('production')).toBeCloseTo(2)
-  expect(stroke('analytics')).toBeCloseTo(1.25)
+  // The rail icons are 1.5px, so no folder icon is heavier than the navigation.
+  expect(stroke('production')).toBeCloseTo(1.5)
+  expect(stroke('analytics')).toBeCloseTo(1)
 })
 
 test('hovering a cut name shows it in full until the pointer leaves', async () => {
@@ -238,4 +239,25 @@ test('dragging the sidebar edge resizes it', async () => {
   await fire(separator(), 'pointerdown', { button: 0 })
   await fire(separator(), 'pointermove', { clientX: 300 })
   expect(sidebarWidth()).toBe('300px')
+})
+
+test('clicking the open folder name again closes and opens it; other clicks do not', async () => {
+  await renderSidebar('production')
+  const state = () => container.querySelector('button[aria-label$=" production"]')!.getAttribute('aria-expanded')
+  await fire(link('production'), 'click')
+  expect(state()).toBe('false')
+  await fire(link('production'), 'click')
+  expect(state()).toBe('true')
+  await fire(link('production'), 'click', { metaKey: true })
+  expect(state()).toBe('true')
+  // Another folder's name only navigates there.
+  await fire(link('staging'), 'click')
+  expect(container.querySelector('button[aria-label$=" staging"]')!.getAttribute('aria-expanded')).toBe('false')
+})
+
+test('each nested list draws its guide line under the parent chevron', async () => {
+  await renderSidebar('production/shared')
+  // Parent padding (8 + 8 per level) plus half of the 14px chevron.
+  const guides = [...container.querySelectorAll<HTMLElement>('.folder-tree')].map((list) => list.style.getPropertyValue('--guide-left'))
+  expect(guides).toEqual(['', '15px', '23px'])
 })

@@ -2,9 +2,9 @@ import { Link } from '@tanstack/react-router'
 import { Folder } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
-type FolderLinkProps = { to: string; name: string; current: boolean; hasSubfolders: boolean }
+type FolderLinkProps = { to: string; name: string; current: boolean; hasSubfolders: boolean; onReselect?: () => void }
 
-export default function FolderLink({ to, name, current, hasSubfolders }: FolderLinkProps) {
+export default function FolderLink({ to, name, current, hasSubfolders, onReselect }: FolderLinkProps) {
   const label = useRef<HTMLSpanElement>(null)
   const [tooltip, setTooltip] = useState<{ top: number; left: number } | null>(null)
 
@@ -31,8 +31,13 @@ export default function FolderLink({ to, name, current, hasSubfolders }: FolderL
 
   return (
     <Link className="folder-link" to={to} activeOptions={{ exact: true }} aria-current={current ? 'page' : undefined}
-      onPointerEnter={show} onPointerLeave={hide} onFocus={show} onBlur={hide} onClick={hide}>
-      <Folder size={14} strokeWidth={hasSubfolders ? 2 : 1.25} absoluteStrokeWidth aria-hidden />
+      onPointerEnter={show} onPointerLeave={hide} onFocus={show} onBlur={hide}
+      onClick={(event) => {
+        hide()
+        // A modified click opens a new tab; it must not change the tree here.
+        if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) onReselect?.()
+      }}>
+      <Folder size={14} strokeWidth={hasSubfolders ? 1.5 : 1} absoluteStrokeWidth aria-hidden />
       <span ref={label} className="folder-name">{name}</span>
       {/* Fixed, so the scrolling tree does not clip it. Inside the link, so the pointer can move onto it. The name is already the link text. */}
       {tooltip && <span className="folder-tooltip" style={tooltip} aria-hidden>{name}</span>}

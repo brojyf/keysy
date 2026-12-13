@@ -29,20 +29,32 @@ afterEach(async () => {
   await browser.happyDOM.close()
 })
 
-test('only the open folder is marked current when a parent folder link matches by prefix', async () => {
+async function renderAt(currentPath: string) {
   const organization = { id: 'org-1', name: 'platform', role: 'owner' as const, memberCount: 3 }
   const currentUser = { user: { id: 'user-id' }, organizations: [organization], organization, onSignedOut: () => {} } as never
   const rootRoute = createRootRoute({
     component: () => (
       <CurrentUserContext.Provider value={currentUser}>
-        <QueryClientProvider client={new QueryClient()}><FolderSidebar currentPath="production/api" /></QueryClientProvider>
+        <QueryClientProvider client={new QueryClient()}><FolderSidebar currentPath={currentPath} /></QueryClientProvider>
       </CurrentUserContext.Provider>
     ),
   })
   const folder = createRoute({ getParentRoute: () => rootRoute, path: '/orgs/$orgId/secrets/$' })
-  const router = createRouter({ routeTree: rootRoute.addChildren([folder]), history: createMemoryHistory({ initialEntries: ['/orgs/org-1/secrets/production/api'] }) })
+  const router = createRouter({ routeTree: rootRoute.addChildren([folder]), history: createMemoryHistory({ initialEntries: [`/orgs/org-1/secrets/${currentPath}`] }) })
   await act(async () => { await router.load(); root.render(<RouterProvider router={router} />) })
   await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
+}
+
+test('only the open folder is marked current when a parent folder link matches by prefix', async () => {
+  await renderAt('production/api')
   expect([...container.querySelectorAll('a')].map((link) => link.textContent)).toEqual(['production', 'api'])
   expect([...container.querySelectorAll('[aria-current="page"]')].map((item) => item.textContent)).toEqual(['api'])
+})
+
+test('the open folder stays closed after its name is clicked, though the router navigates again', async () => {
+  globalThis.fetch = (async () => Response.json([{ folder: 'production/api', keys: ['DATABASE_URL'] }])) as unknown as typeof fetch
+  await renderAt('production')
+  const link = container.querySelector('a')!
+  await act(async () => { link.click(); await new Promise((resolve) => setTimeout(resolve, 0)) })
+  expect(container.querySelector('button')!.getAttribute('aria-expanded')).toBe('false')
 })

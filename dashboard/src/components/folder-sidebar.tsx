@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { ChevronRight } from 'lucide-react'
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { useCurrentUser } from './current-user'
 import FolderLink from './folder-link'
 import ResizableSidebar from './resizable-sidebar'
@@ -54,7 +54,7 @@ type FolderListProps = { nodes: FolderNode[]; depth: number; organizationID: str
 function FolderList({ nodes, depth, ...props }: FolderListProps) {
   const { organizationID, currentPath, expanded, onToggle } = props
   return (
-    <ul className="folder-tree">
+    <ul className="folder-tree" style={depth ? { '--guide-left': `${7 + depth * 8}px` } as CSSProperties : undefined}>
       {nodes.map(({ name, path, children }) => {
         const open = children.length > 0 && expanded.has(path)
         const current = path === currentPath
@@ -64,11 +64,13 @@ function FolderList({ nodes, depth, ...props }: FolderListProps) {
               {children.length > 0
                 ? (
                   <button className="folder-toggle" type="button" aria-expanded={open} aria-label={`${open ? 'Collapse' : 'Expand'} ${name}`} onClick={() => onToggle(path)}>
-                    <ChevronRight size={14} strokeWidth={2} absoluteStrokeWidth aria-hidden />
+                    <ChevronRight size={14} strokeWidth={1.5} absoluteStrokeWidth aria-hidden />
                   </button>
                 )
                 : <span className="folder-toggle" aria-hidden />}
-              <FolderLink to={organizationPath(organizationID, `/secrets/${path}`)} name={name} current={current} hasSubfolders={children.length > 0} />
+              {/* The open folder has nowhere to navigate, so its name closes or opens it. */}
+              <FolderLink to={organizationPath(organizationID, `/secrets/${path}`)} name={name} current={current} hasSubfolders={children.length > 0}
+                onReselect={current && children.length > 0 ? () => onToggle(path) : undefined} />
             </div>
             {children.length > 0 && <FolderChildren open={open}><FolderList nodes={children} depth={depth + 1} {...props} /></FolderChildren>}
           </li>
