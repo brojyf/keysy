@@ -46,7 +46,7 @@
   min-width: min-content;
 }
 
-/* Guide lines show while the tree is in use: pointer over it, or keyboard focus in it. */
+/* A guide line runs under each open parent's chevron. */
 .folder-tree .folder-tree {
   position: relative;
 }
@@ -59,21 +59,7 @@
   left: var(--guide-left);
   width: 1px;
   background: var(--color-line);
-  opacity: 0;
   pointer-events: none;
-  transition: opacity 150ms ease-out;
-}
-
-.folder-tree-scroll:hover .folder-tree::before,
-.folder-tree-scroll:has(:focus-visible) .folder-tree::before {
-  opacity: 1;
-}
-
-/* Touch screens have no hover, so the lines stay. */
-@media (hover: none) {
-  .folder-tree .folder-tree::before {
-    opacity: 1;
-  }
 }
 
 .folder-row {
@@ -198,8 +184,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .folder-row,
-  .folder-toggle svg,
-  .folder-tree .folder-tree::before {
+  .folder-toggle svg {
     transition: none;
   }
 
