@@ -875,6 +875,91 @@ paths:
   /v0/orgs/{orgId}/secrets:
     parameters:
       - $ref: '#/components/parameters/OrgId'
+    get:
+      tags: [Secrets]
+      security:
+        - accessCookie: []
+      operationId: listSecrets
+      summary: List an org's folders and keys
+      description: |
+        Lists every folder that holds at least one secret, with its keys. Values are never returned. Only the Owner and Admins can list.
+        Folders without secrets are left out, and parent folders are not listed on their own: clients build the tree from the paths.
+        Folders are sorted by path and keys by name, both by byte order. There is no pagination.
+        When other roles get access through services, this list must hold only the folders the caller can read.
+      responses:
+        '200':
+          description: The org's folders with secrets. An org without secrets returns an empty array.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Access-Control-Allow-Origin:
+              $ref: '#/components/headers/AllowOrigin'
+            Access-Control-Allow-Credentials:
+              $ref: '#/components/headers/AllowCredentials'
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [folder, keys]
+                  properties:
+                    folder:
+                      type: string
+                      maxLength: 512
+                      pattern: '^[a-z0-9_-]{1,64}(/[a-z0-9_-]{1,64})*$'
+                    keys:
+                      type: array
+                      minItems: 1
+                      items:
+                        type: string
+                        pattern: '^[A-Z_][A-Z0-9_]{0,63}$'
+              example:
+                - folder: production/api
+                  keys: [DATABASE_URL, STRIPE_SECRET_KEY]
+                - folder: production/shared/resend
+                  keys: [RESEND_API_KEY]
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: INVALID_ORIGIN, or SECRETS_FORBIDDEN when the caller is a Developer.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Access-Control-Allow-Origin:
+              $ref: '#/components/headers/AllowOrigin'
+            Access-Control-Allow-Credentials:
+              $ref: '#/components/headers/AllowCredentials'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: ORG_NOT_FOUND if the org is missing, the caller is not a member, or the caller's account is scheduled for deletion.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Access-Control-Allow-Origin:
+              $ref: '#/components/headers/AllowOrigin'
+            Access-Control-Allow-Credentials:
+              $ref: '#/components/headers/AllowCredentials'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
     patch:
       tags: [Secrets]
       security:

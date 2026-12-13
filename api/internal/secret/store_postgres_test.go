@@ -50,7 +50,10 @@ type stored struct {
 
 func value(s string) *string { return &s }
 
-func TestStoreSavePostgres(t *testing.T) {
+// openSeeded opens the test database with two orgs. orgID has an owner, an admin, a developer,
+// and an admin whose account is scheduled for deletion. otherID owns a second org.
+func openSeeded(t *testing.T) *gorm.DB {
+	t.Helper()
 	db := pgtest.Open(t)
 	if err := db.Exec(`INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
 			('10000000-0000-0000-0000-000000000001', 'owner@example.com', '{"full_name": "Owner"}'),
@@ -70,6 +73,11 @@ func TestStoreSavePostgres(t *testing.T) {
 			('20000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000004', 'owner')`).Error; err != nil {
 		t.Fatal(err)
 	}
+	return db
+}
+
+func TestStoreSavePostgres(t *testing.T) {
+	db := openSeeded(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	reset := func(t *testing.T) {
