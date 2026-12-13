@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
-import { Link } from '@tanstack/react-router'
-import { ChevronRight, Folder } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useCurrentUser } from './current-user'
+import FolderLink from './folder-link'
+import ResizableSidebar from './resizable-sidebar'
 import { buildFolderTree, pathAndAncestors, type FolderNode } from '../lib/folder-tree'
 import { organizationPath } from '../lib/organization-route'
 import { secretFolderQueryOptions, SecretsForbiddenError } from '../lib/secret-queries'
@@ -28,7 +29,7 @@ export default function FolderSidebar({ currentPath }: { currentPath: string }) 
   }
 
   return (
-    <aside className="account-sidebar">
+    <ResizableSidebar>
       <p className="account-sidebar-title">Secrets</p>
       {folderQuery.isPending ? (
         <>
@@ -40,11 +41,11 @@ export default function FolderSidebar({ currentPath }: { currentPath: string }) 
           {folderQuery.error instanceof SecretsForbiddenError ? 'Only the Owner and Admins can see secrets.' : 'Could not load folders. Refresh the page to try again.'}
         </p>
       ) : (
-        <nav aria-label="Folders">
+        <nav aria-label="Folders" className="folder-tree-scroll">
           <FolderList nodes={tree} depth={0} organizationID={organizationID} currentPath={currentPath} expanded={expanded} onToggle={toggle} />
         </nav>
       )}
-    </aside>
+    </ResizableSidebar>
   )
 }
 
@@ -67,10 +68,7 @@ function FolderList({ nodes, depth, ...props }: FolderListProps) {
                   </button>
                 )
                 : <span className="folder-toggle" aria-hidden />}
-              <Link className="folder-link" to={organizationPath(organizationID, `/secrets/${path}`)} activeOptions={{ exact: true }} aria-current={current ? 'page' : undefined}>
-                <Folder size={14} strokeWidth={2} absoluteStrokeWidth aria-hidden />
-                <span className="folder-name">{name}</span>
-              </Link>
+              <FolderLink to={organizationPath(organizationID, `/secrets/${path}`)} name={name} current={current} hasSubfolders={children.length > 0} />
             </div>
             {open && <FolderList nodes={children} depth={depth + 1} {...props} />}
           </li>

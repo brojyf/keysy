@@ -1,0 +1,39 @@
+/* Figma Secrets · Browse: the folder sidebar can be dragged wider. */
+.resizable-sidebar {
+  position: relative;
+}
+
+.sidebar-resizer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: -4px;
+  width: 7px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.sidebar-resizer::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 2px;
+  width: 2px;
+}
+
+.sidebar-resizer:hover::after,
+.sidebar-resizer:active::after,
+.sidebar-resizer:focus-visible::after {
+  background: var(--color-accent);
+}
+
+.sidebar-resizer:focus-visible {
+  outline: none;
+}
+
+@media (max-width: 700px) {
+  .sidebar-resizer {
+    display: none;
+  }
+}

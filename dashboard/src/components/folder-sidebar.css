@@ -12,6 +12,15 @@
   margin-top: 2px;
 }
 
+/* Every level indents. When a name would get under 64px, the tree scrolls sideways; the rows stay equally wide. */
+.folder-tree-scroll {
+  overflow-x: auto;
+}
+
+.folder-tree-scroll > .folder-tree {
+  min-width: min-content;
+}
+
 .folder-row {
   display: flex;
   align-items: center;
@@ -64,6 +73,9 @@
 }
 
 .folder-name {
+  flex: 1;
+  width: 0;
+  min-width: 64px;
   overflow: hidden;
   color: var(--color-text);
   font: var(--text-body--font-weight) var(--text-body)/var(--text-body--line-height) var(--font-sans);
@@ -73,6 +85,28 @@
 
 .folder-link[aria-current='page'] .folder-name {
   font: var(--text-label--font-weight) var(--text-label)/var(--text-label--line-height) var(--font-sans);
+}
+
+/* The full name of a cut folder name, in the same style as the other tooltips. */
+.folder-tooltip {
+  position: fixed;
+  z-index: 10;
+  translate: 0 -50%;
+  padding: 5px 8px;
+  border-radius: 6px;
+  color: var(--color-on-tooltip);
+  background: var(--color-tooltip);
+  font: var(--text-button--font-weight) var(--text-button)/var(--text-button--line-height) var(--font-sans);
+  white-space: nowrap;
+  transform-origin: left center;
+  animation: folder-tooltip-in 150ms cubic-bezier(0.16, 1, 0.3, 1) 150ms both;
+}
+
+@keyframes folder-tooltip-in {
+  from {
+    opacity: 0;
+    scale: 0.95;
+  }
 }
 
 .folder-toggle:focus-visible,
@@ -105,5 +139,9 @@
 @media (prefers-reduced-motion: reduce) {
   .folder-toggle svg {
     transition: none;
+  }
+
+  .folder-tooltip {
+    animation: none;
   }
 }
