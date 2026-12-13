@@ -55,6 +55,7 @@ func New(d Deps) *gin.Engine {
 	orgs := org.Store{DB: d.DB}
 	members := member.Store{DB: d.DB}
 	invitations := invitation.Store{DB: d.DB, WebAppURL: d.WebAppURL}
+	secrets := secret.Store{DB: d.DB, KMS: d.KMS}
 
 	// CORS answers every preflight, so routes need no OPTIONS handler.
 	v0 := router.Group("/v0", d.Session)
@@ -75,7 +76,8 @@ func New(d Deps) *gin.Engine {
 	v0.DELETE("/orgs/:orgId/members/:userId", member.Remove(members))
 	v0.POST("/orgs/:orgId/leave", member.Leave(members))
 	v0.POST("/orgs/:orgId/transfer-ownership", member.TransferOwnership(members))
-	v0.PATCH("/orgs/:orgId/secrets", secret.Save(secret.Store{DB: d.DB, KMS: d.KMS}))
+	v0.GET("/orgs/:orgId/secrets", secret.List(secrets))
+	v0.PATCH("/orgs/:orgId/secrets", secret.Save(secrets))
 	v0.GET("/orgs/:orgId/invitations", invitation.List(invitations))
 	v0.POST("/orgs/:orgId/invitations", invitation.Create(invitations))
 	v0.PATCH("/orgs/:orgId/invitations/:invitationId", invitation.ChangeRole(invitations))

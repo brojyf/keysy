@@ -1,5 +1,5 @@
-// Package secret saves a folder's secrets. Values are encrypted in api with a new DEK each,
-// and kms wraps the DEKs. Values are never logged.
+// Package secret lists folders and keys, and saves a folder's secrets. Values are encrypted in api
+// with a new DEK each, and kms wraps the DEKs. Values, keys, and folder paths are never logged.
 package secret
 
 import (
@@ -13,6 +13,38 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 )
+
+type Lister interface {
+	List(ctx context.Context, callerID, orgID string) ([]Folder, error)
+}
+
+// List handles GET /v0/orgs/{orgId}/secrets. It returns keys, never values.
+func List(secrets Lister) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		c.Header("Cache-Control", "no-store")
+		orgID, err := uuid.Parse(c.Param("orgId"))
+		if err != nil || c.Request.URL.RawQuery != "" || c.Request.ContentLength != 0 || len(c.Request.TransferEncoding) != 0 {
+			middleware.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "Use a valid organization ID without a query string or request body.")
+			return
+		}
+		ctx := c.Request.Context()
+		folders, err := secrets.List(ctx, c.GetString("user_id"), orgID.String())
+		if ctx.Err() != nil {
+			return
+		}
+		switch {
+		case err == nil:
+			c.JSON(http.StatusOK, folders)
+		case errors.Is(err, ErrOrgNotFound):
+			middleware.Error(c, http.StatusNotFound, "ORG_NOT_FOUND", "The organization was not found.")
+		case errors.Is(err, ErrForbidden):
+			middleware.Error(c, http.StatusForbidden, "SECRETS_FORBIDDEN", "Only the owner and admins can view secrets.")
+		default:
+			slog.ErrorContext(ctx, "secrets list failed", "error", err)
+			middleware.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "The secrets could not be loaded. Try again later.")
+		}
+	}
+}
 
 type Saver interface {
 	Save(ctx context.Context, requestID, callerID, orgID string, request SaveRequest) error

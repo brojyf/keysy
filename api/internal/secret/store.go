@@ -29,6 +29,49 @@ var (
 	ErrKMSUnavailable    = errors.New("kms unavailable")
 )
 
+// Folder is a folder that holds at least one secret, with its keys in order.
+type Folder struct {
+	Folder string   `json:"folder"`
+	Keys   []string `json:"keys"`
+}
+
+// List returns the org's folders that hold secrets, ordered by path, with their keys ordered.
+// Only the Owner and Admins can list. One statement reads the role and list from one snapshot.
+func (s Store) List(ctx context.Context, callerID, orgID string) ([]Folder, error) {
+	// One snapshot needs no transaction or lock. The inner join hides empty folders.
+	// COLLATE "C" sorts by bytes, so the order does not depend on the database locale.
+	var rows []struct {
+		Role      string
+		Path, Key *string
+	}
+	if err := s.DB.WithContext(ctx).Raw(`SELECT members.role, folders.path, secrets.key
+		FROM public.members AS members
+		JOIN public.profiles AS profiles ON profiles.id = members.user_id AND profiles.deleted_at IS NULL
+		LEFT JOIN (public.folders AS folders JOIN public.secrets AS secrets ON secrets.folder_id = folders.id)
+			ON folders.org_id = members.org_id AND members.role IN ('owner', 'admin')
+		WHERE members.org_id = ? AND members.user_id = ?
+		ORDER BY folders.path COLLATE "C", secrets.key COLLATE "C"`, orgID, callerID).Scan(&rows).Error; err != nil {
+		return nil, err
+	}
+	if len(rows) == 0 {
+		return nil, ErrOrgNotFound
+	}
+	if rows[0].Role != "owner" && rows[0].Role != "admin" {
+		return nil, ErrForbidden
+	}
+	folders := make([]Folder, 0)
+	for _, r := range rows {
+		if r.Path == nil {
+			continue
+		}
+		if n := len(folders); n == 0 || folders[n-1].Folder != *r.Path {
+			folders = append(folders, Folder{Folder: *r.Path})
+		}
+		folders[len(folders)-1].Keys = append(folders[len(folders)-1].Keys, *r.Key)
+	}
+	return folders, nil
+}
+
 type row struct {
 	ID         string
 	Key        string
