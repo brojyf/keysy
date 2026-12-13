@@ -95,16 +95,16 @@ func (s Store) Save(ctx context.Context, requestID, callerID, orgID string, requ
 			return ErrOrgNotFound
 		}
 		// FOR KEY SHARE makes a member removal wait for this save, or this save see the removal.
-		var roles []string
-		if err := tx.Raw(`SELECT members.role FROM public.members AS members
+		var callers []struct{ Role, Email string }
+		if err := tx.Raw(`SELECT members.role, profiles.email FROM public.members AS members
 			JOIN public.profiles AS profiles ON profiles.id = members.user_id AND profiles.deleted_at IS NULL
-			WHERE members.org_id = ? AND members.user_id = ? FOR KEY SHARE OF members`, orgID, callerID).Scan(&roles).Error; err != nil {
+			WHERE members.org_id = ? AND members.user_id = ? FOR KEY SHARE OF members`, orgID, callerID).Scan(&callers).Error; err != nil {
 			return err
 		}
-		if len(roles) == 0 {
+		if len(callers) == 0 {
 			return ErrOrgNotFound
 		}
-		if roles[0] != "owner" && roles[0] != "admin" {
+		if callers[0].Role != "owner" && callers[0].Role != "admin" {
 			return ErrForbidden
 		}
 
@@ -164,6 +164,7 @@ func (s Store) Save(ctx context.Context, requestID, callerID, orgID string, requ
 		}
 
 		var renames, writes []row
+		event := auditDetails{Folder: request.Folder}
 		var items []kms.WrapItem
 		defer func() {
 			for _, item := range items {
@@ -182,9 +183,15 @@ func (s Store) Save(ctx context.Context, requestID, callerID, orgID string, requ
 			if change.NewKey != "" {
 				key = change.NewKey
 				renames = append(renames, row{ID: id, Key: key})
+				event.Renamed = append(event.Renamed, auditRenamed{From: change.Key, To: key})
 			}
 			if change.Value == nil {
 				continue
+			}
+			if found {
+				event.Changed = append(event.Changed, key)
+			} else {
+				event.Added = append(event.Added, key)
 			}
 			ciphertext, dek, err := seal(*change.Value, aad(orgID, id))
 			if err != nil {
@@ -228,7 +235,8 @@ func (s Store) Save(ctx context.Context, requestID, callerID, orgID string, requ
 				return err
 			}
 		}
-		return nil
+		event.Deleted = deletes
+		return queueAuditEvent(tx, orgID, callers[0].Email, event)
 	})
 }
 
