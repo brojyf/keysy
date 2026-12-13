@@ -1,3 +1,13 @@
+import { Outlet, useParams } from '@tanstack/react-router'
+import FolderSidebar from '../components/folder-sidebar'
+
+// The folder path is the rest of the URL: /orgs/{orgId}/secrets/production/api.
 export default function SecretsPage() {
-  return <p>This is the Secrets page.</p>
+  const currentPath = useParams({ strict: false, select: (params) => (params._splat ?? '').replace(/\/+$/, '') })
+  return (
+    <div className="account">
+      <FolderSidebar currentPath={currentPath} />
+      <Outlet />
+    </div>
+  )
 }

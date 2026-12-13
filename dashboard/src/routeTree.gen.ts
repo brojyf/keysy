@@ -30,6 +30,7 @@ import { Route as OrgsOrgIdServicesRouteImport } from './routes/orgs/$orgId/serv
 import { Route as OrgsOrgIdSettingsRouteImport } from './routes/orgs/$orgId/settings'
 import { Route as OrgsOrgIdPeopleIndexRouteImport } from './routes/orgs/$orgId/people/index'
 import { Route as OrgsOrgIdPeopleInvitationsRouteImport } from './routes/orgs/$orgId/people/invitations'
+import { Route as OrgsOrgIdSecretsSplatRouteImport } from './routes/orgs/$orgId/secrets.$'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -137,6 +138,11 @@ const OrgsOrgIdPeopleInvitationsRoute =
     path: '/orgs/$orgId/people/invitations',
     getParentRoute: () => rootRouteImport,
   } as any)
+const OrgsOrgIdSecretsSplatRoute = OrgsOrgIdSecretsSplatRouteImport.update({
+  id: '/$',
+  path: '/$',
+  getParentRoute: () => OrgsOrgIdSecretsRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -155,10 +161,11 @@ export interface FileRoutesByFullPath {
   '/account/': typeof AccountIndexRoute
   '/orgs/$orgId/audit-log': typeof OrgsOrgIdAuditLogRoute
   '/orgs/$orgId/members': typeof OrgsOrgIdMembersRoute
-  '/orgs/$orgId/secrets': typeof OrgsOrgIdSecretsRoute
+  '/orgs/$orgId/secrets': typeof OrgsOrgIdSecretsRouteWithChildren
   '/orgs/$orgId/services': typeof OrgsOrgIdServicesRoute
   '/orgs/$orgId/settings': typeof OrgsOrgIdSettingsRoute
   '/orgs/$orgId/people/invitations': typeof OrgsOrgIdPeopleInvitationsRoute
+  '/orgs/$orgId/secrets/$': typeof OrgsOrgIdSecretsSplatRoute
   '/orgs/$orgId/people/': typeof OrgsOrgIdPeopleIndexRoute
 }
 export interface FileRoutesByTo {
@@ -177,10 +184,11 @@ export interface FileRoutesByTo {
   '/account': typeof AccountIndexRoute
   '/orgs/$orgId/audit-log': typeof OrgsOrgIdAuditLogRoute
   '/orgs/$orgId/members': typeof OrgsOrgIdMembersRoute
-  '/orgs/$orgId/secrets': typeof OrgsOrgIdSecretsRoute
+  '/orgs/$orgId/secrets': typeof OrgsOrgIdSecretsRouteWithChildren
   '/orgs/$orgId/services': typeof OrgsOrgIdServicesRoute
   '/orgs/$orgId/settings': typeof OrgsOrgIdSettingsRoute
   '/orgs/$orgId/people/invitations': typeof OrgsOrgIdPeopleInvitationsRoute
+  '/orgs/$orgId/secrets/$': typeof OrgsOrgIdSecretsSplatRoute
   '/orgs/$orgId/people': typeof OrgsOrgIdPeopleIndexRoute
 }
 export interface FileRoutesById {
@@ -201,10 +209,11 @@ export interface FileRoutesById {
   '/account/': typeof AccountIndexRoute
   '/orgs/$orgId/audit-log': typeof OrgsOrgIdAuditLogRoute
   '/orgs/$orgId/members': typeof OrgsOrgIdMembersRoute
-  '/orgs/$orgId/secrets': typeof OrgsOrgIdSecretsRoute
+  '/orgs/$orgId/secrets': typeof OrgsOrgIdSecretsRouteWithChildren
   '/orgs/$orgId/services': typeof OrgsOrgIdServicesRoute
   '/orgs/$orgId/settings': typeof OrgsOrgIdSettingsRoute
   '/orgs/$orgId/people/invitations': typeof OrgsOrgIdPeopleInvitationsRoute
+  '/orgs/$orgId/secrets/$': typeof OrgsOrgIdSecretsSplatRoute
   '/orgs/$orgId/people/': typeof OrgsOrgIdPeopleIndexRoute
 }
 export interface FileRouteTypes {
@@ -230,6 +239,7 @@ export interface FileRouteTypes {
     | '/orgs/$orgId/services'
     | '/orgs/$orgId/settings'
     | '/orgs/$orgId/people/invitations'
+    | '/orgs/$orgId/secrets/$'
     | '/orgs/$orgId/people/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -252,6 +262,7 @@ export interface FileRouteTypes {
     | '/orgs/$orgId/services'
     | '/orgs/$orgId/settings'
     | '/orgs/$orgId/people/invitations'
+    | '/orgs/$orgId/secrets/$'
     | '/orgs/$orgId/people'
   id:
     | '__root__'
@@ -275,6 +286,7 @@ export interface FileRouteTypes {
     | '/orgs/$orgId/services'
     | '/orgs/$orgId/settings'
     | '/orgs/$orgId/people/invitations'
+    | '/orgs/$orgId/secrets/$'
     | '/orgs/$orgId/people/'
   fileRoutesById: FileRoutesById
 }
@@ -292,7 +304,7 @@ export interface RootRouteChildren {
   InvitationsInvitationIdRoute: typeof InvitationsInvitationIdRoute
   OrgsOrgIdAuditLogRoute: typeof OrgsOrgIdAuditLogRoute
   OrgsOrgIdMembersRoute: typeof OrgsOrgIdMembersRoute
-  OrgsOrgIdSecretsRoute: typeof OrgsOrgIdSecretsRoute
+  OrgsOrgIdSecretsRoute: typeof OrgsOrgIdSecretsRouteWithChildren
   OrgsOrgIdServicesRoute: typeof OrgsOrgIdServicesRoute
   OrgsOrgIdSettingsRoute: typeof OrgsOrgIdSettingsRoute
   OrgsOrgIdPeopleInvitationsRoute: typeof OrgsOrgIdPeopleInvitationsRoute
@@ -448,6 +460,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OrgsOrgIdPeopleInvitationsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/orgs/$orgId/secrets/$': {
+      id: '/orgs/$orgId/secrets/$'
+      path: '/$'
+      fullPath: '/orgs/$orgId/secrets/$'
+      preLoaderRoute: typeof OrgsOrgIdSecretsSplatRouteImport
+      parentRoute: typeof OrgsOrgIdSecretsRoute
+    }
   }
 }
 
@@ -466,6 +485,17 @@ const AccountRouteChildren: AccountRouteChildren = {
 const AccountRouteWithChildren =
   AccountRoute._addFileChildren(AccountRouteChildren)
 
+interface OrgsOrgIdSecretsRouteChildren {
+  OrgsOrgIdSecretsSplatRoute: typeof OrgsOrgIdSecretsSplatRoute
+}
+
+const OrgsOrgIdSecretsRouteChildren: OrgsOrgIdSecretsRouteChildren = {
+  OrgsOrgIdSecretsSplatRoute: OrgsOrgIdSecretsSplatRoute,
+}
+
+const OrgsOrgIdSecretsRouteWithChildren =
+  OrgsOrgIdSecretsRoute._addFileChildren(OrgsOrgIdSecretsRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AccountRoute: AccountRouteWithChildren,
@@ -480,7 +510,7 @@ const rootRouteChildren: RootRouteChildren = {
   InvitationsInvitationIdRoute: InvitationsInvitationIdRoute,
   OrgsOrgIdAuditLogRoute: OrgsOrgIdAuditLogRoute,
   OrgsOrgIdMembersRoute: OrgsOrgIdMembersRoute,
-  OrgsOrgIdSecretsRoute: OrgsOrgIdSecretsRoute,
+  OrgsOrgIdSecretsRoute: OrgsOrgIdSecretsRouteWithChildren,
   OrgsOrgIdServicesRoute: OrgsOrgIdServicesRoute,
   OrgsOrgIdSettingsRoute: OrgsOrgIdSettingsRoute,
   OrgsOrgIdPeopleInvitationsRoute: OrgsOrgIdPeopleInvitationsRoute,
