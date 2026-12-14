@@ -2,7 +2,7 @@
 
 `api` is Keysy's application API (Go, Gin, GORM). Keep the service small:
 configuration, middleware, profile lookup and update, session list/revoke,
-org list/create/delete, the org member and invitation lists, and secret saves.
+org list/create/delete, the org member and invitation lists, secret saves, and single secret value reads.
 `DELETE /v0/me` schedules account deletion and revokes all sessions unless the user owns an org.
 `POST /v0/me/cancel-deletion` clears a pending account deletion; it returns 204 even when none is pending, and 401 when the account was purged.
 `PATCH /v0/me` updates the display name or agent auto-apply preference.
@@ -44,6 +44,11 @@ which serializes saves per org without blocking member changes (FOR KEY SHARE), 
 then renames, then values. A secret keeps its ID across renames and value changes. Each value gets a new DEK (AES-256-GCM, AAD = `org_id/secret_id`),
 and one `POST /v0/wrap` call to kms wraps all DEKs inside the transaction. A rename alone does not call kms. Never log values, DEKs, or wrapped DEKs.
 A save that changes something queues one `secrets_updated` audit event with the folder and the `added`, `changed`, `renamed`, and `deleted` key names, never values.
+`GET /v0/orgs/{orgId}/secrets/value` returns one plaintext value to owners and admins using the folder and key query parameters.
+One SELECT reads the caller role and secret row without a transaction or locks. One `POST /v0/unwrap` item uses AAD `org_id/secret_id`.
+Developers get 403 SECRETS_FORBIDDEN; missing membership gets 404 ORG_NOT_FOUND and a missing secret gets 404 SECRET_NOT_FOUND.
+KMS failures return 503 SECRETS_UNAVAILABLE, forwarding Retry-After on 429. OPEN_FAILED or GCM open failure returns 500 and logs only the secret ID.
+Never log values, keys, folder paths, DEKs, or wrapped DEKs. Reads are not audited yet.
 `DATABASE_URL` needs SELECT and UPDATE on `public.profiles`, plus SELECT and
 INSERT on `public.orgs` and `public.members`, UPDATE and DELETE on `public.orgs` and `public.members`, SELECT on `public.invitations`, SELECT and INSERT on `public.folders`, SELECT, INSERT, UPDATE, and DELETE on `public.secrets`, and
 EXECUTE on `public.list_user_sessions(uuid)` and

@@ -10,13 +10,14 @@ import (
 	"gorm.io/gorm"
 )
 
-type Wrapper interface {
+type KMS interface {
 	Wrap(ctx context.Context, requestID string, items []kms.WrapItem) ([][]byte, error)
+	Unwrap(ctx context.Context, requestID string, items []kms.UnwrapItem) ([][]byte, error)
 }
 
 type Store struct {
 	DB  *gorm.DB
-	KMS Wrapper
+	KMS KMS
 }
 
 var (

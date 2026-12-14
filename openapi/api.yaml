@@ -872,6 +872,80 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /v0/orgs/{orgId}/secrets/value:
+    parameters:
+      - $ref: '#/components/parameters/OrgId'
+      - name: folder
+        in: query
+        required: true
+        schema:
+          type: string
+          maxLength: 512
+          pattern: '^[a-z0-9_-]{1,64}(/[a-z0-9_-]{1,64})*$'
+      - name: key
+        in: query
+        required: true
+        schema:
+          type: string
+          pattern: '^[A-Z_][A-Z0-9_]{0,63}$'
+    get:
+      tags: [Secrets]
+      security:
+        - accessCookie: []
+      operationId: readSecretValue
+      summary: Read one secret value
+      description: Only owners and admins can read values. Send no body or extra query parameters. Reads are not audited yet. All responses use Cache-Control no-store.
+      responses:
+        '200':
+          description: The plaintext value.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [value]
+                properties:
+                  value:
+                    type: string
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: SECRETS_FORBIDDEN for developers.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: ORG_NOT_FOUND or SECRET_NOT_FOUND.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          description: SECRETS_UNAVAILABLE. Retry-After is forwarded when KMS rate limits the request.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Retry-After:
+              description: Retry delay in seconds, when provided by KMS.
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v0/orgs/{orgId}/secrets:
     parameters:
       - $ref: '#/components/parameters/OrgId'

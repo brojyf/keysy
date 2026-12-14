@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-func open(t *testing.T, dek, ciphertext []byte, additionalData string) ([]byte, error) {
+func openForTest(t *testing.T, dek, ciphertext []byte, additionalData string) ([]byte, error) {
 	t.Helper()
 	block, err := aes.NewCipher(dek)
 	if err != nil {
@@ -28,11 +28,11 @@ func TestSealOpensOnlyWithTheSameAAD(t *testing.T) {
 	if len(dek) != dekSize || bytes.Contains(ciphertext, []byte("postgres")) {
 		t.Fatalf("dek %d bytes, ciphertext %q", len(dek), ciphertext)
 	}
-	plaintext, err := open(t, dek, ciphertext, aad("org-1", "secret-1"))
+	plaintext, err := openForTest(t, dek, ciphertext, aad("org-1", "secret-1"))
 	if err != nil || string(plaintext) != "postgres://user:pass@host/db" {
 		t.Fatalf("open = %q, %v", plaintext, err)
 	}
-	if _, err := open(t, dek, ciphertext, aad("org-1", "secret-2")); err == nil {
+	if _, err := openForTest(t, dek, ciphertext, aad("org-1", "secret-2")); err == nil {
 		t.Fatal("opened with another secret's AAD")
 	}
 }
@@ -50,7 +50,22 @@ func TestSealAcceptsAnEmptyValue(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if plaintext, err := open(t, dek, ciphertext, "a"); err != nil || len(plaintext) != 0 {
+	if plaintext, err := openForTest(t, dek, ciphertext, "a"); err != nil || len(plaintext) != 0 {
 		t.Fatalf("open = %q, %v", plaintext, err)
+	}
+}
+
+func TestSealOpenRoundTrip(t *testing.T) {
+	ciphertext, dek, err := seal("secret", "org/id")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer clear(dek)
+	value, err := open(ciphertext, dek, "org/id")
+	if err != nil || string(value) != "secret" {
+		t.Fatalf("round trip failed: %v", err)
+	}
+	if _, err := open(ciphertext, dek, "org/other"); err == nil {
+		t.Fatal("wrong AAD succeeded")
 	}
 }
