@@ -124,11 +124,13 @@ func TestAuditFailureAndCancellation(t *testing.T) {
 	}
 }
 func TestDetailsMapping(t *testing.T) {
-	raw := map[string]json.RawMessage{"role": json.RawMessage(`"developer"`), "member_email": json.RawMessage(`"member"`), "invited_by_email": json.RawMessage(`"inviter"`), "account_deleted": json.RawMessage(`false`), "secret": json.RawMessage(`"hidden"`)}
+	raw := map[string]json.RawMessage{"role": json.RawMessage(`"developer"`), "member_email": json.RawMessage(`"member"`), "invited_by_email": json.RawMessage(`"inviter"`), "account_deleted": json.RawMessage(`false`), "secret": json.RawMessage(`"hidden"`),
+		"added": json.RawMessage(`["A"]`), "changed": json.RawMessage(`["B"]`), "renamed": json.RawMessage(`[{"from":"C","to":"D"}]`), "deleted": json.RawMessage(`["E"]`), "folder": json.RawMessage(`"app"`)}
 	for _, tc := range []struct {
 		action string
 		want   string
-	}{{"member_joined", `{"invitedByEmail":"inviter","role":"developer"}`}, {"member_left", `{"accountDeleted":false,"role":"developer"}`}, {"member_removed", `{"memberEmail":"member","role":"developer"}`}, {"member_role_changed", `{"memberEmail":"member","role":"developer"}`}, {"owner_transferred", `{"memberEmail":"member"}`}, {"unknown", `{}`}} {
+	}{{"member_joined", `{"role":"developer"}`}, {"member_left", `{"accountDeleted":false,"role":"developer"}`}, {"member_removed", `{"role":"developer"}`}, {"member_role_changed", `{"role":"developer"}`}, {"owner_transferred", `{}`},
+		{"secrets_updated", `{"added":["A"],"changed":["B"],"deleted":["E"],"renamed":[{"from":"C","to":"D"}]}`}, {"unknown", `{}`}} {
 		b, _ := json.Marshal(mapDetails(tc.action, raw))
 		if string(b) != tc.want {
 			t.Errorf("%s: %s", tc.action, b)
@@ -152,7 +154,7 @@ func TestInMemoryAuditClient(t *testing.T) {
 		if r.URL.Path != "/v0/orgs/"+testOrg+"/events" || r.URL.Query().Get("from") != "2026-01-01T00:00:00Z" {
 			t.Errorf("unexpected request: %s", r.URL.String())
 		}
-		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"events":[{"id":"id","occurredAt":"time","action":"member_removed","actorEmail":"actor","details":{"member_email":"member","secret":"hidden"}}],"total":1,"totalCapped":false,"nextCursor":null}`)), Header: make(http.Header)}, nil
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"events":[{"id":"id","occurredAt":"time","action":"member_removed","actorEmail":"actor","target":"member","details":{"role":"developer","secret":"hidden"}},{"id":"id2","occurredAt":"time","action":"member_left","actorEmail":"actor","target":null,"details":{}}],"total":2,"totalCapped":false,"nextCursor":null}`)), Header: make(http.Header)}, nil
 	})}
 	target := "/v0/orgs/" + testOrg + "/audit-log?from=" + url.QueryEscape("2026-01-01T01:00:00+01:00")
 	for _, role := range []string{"developer", "owner", "admin"} {
@@ -163,7 +165,7 @@ func TestInMemoryAuditClient(t *testing.T) {
 		if role == "developer" && (calls != 0 || !strings.Contains(w.Body.String(), `"events":[]`)) {
 			t.Fatal(w.Body.String())
 		}
-		if role != "developer" && (!strings.Contains(w.Body.String(), `"memberEmail":"member"`) || strings.Contains(w.Body.String(), "secret")) {
+		if role != "developer" && (!strings.Contains(w.Body.String(), `"target":"member","details":{"role":"developer"}`) || !strings.Contains(w.Body.String(), `"target":null,"details":{}`) || strings.Contains(w.Body.String(), "secret")) {
 			t.Fatal(w.Body.String())
 		}
 	}

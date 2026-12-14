@@ -97,7 +97,7 @@ func validate(c *gin.Context) (store.Filters, string) {
 	f.Actor, f.Query, f.Action = values.Get("actor"), values.Get("q"), values.Get("action")
 	if f.Action != "" {
 		switch f.Action {
-		case "member_joined", "member_left", "member_removed", "member_role_changed", "owner_transferred":
+		case "member_joined", "member_left", "member_removed", "member_role_changed", "owner_transferred", "secrets_updated":
 		default:
 			return f, "Use a valid action."
 		}

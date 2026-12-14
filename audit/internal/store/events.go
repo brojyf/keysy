@@ -25,6 +25,7 @@ type AuditEvent struct {
 	OccurredAt time.Time       `json:"occurredAt"`
 	Action     string          `json:"action"`
 	ActorEmail string          `json:"actorEmail"`
+	Target     *string         `json:"target"`
 	Details    json.RawMessage `json:"details"`
 }
 type EventPage struct {
@@ -44,7 +45,7 @@ func (s Store) ListEvents(ctx context.Context, f Filters) (EventPage, error) {
 	}
 	if f.Query != "" {
 		pattern := "%" + escapeLike(f.Query) + "%"
-		base = base.Where(`(actor_email ILIKE ? ESCAPE '\' OR details->>'member_email' ILIKE ? ESCAPE '\' OR details->>'invited_by_email' ILIKE ? ESCAPE '\')`, pattern, pattern, pattern)
+		base = base.Where(`(actor_email ILIKE ? ESCAPE '\' OR target ILIKE ? ESCAPE '\')`, pattern, pattern)
 	}
 	if f.Action != "" {
 		base = base.Where("action = ?", f.Action)
@@ -65,7 +66,7 @@ func (s Store) ListEvents(ctx context.Context, f Filters) (EventPage, error) {
 	if f.After != nil {
 		query = query.Where("(occurred_at, event_id) < (?, ?)", f.After.OccurredAt, f.After.EventID)
 	}
-	err := query.Select("event_id, occurred_at, action, actor_email, details").Order("occurred_at DESC, event_id DESC").Limit(11).Scan(&page.Events).Error
+	err := query.Select("event_id, occurred_at, action, actor_email, target, details").Order("occurred_at DESC, event_id DESC").Limit(11).Scan(&page.Events).Error
 	for i := range page.Events {
 		page.Events[i].OccurredAt = page.Events[i].OccurredAt.UTC()
 	}

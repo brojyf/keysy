@@ -67,10 +67,12 @@ type fakeStore struct {
 	err    error
 	called bool
 	cancel context.CancelFunc
+	filter store.Filters
 }
 
 func (s *fakeStore) ListEvents(ctx context.Context, f store.Filters) (store.EventPage, error) {
 	s.called = true
+	s.filter = f
 	if s.cancel != nil {
 		s.cancel()
 	}
@@ -185,6 +187,41 @@ func TestHandler(t *testing.T) {
 	router(s).ServeHTTP(w, httptest.NewRequest("GET", base, nil).WithContext(ctx))
 	if w.Body.Len() != 0 {
 		t.Fatalf("canceled body=%s", w.Body.String())
+	}
+}
+
+func TestHandlerReturnsTarget(t *testing.T) {
+	base := "/v0/orgs/" + uuid.NewString() + "/events"
+	target := "bob@example.com"
+	at := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	s := &fakeStore{page: store.EventPage{Total: 2, Events: []store.AuditEvent{
+		{EventID: uuid.New(), OccurredAt: at, Action: "member_removed", ActorEmail: "a@example.com", Target: &target, Details: json.RawMessage(`{"role":"developer"}`)},
+		{EventID: uuid.New(), OccurredAt: at, Action: "member_left", ActorEmail: "a@example.com", Details: json.RawMessage(`{}`)},
+	}}}
+	w := httptest.NewRecorder()
+	router(s).ServeHTTP(w, httptest.NewRequest("GET", base, nil))
+	var result struct {
+		Events []map[string]any `json:"events"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &result); err != nil || len(result.Events) != 2 {
+		t.Fatalf("body=%s err=%v", w.Body.String(), err)
+	}
+	if got, ok := result.Events[0]["target"]; !ok || got != target {
+		t.Fatalf("target = %v", got)
+	}
+	if got, ok := result.Events[1]["target"]; !ok || got != nil {
+		t.Fatalf("missing target = %v, want JSON null", got)
+	}
+}
+
+func TestHandlerAcceptsEveryAction(t *testing.T) {
+	for _, action := range []string{"member_joined", "member_left", "member_removed", "member_role_changed", "owner_transferred", "secrets_updated"} {
+		s := &fakeStore{}
+		w := httptest.NewRecorder()
+		router(s).ServeHTTP(w, httptest.NewRequest("GET", "/v0/orgs/"+uuid.NewString()+"/events?action="+action, nil))
+		if w.Code != 200 || s.filter.Action != action {
+			t.Fatalf("%s: status=%d filter=%+v", action, w.Code, s.filter)
+		}
 	}
 }
 

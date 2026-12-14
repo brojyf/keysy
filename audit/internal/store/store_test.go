@@ -35,7 +35,8 @@ func TestInsert(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer sqlDB.Close()
-	event := consumer.Event{EventID: uuid.New(), OrgID: uuid.New(), OccurredAt: time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC), Action: "created", ActorEmail: "alice@example.com", Details: json.RawMessage(`{"key":"value"}`)}
+	target := "bob@example.com"
+	event := consumer.Event{EventID: uuid.New(), OrgID: uuid.New(), OccurredAt: time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC), Action: "created", ActorEmail: "alice@example.com", Target: &target, Details: json.RawMessage(`{"key":"value"}`)}
 	defer s.db.Exec("DELETE FROM audit_events WHERE event_id = ?", event.EventID)
 	if inserted, err := s.Insert(context.Background(), event); err != nil || !inserted {
 		t.Fatalf("inserted=%v err=%v", inserted, err)
@@ -55,9 +56,10 @@ func TestInsert(t *testing.T) {
 		OccurredAt time.Time
 		Action     string
 		ActorEmail string
+		Target     *string
 		Details    []byte
 	}
-	if err := s.db.Raw("SELECT event_id, org_id, occurred_at, action, actor_email, details FROM audit_events WHERE event_id = ?", event.EventID).Scan(&row).Error; err != nil {
+	if err := s.db.Raw("SELECT event_id, org_id, occurred_at, action, actor_email, target, details FROM audit_events WHERE event_id = ?", event.EventID).Scan(&row).Error; err != nil {
 		t.Fatal(err)
 	}
 	var got, want any
@@ -67,8 +69,17 @@ func TestInsert(t *testing.T) {
 	if err := json.Unmarshal(event.Details, &want); err != nil {
 		t.Fatal(err)
 	}
-	if row.EventID != event.EventID || row.OrgID != event.OrgID || !row.OccurredAt.Equal(event.OccurredAt) || row.Action != event.Action || row.ActorEmail != event.ActorEmail || !reflect.DeepEqual(got, want) {
+	if row.EventID != event.EventID || row.OrgID != event.OrgID || !row.OccurredAt.Equal(event.OccurredAt) || row.Action != event.Action || row.ActorEmail != event.ActorEmail || row.Target == nil || *row.Target != target || !reflect.DeepEqual(got, want) {
 		t.Fatalf("row=%+v details=%s", row, row.Details)
+	}
+	withoutTarget := consumer.Event{EventID: uuid.New(), OrgID: event.OrgID, OccurredAt: event.OccurredAt, Action: "created", ActorEmail: "alice@example.com", Details: json.RawMessage(`{}`)}
+	defer s.db.Exec("DELETE FROM audit_events WHERE event_id = ?", withoutTarget.EventID)
+	if inserted, err := s.Insert(context.Background(), withoutTarget); err != nil || !inserted {
+		t.Fatalf("inserted=%v err=%v", inserted, err)
+	}
+	var nullTargets int64
+	if err := s.db.Table("audit_events").Where("event_id = ? AND target IS NULL", withoutTarget.EventID).Count(&nullTargets).Error; err != nil || nullTargets != 1 {
+		t.Fatalf("null targets=%d err=%v", nullTargets, err)
 	}
 }
 

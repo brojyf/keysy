@@ -27,6 +27,14 @@ func TestValidation(t *testing.T) {
 	}
 }
 
+func TestValidationAcceptsEveryAction(t *testing.T) {
+	for _, action := range []string{"member_joined", "member_left", "member_removed", "member_role_changed", "owner_transferred", "secrets_updated"} {
+		if _, message := validate(url.Values{"action": {action}}); message != "" {
+			t.Errorf("%s: %q", action, message)
+		}
+	}
+}
+
 func TestCursorAndTextBounds(t *testing.T) {
 	good := base64.RawURLEncoding.EncodeToString([]byte("2026-01-01T00:00:00Z|20000000-0000-0000-0000-000000000001"))
 	for _, cursor := range []string{good, base64.RawURLEncoding.EncodeToString([]byte("bad|20000000-0000-0000-0000-000000000001")), base64.RawURLEncoding.EncodeToString([]byte("2026-01-01T00:00:00Z|bad")), base64.RawURLEncoding.EncodeToString([]byte("2026-01-01T00:00:00Z|20000000-0000-0000-0000-000000000001|extra"))} {

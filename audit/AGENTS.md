@@ -2,6 +2,7 @@
 
 `audit` consumes audit events from Kafka, stores them in Postgres, and serves
 `/health`. It also serves `GET /v0/orgs/{orgId}/events` to the API. The request must send `AUDIT_INTERNAL_KEY` in `X-Internal-Key`, or `audit` returns 401. `/health` needs no key. The service needs SELECT on `audit_events`.
+Each message may carry a top-level `target` string (who or what the action was done to). A missing or null `target` is stored as NULL; an empty or non-string `target` makes the message invalid. The `q` filter matches `actor_email` and `target`.
 
 Required environment variables are `KAFKA_BROKERS`, `AUDIT_KAFKA_USERNAME`,
 `AUDIT_KAFKA_PASSWORD`, `KAFKA_CA_FILE`, `AUDIT_DATABASE_URL`, and `AUDIT_INTERNAL_KEY`.

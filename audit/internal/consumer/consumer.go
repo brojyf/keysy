@@ -17,7 +17,9 @@ type Event struct {
 	OccurredAt time.Time
 	Action     string
 	ActorEmail string
-	Details    json.RawMessage
+	// Target is who or what the action was done to. It is nil when the event has none.
+	Target  *string
+	Details json.RawMessage
 }
 
 type Store interface {
@@ -82,6 +84,7 @@ func (c Consumer) handle(ctx context.Context, r *kgo.Record) bool {
 		OrgID      string          `json:"org_id"`
 		Action     string          `json:"action"`
 		ActorEmail string          `json:"actor_email"`
+		Target     *string         `json:"target"` // Absent and null both leave it nil.
 		Details    json.RawMessage `json:"details"`
 	}
 	if json.Unmarshal(r.Value, &payload) != nil {
@@ -101,10 +104,10 @@ func (c Consumer) handle(ctx context.Context, r *kgo.Record) bool {
 		return ok
 	}
 	var details map[string]json.RawMessage
-	if payload.Action == "" || payload.ActorEmail == "" || json.Unmarshal(payload.Details, &details) != nil || details == nil {
+	if payload.Action == "" || payload.ActorEmail == "" || (payload.Target != nil && *payload.Target == "") || json.Unmarshal(payload.Details, &details) != nil || details == nil {
 		return drop("invalid_payload")
 	}
-	event := Event{EventID: eventID, OrgID: orgID, OccurredAt: r.Timestamp, Action: payload.Action, ActorEmail: payload.ActorEmail, Details: payload.Details}
+	event := Event{EventID: eventID, OrgID: orgID, OccurredAt: r.Timestamp, Action: payload.Action, ActorEmail: payload.ActorEmail, Target: payload.Target, Details: payload.Details}
 	var inserted bool
 	attempts, ok := c.retry(ctx, id, "audit insert failed", func(ctx context.Context) error {
 		var err error

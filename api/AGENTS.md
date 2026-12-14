@@ -57,6 +57,9 @@ all repository content. Keep `../openapi/api.yaml` in sync with implemented rout
 `KMS_URL` and `KMS_INTERNAL_KEY` are required; `api` calls kms with a 5 s timeout from the request context, sends the key in `X-Internal-Key` and the request ID in `X-Request-ID`, and never follows redirects. A kms failure returns 503 SECRETS_UNAVAILABLE.
 `AUDIT_URL` is required and points to the internal audit HTTP service. `AUDIT_INTERNAL_KEY` is required; `api` sends it to `audit` in `X-Internal-Key`.
 `GET /v0/orgs/{orgId}/audit-log` returns audit events to owners and admins; developers receive an empty page.
+Each event has an actor, an action, and a nullable `target` (who or what the action was done to); the target is not repeated in `details`.
+Outbox payloads carry `target` as a top-level string and omit it when there is none: `member_removed`, `member_role_changed`, `owner_transferred`, and `member_joined` use the member's email, `secrets_updated` uses the folder path.
+For `member_joined` the actor is the inviter. `mapDetails` keeps a fixed set of keys per action.
 
 The outbox relay (`internal/outbox`) runs only when `KAFKA_BROKERS` is set; then `KAFKA_USERNAME`,
 `KAFKA_PASSWORD`, and `KAFKA_CA_FILE` are required. It connects with TLS and SASL/SCRAM-SHA-512 and trusts the Aiven

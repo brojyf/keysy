@@ -471,10 +471,10 @@ paths:
           in: query
           schema:
             type: string
-            enum: [member_joined, member_left, member_removed, member_role_changed, owner_transferred]
+            enum: [member_joined, member_left, member_removed, member_role_changed, owner_transferred, secrets_updated]
         - name: q
           in: query
-          description: Match the actor, member, or inviter email. Control characters are not allowed.
+          description: Match the actor email or the target. Control characters are not allowed.
           schema:
             type: string
             minLength: 1
@@ -972,7 +972,7 @@ paths:
         A rename may take the name of a key that the same request deletes. Chains and swaps (A→B with B→C, or A↔B) are not supported; save them separately.
         Deleting a missing key does nothing. The first secret creates the folder. A folder holds secrets or folders that hold secrets, not both.
         Each value is encrypted with its own key; the response never contains a value.
-        A save that changes something queues a secrets_updated audit event with the folder and key names, never values.
+        A save that changes something queues a secrets_updated audit event with the folder as its target and the key names in its details, never values.
       requestBody:
         required: true
         content:
@@ -1725,19 +1725,42 @@ components:
   schemas:
     AuditEventDetails:
       type: object
-      description: member_joined includes role and invitedByEmail; member_left includes role and may include accountDeleted; member_removed and member_role_changed include memberEmail and role; owner_transferred includes memberEmail. Fields may be absent.
+      description: |
+        What the action did, without its actor and target. Fields may be absent.
+        member_joined, member_removed, and member_role_changed include role.
+        member_left includes role and may include accountDeleted.
+        owner_transferred has no fields.
+        secrets_updated includes the key names under added, changed, renamed, and deleted; empty lists are absent.
       properties:
         role:
           type: string
-        memberEmail:
-          type: string
-        invitedByEmail:
-          type: string
         accountDeleted:
           type: boolean
+        added:
+          type: array
+          items:
+            type: string
+        changed:
+          type: array
+          items:
+            type: string
+        renamed:
+          type: array
+          items:
+            type: object
+            required: [from, to]
+            properties:
+              from:
+                type: string
+              to:
+                type: string
+        deleted:
+          type: array
+          items:
+            type: string
     AuditEvent:
       type: object
-      required: [id, occurredAt, action, actorEmail, details]
+      required: [id, occurredAt, action, actorEmail, target, details]
       properties:
         id:
           type: string
@@ -1749,6 +1772,11 @@ components:
           type: string
         actorEmail:
           type: string
+          description: Who did the action. For member_joined this is the person who sent the invitation.
+        target:
+          type: string
+          nullable: true
+          description: Who or what the action was done to. A member email for member_removed, member_role_changed, owner_transferred, and member_joined; a folder path for secrets_updated; null for member_left, org-wide events, and events from before targets were recorded.
         details:
           $ref: '#/components/schemas/AuditEventDetails'
     AuditLogPage:

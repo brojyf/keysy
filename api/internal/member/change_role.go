@@ -56,7 +56,7 @@ func (s Store) ChangeRole(ctx context.Context, callerID, orgID, targetID, role s
 			}
 			if err := tx.Exec(`INSERT INTO public.outbox (type, payload) VALUES ('audit', jsonb_build_object(
 				'org_id', CAST(? AS text), 'action', 'member_role_changed', 'actor_email', CAST(? AS text),
-				'details', jsonb_build_object('member_email', CAST(? AS text), 'role', CAST(? AS text))))`,
+				'target', CAST(? AS text), 'details', jsonb_build_object('role', CAST(? AS text))))`,
 				orgID, callerEmail, target.Email, role).Error; err != nil {
 				return err
 			}

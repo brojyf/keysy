@@ -27,7 +27,7 @@ func Open(ctx context.Context, url string) (Store, error) {
 }
 
 func (s Store) Insert(ctx context.Context, event consumer.Event) (bool, error) {
-	result := s.db.WithContext(ctx).Exec(`INSERT INTO audit_events (event_id, org_id, occurred_at, action, actor_email, details) SELECT ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM deleted_orgs WHERE org_id = ?) ON CONFLICT (event_id) DO NOTHING`, event.EventID, event.OrgID, event.OccurredAt, event.Action, event.ActorEmail, string(event.Details), event.OrgID)
+	result := s.db.WithContext(ctx).Exec(`INSERT INTO audit_events (event_id, org_id, occurred_at, action, actor_email, target, details) SELECT ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM deleted_orgs WHERE org_id = ?) ON CONFLICT (event_id) DO NOTHING`, event.EventID, event.OrgID, event.OccurredAt, event.Action, event.ActorEmail, event.Target, string(event.Details), event.OrgID)
 	return result.RowsAffected == 1, result.Error
 }
 

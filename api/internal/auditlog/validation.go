@@ -44,7 +44,7 @@ func validate(values url.Values) (url.Values, string) {
 	}
 	if v := values.Get("action"); v != "" {
 		switch v {
-		case "member_joined", "member_left", "member_removed", "member_role_changed", "owner_transferred":
+		case "member_joined", "member_left", "member_removed", "member_role_changed", "owner_transferred", "secrets_updated":
 		default:
 			return nil, "Use a valid action."
 		}

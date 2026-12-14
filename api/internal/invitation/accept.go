@@ -60,9 +60,8 @@ func (s Store) Accept(ctx context.Context, callerID, invitationID string) (org.M
 		if inserted {
 			if err := tx.Exec(`INSERT INTO public.outbox (type, payload) VALUES ('audit', jsonb_build_object(
 				'org_id', CAST(? AS text), 'action', 'member_joined', 'actor_email', CAST(? AS text),
-				'details', jsonb_build_object('role', CAST(? AS text),
-					'invited_by_email', CAST(? AS text))))`,
-				invitation.OrgID, profile.Email, invitation.Role, invitation.InvitedByEmail).Error; err != nil {
+				'target', CAST(? AS text), 'details', jsonb_build_object('role', CAST(? AS text))))`,
+				invitation.OrgID, invitation.InvitedByEmail, profile.Email, invitation.Role).Error; err != nil {
 				return err
 			}
 		}
