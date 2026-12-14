@@ -37,8 +37,12 @@ func validate(values url.Values) (url.Values, string) {
 	for _, k := range []string{"actor", "q"} {
 		if v, ok := values[k]; ok {
 			s := v[0]
-			if !utf8.ValidString(s) || utf8.RuneCountInString(s) > 255 || strings.IndexFunc(s, unicode.IsControl) >= 0 {
-				return nil, "Use 1 to 255 characters for " + k + "."
+			limit, message := 255, "Use 1 to 255 characters for actor."
+			if k == "q" {
+				limit, message = 512, "Use 1 to 512 characters for q."
+			}
+			if !utf8.ValidString(s) || utf8.RuneCountInString(s) > limit || strings.IndexFunc(s, unicode.IsControl) >= 0 {
+				return nil, message
 			}
 		}
 	}
