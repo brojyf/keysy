@@ -19,9 +19,11 @@ test('the audit database section shows the diagram of the audit tables', async (
   expect(schema).toContain('## Audit database\n\n<ThemedImage src="/architecture/audit-schema.svg" darkSrc="/architecture/audit-schema-dark.svg" alt="Implemented audit database tables" />\n\n## ERD');
   for (const name of ['audit-schema.svg', 'audit-schema-dark.svg']) {
     const diagram = await Bun.file(new URL(`../public/architecture/${name}`, import.meta.url)).text();
-    for (const column of ['audit_events', 'event_id', 'org_id', 'occurred_at', 'action', 'details', 'actor_email', 'deleted_orgs']) {
+    for (const column of ['audit_events', 'event_id', 'org_id', 'occurred_at', 'action', 'details', 'actor_email', 'target', 'deleted_orgs']) {
       expect(diagram).toContain(`>${column}</text>`);
     }
+    const auditEvents = diagram.slice(diagram.indexOf('>audit_events</text>'), diagram.indexOf('>deleted_orgs</text>'));
+    expect(auditEvents).toMatch(/class="diamond hollow"[^\n]*\n<text class="column"[^>]*>target<\/text>\n<text class="type"[^>]*>text<\/text>/);
     const deletedOrgs = diagram.slice(diagram.indexOf('>deleted_orgs</text>'), diagram.indexOf('class="legend"'));
     expect(deletedOrgs).toContain('>org_id</text>');
     expect(deletedOrgs).toContain('>uuid</text>');
