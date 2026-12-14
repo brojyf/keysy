@@ -67,10 +67,12 @@ type fakeStore struct {
 	err    error
 	called bool
 	cancel context.CancelFunc
+	filter store.Filters
 }
 
 func (s *fakeStore) ListEvents(ctx context.Context, f store.Filters) (store.EventPage, error) {
 	s.called = true
+	s.filter = f
 	if s.cancel != nil {
 		s.cancel()
 	}
@@ -91,12 +93,12 @@ func TestValidation(t *testing.T) {
 		{"malformed", base + "?actor=%zz", "", "Use only the actor, action, q, from, to, and after parameters."},
 		{"duplicate", base + "?actor=a&actor=b", "", "Give each parameter at most once."},
 		{"body", base, "x", "Send no request body."},
-		{"actor long", base + "?actor=" + strings.Repeat("a", 256), "", "Use 1 to 255 characters for actor."},
+		{"actor long", base + "?actor=" + strings.Repeat("界", 256), "", "Use 1 to 255 characters for actor."},
 		{"actor control", base + "?actor=%0A", "", "Use 1 to 255 characters for actor."},
 		{"actor utf8", base + "?actor=%FF", "", "Use 1 to 255 characters for actor."},
-		{"q long", base + "?q=" + strings.Repeat("a", 256), "", "Use 1 to 255 characters for q."},
-		{"q control", base + "?q=%7F", "", "Use 1 to 255 characters for q."},
-		{"q utf8", base + "?q=%FF", "", "Use 1 to 255 characters for q."},
+		{"q long", base + "?q=" + strings.Repeat("界", 513), "", "Use 1 to 512 characters for q."},
+		{"q control", base + "?q=%7F", "", "Use 1 to 512 characters for q."},
+		{"q utf8", base + "?q=%FF", "", "Use 1 to 512 characters for q."},
 		{"action", base + "?action=no", "", "Use a valid action."},
 		{"from", base + "?from=2026-01-01", "", "Use an RFC 3339 time for from."},
 		{"to", base + "?to=2026-01-01", "", "Use an RFC 3339 time for to."},
@@ -135,6 +137,14 @@ func TestValidation(t *testing.T) {
 		s := &fakeStore{}
 		w := httptest.NewRecorder()
 		router(s).ServeHTTP(w, httptest.NewRequest("GET", base+"?actor="+strings.Repeat("界", 255)+"&q="+strings.Repeat("a", 255), nil))
+		if w.Code != 200 || !s.called {
+			t.Fatalf("status=%d body=%s", w.Code, w.Body.String())
+		}
+	})
+	t.Run("q 512 characters", func(t *testing.T) {
+		s := &fakeStore{}
+		w := httptest.NewRecorder()
+		router(s).ServeHTTP(w, httptest.NewRequest("GET", base+"?q="+strings.Repeat("界", 512), nil))
 		if w.Code != 200 || !s.called {
 			t.Fatalf("status=%d body=%s", w.Code, w.Body.String())
 		}
@@ -185,6 +195,41 @@ func TestHandler(t *testing.T) {
 	router(s).ServeHTTP(w, httptest.NewRequest("GET", base, nil).WithContext(ctx))
 	if w.Body.Len() != 0 {
 		t.Fatalf("canceled body=%s", w.Body.String())
+	}
+}
+
+func TestHandlerReturnsTarget(t *testing.T) {
+	base := "/v0/orgs/" + uuid.NewString() + "/events"
+	target := "bob@example.com"
+	at := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	s := &fakeStore{page: store.EventPage{Total: 2, Events: []store.AuditEvent{
+		{EventID: uuid.New(), OccurredAt: at, Action: "member_removed", ActorEmail: "a@example.com", Target: &target, Details: json.RawMessage(`{"role":"developer"}`)},
+		{EventID: uuid.New(), OccurredAt: at, Action: "member_left", ActorEmail: "a@example.com", Details: json.RawMessage(`{}`)},
+	}}}
+	w := httptest.NewRecorder()
+	router(s).ServeHTTP(w, httptest.NewRequest("GET", base, nil))
+	var result struct {
+		Events []map[string]any `json:"events"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &result); err != nil || len(result.Events) != 2 {
+		t.Fatalf("body=%s err=%v", w.Body.String(), err)
+	}
+	if got, ok := result.Events[0]["target"]; !ok || got != target {
+		t.Fatalf("target = %v", got)
+	}
+	if got, ok := result.Events[1]["target"]; !ok || got != nil {
+		t.Fatalf("missing target = %v, want JSON null", got)
+	}
+}
+
+func TestHandlerAcceptsEveryAction(t *testing.T) {
+	for _, action := range []string{"member_joined", "member_left", "member_removed", "member_role_changed", "owner_transferred", "secrets_updated"} {
+		s := &fakeStore{}
+		w := httptest.NewRecorder()
+		router(s).ServeHTTP(w, httptest.NewRequest("GET", "/v0/orgs/"+uuid.NewString()+"/events?action="+action, nil))
+		if w.Code != 200 || s.filter.Action != action {
+			t.Fatalf("%s: status=%d filter=%+v", action, w.Code, s.filter)
+		}
 	}
 }
 

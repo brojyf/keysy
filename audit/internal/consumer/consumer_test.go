@@ -90,6 +90,43 @@ func TestHandle(t *testing.T) {
 		})
 	}
 }
+func TestHandleTarget(t *testing.T) {
+	withTarget := func(target string) string {
+		return `{"org_id":"` + orgID + `","action":"created","actor_email":"` + email + `","target":` + target + `,"details":{"key":"value"}}`
+	}
+	valid := "bob@example.com"
+	for _, tc := range []struct {
+		name, value string
+		want        *string
+		stored      bool
+	}{
+		{"missing target is stored as null", payload, nil, true},
+		{"null target is stored as null", withTarget("null"), nil, true},
+		{"valid target", withTarget(`"` + valid + `"`), &valid, true},
+		{"empty target", withTarget(`""`), nil, false},
+		{"number target", withTarget("1"), nil, false},
+		{"object target", withTarget("{}"), nil, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var logs bytes.Buffer
+			store := &fakeStore{}
+			c := Consumer{Store: store, Logger: slog.New(slog.NewJSONHandler(&logs, nil)), Backoff: []time.Duration{time.Microsecond}, InsertTimeout: time.Second}
+			r := &kgo.Record{Headers: []kgo.RecordHeader{{Key: "id", Value: []byte(eventID)}}, Value: []byte(tc.value)}
+			if !c.handle(context.Background(), r) {
+				t.Fatalf("handle stopped: %s", logs.String())
+			}
+			if !tc.stored {
+				if len(store.calls) != 0 || !strings.Contains(logs.String(), "invalid_payload") {
+					t.Fatalf("calls=%d logs=%s", len(store.calls), logs.String())
+				}
+				return
+			}
+			if len(store.calls) != 1 || !reflect.DeepEqual(store.calls[0].Target, tc.want) {
+				t.Fatalf("calls=%+v", store.calls)
+			}
+		})
+	}
+}
 func TestCancelBackoff(t *testing.T) {
 	var logs bytes.Buffer
 	signal := make(chan struct{}, 1)

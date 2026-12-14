@@ -109,7 +109,7 @@ func TestStoreTransferOwnershipPostgres(t *testing.T) {
 			var wantPayload map[string]any
 			if tc.want == nil {
 				emails := map[string]string{ownerID: "owner@example.com", adminID: "admin@example.com", devID: "dev@example.com"}
-				wantPayload = map[string]any{"org_id": tc.org, "action": "owner_transferred", "actor_email": emails[tc.caller], "details": map[string]any{"member_email": emails[tc.target]}}
+				wantPayload = map[string]any{"org_id": tc.org, "action": "owner_transferred", "actor_email": emails[tc.caller], "target": emails[tc.target], "details": map[string]any{}}
 			}
 			assertAuditOutbox(t, db, wantPayload)
 			if tc.want == nil {

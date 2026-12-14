@@ -50,7 +50,7 @@ func TestStoreSaveAuditPostgres(t *testing.T) {
 	event := func(t *testing.T, details string) map[string]any {
 		t.Helper()
 		var want map[string]any
-		if err := json.Unmarshal([]byte(`{"org_id":"`+orgID+`","action":"secrets_updated","actor_email":"admin@example.com","details":`+details+`}`), &want); err != nil {
+		if err := json.Unmarshal([]byte(`{"org_id":"`+orgID+`","action":"secrets_updated","actor_email":"admin@example.com","target":"production/api","details":`+details+`}`), &want); err != nil {
 			t.Fatal(err)
 		}
 		return want
@@ -67,12 +67,12 @@ func TestStoreSaveAuditPostgres(t *testing.T) {
 			{Key: "DB_URL", NewKey: "REDIS_URL", Value: value("new-url")},
 			{Key: "DATABASE_URL", Value: value("new-db")},
 			{Key: "STRIPE_KEY", Value: value("sk")},
-		}, `{"folder":"production/api","added":["STRIPE_KEY"],"changed":["REDIS_URL","DATABASE_URL"],
+		}, `{"added":["STRIPE_KEY"],"changed":["REDIS_URL","DATABASE_URL"],
 			"renamed":[{"from":"API_KEY","to":"OPENAI_API_KEY"},{"from":"DB_URL","to":"REDIS_URL"}],"deleted":["OLD_TOKEN"]}`},
 		{"empty lists are left out", []Change{{Key: "OLD_TOKEN", Delete: true}, {Key: "MISSING", Delete: true}},
-			`{"folder":"production/api","deleted":["OLD_TOKEN"]}`},
+			`{"deleted":["OLD_TOKEN"]}`},
 		{"the same value counts as changed", []Change{{Key: "DATABASE_URL", Value: value("old-db")}},
-			`{"folder":"production/api","changed":["DATABASE_URL"]}`},
+			`{"changed":["DATABASE_URL"]}`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			start(t)

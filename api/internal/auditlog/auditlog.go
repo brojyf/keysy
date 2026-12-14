@@ -36,6 +36,7 @@ type event struct {
 	OccurredAt string                     `json:"occurredAt"`
 	Action     string                     `json:"action"`
 	ActorEmail string                     `json:"actorEmail"`
+	Target     *string                    `json:"target"`
 	Details    map[string]json.RawMessage `json:"details"`
 }
 type page struct {
@@ -160,13 +161,13 @@ func mapDetails(action string, raw map[string]json.RawMessage) map[string]json.R
 	keys := map[string]string{}
 	switch action {
 	case "member_joined":
-		keys = map[string]string{"role": "role", "invited_by_email": "invitedByEmail"}
+		keys = map[string]string{"role": "role"}
 	case "member_left":
 		keys = map[string]string{"role": "role", "account_deleted": "accountDeleted"}
 	case "member_removed", "member_role_changed":
-		keys = map[string]string{"member_email": "memberEmail", "role": "role"}
-	case "owner_transferred":
-		keys = map[string]string{"member_email": "memberEmail"}
+		keys = map[string]string{"role": "role"}
+	case "secrets_updated":
+		keys = map[string]string{"added": "added", "changed": "changed", "renamed": "renamed", "deleted": "deleted"}
 	}
 	result := map[string]json.RawMessage{}
 	for source, target := range keys {

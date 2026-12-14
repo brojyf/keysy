@@ -39,9 +39,10 @@ func TestListEventsIntegration(t *testing.T) {
 	org, other := uuid.New(), uuid.New()
 	defer s.db.Exec("DELETE FROM audit_events WHERE org_id IN (?, ?)", org, other)
 	at := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	memberTarget := "Member_@example.com"
 	events := []consumer.Event{
-		{EventID: uuid.MustParse("00000000-0000-0000-0000-000000000001"), OrgID: org, OccurredAt: at, Action: "member_joined", ActorEmail: "Alice%_@example.com", Details: json.RawMessage(`{"member_email":"member@example.com"}`)},
-		{EventID: uuid.MustParse("00000000-0000-0000-0000-000000000002"), OrgID: org, OccurredAt: at, Action: "member_left", ActorEmail: "bob@example.com", Details: json.RawMessage(`{"invited_by_email":"inviter@example.com"}`)},
+		{EventID: uuid.MustParse("00000000-0000-0000-0000-000000000001"), OrgID: org, OccurredAt: at, Action: "member_joined", ActorEmail: "Alice%_@example.com", Target: &memberTarget, Details: json.RawMessage(`{"member_email":"decoy@example.com"}`)},
+		{EventID: uuid.MustParse("00000000-0000-0000-0000-000000000002"), OrgID: org, OccurredAt: at, Action: "member_left", ActorEmail: "bob@example.com", Details: json.RawMessage(`{"invited_by_email":"decoy@example.com"}`)},
 		{EventID: uuid.MustParse("00000000-0000-0000-0000-000000000003"), OrgID: org, OccurredAt: at.Add(time.Hour), Action: "member_removed", ActorEmail: "carol@example.com", Details: json.RawMessage(`{}`)},
 	}
 	// Use random IDs while preserving a known tie-break order.
@@ -73,8 +74,8 @@ func TestListEventsIntegration(t *testing.T) {
 		{"actor percent literal", Filters{Actor: "%"}, []uuid.UUID{events[0].EventID}},
 		{"actor underscore literal", Filters{Actor: "_"}, []uuid.UUID{events[0].EventID}},
 		{"q actor", Filters{Query: "CAROL"}, []uuid.UUID{events[2].EventID}},
-		{"q member", Filters{Query: "MEMBER@"}, []uuid.UUID{events[0].EventID}},
-		{"q invited by", Filters{Query: "INVITER@"}, []uuid.UUID{events[1].EventID}},
+		{"q target", Filters{Query: "MEMBER_@"}, []uuid.UUID{events[0].EventID}},
+		{"q ignores details", Filters{Query: "DECOY@"}, []uuid.UUID{}},
 		{"q percent literal", Filters{Query: "%"}, []uuid.UUID{events[0].EventID}},
 		{"q underscore literal", Filters{Query: "_"}, []uuid.UUID{events[0].EventID}},
 		{"action", Filters{Action: "member_left"}, []uuid.UUID{events[1].EventID}},
@@ -96,6 +97,14 @@ func TestListEventsIntegration(t *testing.T) {
 				t.Fatalf("ids=%v total=%d want=%v", got, page.Total, tc.ids)
 			}
 		})
+	}
+	withTarget, err := s.ListEvents(ctx, Filters{OrgID: org, Query: "MEMBER_@"})
+	if err != nil || len(withTarget.Events) != 1 || withTarget.Events[0].Target == nil || *withTarget.Events[0].Target != memberTarget {
+		t.Fatalf("target of the matching event: %+v err=%v", withTarget.Events, err)
+	}
+	withoutTarget, err := s.ListEvents(ctx, Filters{OrgID: org, Action: "member_left"})
+	if err != nil || len(withoutTarget.Events) != 1 || withoutTarget.Events[0].Target != nil {
+		t.Fatalf("event without a target: %+v err=%v", withoutTarget.Events, err)
 	}
 	if err := s.db.Exec("DELETE FROM audit_events WHERE org_id = ?", org).Error; err != nil {
 		t.Fatal(err)

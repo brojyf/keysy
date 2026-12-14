@@ -92,7 +92,7 @@ func (s Store) Remove(ctx context.Context, callerID, orgID, targetID string) err
 		}
 		return tx.Exec(`INSERT INTO public.outbox (type, payload) VALUES ('audit', jsonb_build_object(
 			'org_id', CAST(? AS text), 'action', 'member_removed', 'actor_email', CAST(? AS text),
-			'details', jsonb_build_object('member_email', CAST(? AS text), 'role', CAST(? AS text))))`,
+			'target', CAST(? AS text), 'details', jsonb_build_object('role', CAST(? AS text))))`,
 			orgID, callerEmail, targetEmail, targetRole).Error
 	})
 }

@@ -90,14 +90,18 @@ func validate(c *gin.Context) (store.Filters, string) {
 		if v == "" {
 			continue
 		}
-		if !utf8.ValidString(v) || utf8.RuneCountInString(v) > 255 || strings.IndexFunc(v, unicode.IsControl) >= 0 {
-			return f, "Use 1 to 255 characters for " + name + "."
+		limit, message := 255, "Use 1 to 255 characters for actor."
+		if name == "q" {
+			limit, message = 512, "Use 1 to 512 characters for q."
+		}
+		if !utf8.ValidString(v) || utf8.RuneCountInString(v) > limit || strings.IndexFunc(v, unicode.IsControl) >= 0 {
+			return f, message
 		}
 	}
 	f.Actor, f.Query, f.Action = values.Get("actor"), values.Get("q"), values.Get("action")
 	if f.Action != "" {
 		switch f.Action {
-		case "member_joined", "member_left", "member_removed", "member_role_changed", "owner_transferred":
+		case "member_joined", "member_left", "member_removed", "member_role_changed", "owner_transferred", "secrets_updated":
 		default:
 			return f, "Use a valid action."
 		}

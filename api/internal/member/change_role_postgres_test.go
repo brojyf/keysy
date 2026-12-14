@@ -97,7 +97,7 @@ func TestStoreChangeRolePostgres(t *testing.T) {
 			}
 			var wantPayload map[string]any
 			if tc.want == nil && before != tc.role {
-				wantPayload = map[string]any{"org_id": tc.org, "action": "member_role_changed", "actor_email": "owner@example.com", "details": map[string]any{"member_email": tc.changed.Email, "role": tc.role}}
+				wantPayload = map[string]any{"org_id": tc.org, "action": "member_role_changed", "actor_email": "owner@example.com", "target": tc.changed.Email, "details": map[string]any{"role": tc.role}}
 			}
 			assertAuditOutbox(t, db, wantPayload)
 			if role := roleOf(t, otherOrgID, devID); role != "developer" {

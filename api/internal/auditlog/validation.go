@@ -37,14 +37,18 @@ func validate(values url.Values) (url.Values, string) {
 	for _, k := range []string{"actor", "q"} {
 		if v, ok := values[k]; ok {
 			s := v[0]
-			if !utf8.ValidString(s) || utf8.RuneCountInString(s) > 255 || strings.IndexFunc(s, unicode.IsControl) >= 0 {
-				return nil, "Use 1 to 255 characters for " + k + "."
+			limit, message := 255, "Use 1 to 255 characters for actor."
+			if k == "q" {
+				limit, message = 512, "Use 1 to 512 characters for q."
+			}
+			if !utf8.ValidString(s) || utf8.RuneCountInString(s) > limit || strings.IndexFunc(s, unicode.IsControl) >= 0 {
+				return nil, message
 			}
 		}
 	}
 	if v := values.Get("action"); v != "" {
 		switch v {
-		case "member_joined", "member_left", "member_removed", "member_role_changed", "owner_transferred":
+		case "member_joined", "member_left", "member_removed", "member_role_changed", "owner_transferred", "secrets_updated":
 		default:
 			return nil, "Use a valid action."
 		}

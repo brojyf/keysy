@@ -176,7 +176,7 @@ func TestStoreRemovePostgres(t *testing.T) {
 			if tc.want == nil {
 				emails := map[string]string{ownerID: "owner@example.com", adminID: "admin@example.com", devID: "dev@example.com", deletingID: "deleting@example.com"}
 				roles := map[string]string{adminID: "admin", devID: "developer", deletingID: "developer"}
-				wantPayload = map[string]any{"org_id": tc.org, "action": "member_removed", "actor_email": emails[tc.caller], "details": map[string]any{"member_email": emails[tc.target], "role": roles[tc.target]}}
+				wantPayload = map[string]any{"org_id": tc.org, "action": "member_removed", "actor_email": emails[tc.caller], "target": emails[tc.target], "details": map[string]any{"role": roles[tc.target]}}
 			}
 			assertAuditOutbox(t, db, wantPayload)
 			if tc.want == nil {

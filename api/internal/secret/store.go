@@ -164,7 +164,7 @@ func (s Store) Save(ctx context.Context, requestID, callerID, orgID string, requ
 		}
 
 		var renames, writes []row
-		event := auditDetails{Folder: request.Folder}
+		event := auditDetails{}
 		var items []kms.WrapItem
 		defer func() {
 			for _, item := range items {
@@ -236,7 +236,7 @@ func (s Store) Save(ctx context.Context, requestID, callerID, orgID string, requ
 			}
 		}
 		event.Deleted = deletes
-		return queueAuditEvent(tx, orgID, callers[0].Email, event)
+		return queueAuditEvent(tx, orgID, callers[0].Email, request.Folder, event)
 	})
 }
 
