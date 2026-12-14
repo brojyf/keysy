@@ -56,3 +56,9 @@ test('the invitation table uses the member table column widths', () => {
   }
   assert.equal(widthOf('.member-table th:nth-child(3)'), '140px')
 })
+
+// A flex item cannot shrink below its content by default, so a narrow window would push the Agent panel past the right edge.
+test('the page content can shrink so the Agent panel stays inside the window', () => {
+  const css = readFileSync(new URL('../src/components/dashboard.css', import.meta.url), 'utf8')
+  assert.equal(css.match(/\n\.dashboard-content \{([^}]*)\}/)?.[1].match(/min-width:\s*([^;]+);/)?.[1].trim(), '0')
+})

@@ -1,4 +1,5 @@
 import { Bug, Search } from 'lucide-react'
+import AgentSpark from './agent-spark'
 import { useCurrentUser } from './current-user'
 import IconButton from './icon-button'
 import InboxMenu from './inbox-menu'
@@ -24,7 +25,7 @@ function AgentSparkIcon() {
   )
 }
 
-export default function Topbar() {
+export default function Topbar({ agentOpen, onAgentToggle }: { agentOpen: boolean; onAgentToggle: () => void }) {
   const tooltipRef = useTooltipDismissal()
   const { organization } = useCurrentUser()
   const organizationName = organization?.name
@@ -53,8 +54,14 @@ export default function Topbar() {
       {organizationName && (
         <>
           <hr className="topbar-divider" />
-          <IconButton aria-label="Open agent" data-tooltip="Open agent">
-            <AgentSparkIcon />
+          <IconButton
+            aria-label={agentOpen ? 'Close agent' : 'Open agent'}
+            data-tooltip={agentOpen ? 'Close agent' : 'Open agent'}
+            aria-controls="agent-panel"
+            aria-expanded={agentOpen}
+            onClick={onAgentToggle}
+          >
+            {agentOpen ? <AgentSpark size={26} /> : <AgentSparkIcon />}
           </IconButton>
         </>
       )}

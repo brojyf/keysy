@@ -53,7 +53,7 @@ afterEach(async () => {
 async function settle(action?: () => void) { await act(async () => { action?.(); await new Promise((resolve) => setTimeout(resolve, 10)) }) }
 async function render() {
   const current = { user, organizations: [], organization: undefined, onSignedOut: () => {} } as never
-  await settle(() => root.render(<QueryClientProvider client={client}><CurrentUserContext.Provider value={current}><Organizations /><Topbar /></CurrentUserContext.Provider></QueryClientProvider>))
+  await settle(() => root.render(<QueryClientProvider client={client}><CurrentUserContext.Provider value={current}><Organizations /><Topbar agentOpen={false} onAgentToggle={() => {}} /></CurrentUserContext.Provider></QueryClientProvider>))
   await settle()
 }
 function button(label: string) { return container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`) }

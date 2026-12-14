@@ -614,6 +614,34 @@ test('shows the top bar with the mock organization and action buttons', async ()
   ])
 })
 
+test('the Agent button toggles the Agent panel and the panel keeps its draft while closed', async () => {
+  sessionRequest.mockImplementation(() => Promise.resolve(Response.json({ id: 'user-id', email: 'member@example.com', agentAutoApply: false, displayName: 'Test Member' })))
+  await renderSessionGate()
+  const panel = container.querySelector<HTMLElement>('aside#agent-panel')!
+  const toggle = () => container.querySelector<HTMLButtonElement>('button[aria-controls="agent-panel"]')!
+  expect(panel.inert).toBe(true)
+  expect(toggle().getAttribute('aria-expanded')).toBe('false')
+
+  await act(() => toggle().click())
+  expect(panel.inert).toBe(false)
+  expect([toggle().getAttribute('aria-label'), toggle().getAttribute('data-tooltip'), toggle().getAttribute('aria-expanded')]).toEqual(['Close agent', 'Close agent', 'true'])
+  expect(panel.querySelector('h2')?.textContent).toBe('Agent')
+  expect([...panel.querySelectorAll('.agent-suggestion')].map((suggestion) => suggestion.textContent)).toEqual([
+    'Which services can read STRIPE_SECRET_KEY?',
+    'Give search access to the OpenAI key',
+    'Which secrets expire this month?',
+  ])
+  expect(panel.querySelector<HTMLButtonElement>('button[aria-label="Send"]')?.disabled).toBe(true)
+  const draft = panel.querySelector('textarea')!
+  draft.value = 'Find the Stripe key'
+
+  await act(() => toggle().click())
+  expect(panel.inert).toBe(true)
+  expect(toggle().getAttribute('aria-label')).toBe('Open agent')
+  expect(container.querySelector('aside#agent-panel textarea')).toBe(draft)
+  expect(draft.value).toBe('Find the Stripe key')
+})
+
 test('exports page titles for dashboard routes', () => {
   expect([
     secretsPage.Route.options.head!({} as never).meta![0]!.title,

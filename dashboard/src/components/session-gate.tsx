@@ -17,6 +17,7 @@ import Topbar from './topbar'
 import LoadingSkeleton from './loading-skeleton'
 import KeysySymbol from './keysy-symbol'
 import CancelDeletion from './cancel-deletion'
+import AgentPanel from './agent-panel'
 
 function SessionGateContent({ children }: { children: ReactNode }) {
   const { authURL } = serviceURLs()
@@ -27,6 +28,7 @@ function SessionGateContent({ children }: { children: ReactNode }) {
   const [sessionError, setSessionError] = useState(false)
   const [logoutStatus, setLogoutStatus] = useState<'idle' | 'pending' | 'error'>('idle')
   const [sessionCheck, setSessionCheck] = useState(0)
+  const [agentOpen, setAgentOpen] = useState(false)
   const signOutDialog = useRef<HTMLDialogElement>(null)
   const [currentSession, setCurrentSession] = useState<AbortController>()
   const navigation = useRef({ pathname })
@@ -188,7 +190,7 @@ function SessionGateContent({ children }: { children: ReactNode }) {
         onSignOutRequest: requestSignOut,
       }}>
         <div className="dashboard">
-          <Topbar />
+          <Topbar agentOpen={agentOpen} onAgentToggle={() => setAgentOpen((open) => !open)} />
           <div className="dashboard-body">
             {route === 'full' && organization && <Rail {...accountMenu} />}
             <main className="dashboard-content">
@@ -200,6 +202,7 @@ function SessionGateContent({ children }: { children: ReactNode }) {
                 </section>
               ) : children}
             </main>
+            {organization && <AgentPanel open={agentOpen} />}
           </div>
         </div>
         <InvitationLinkDialog />
