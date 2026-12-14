@@ -26,8 +26,10 @@ const (
 
 // fakeKMS "wraps" a DEK by prefixing it with its AAD, so tests can check which AAD each row got.
 type fakeKMS struct {
-	err   error
-	calls int
+	err        error
+	calls      int
+	unwrapAADs []string
+	t          *testing.T
 }
 
 func (f *fakeKMS) Wrap(_ context.Context, requestID string, items []kms.WrapItem) ([][]byte, error) {
@@ -121,7 +123,7 @@ func TestStoreSavePostgres(t *testing.T) {
 		if !ok || string(prefix) != wantAAD {
 			t.Fatalf("wrapped DEK AAD = %q, want %q", prefix, wantAAD)
 		}
-		plaintext, err := open(t, dek, r.Ciphertext, wantAAD)
+		plaintext, err := openForTest(t, dek, r.Ciphertext, wantAAD)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -371,4 +373,26 @@ func (b blockingKMS) Wrap(ctx context.Context, requestID string, items []kms.Wra
 	close(b.started)
 	<-b.release
 	return (&fakeKMS{}).Wrap(ctx, requestID, items)
+}
+
+func (f *fakeKMS) Unwrap(_ context.Context, _ string, items []kms.UnwrapItem) ([][]byte, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	result := make([][]byte, len(items))
+	for i, item := range items {
+		prefix, dek, ok := bytes.Cut(item.WrappedDEK, []byte("|"))
+		if !ok || string(prefix) != item.AAD {
+			if f.t != nil {
+				f.t.Fatalf("unexpected unwrap AAD: %q", prefix)
+			}
+			return nil, errors.New("unexpected unwrap AAD")
+		}
+		f.unwrapAADs = append(f.unwrapAADs, item.AAD)
+		result[i] = bytes.Clone(dek)
+	}
+	return result, nil
+}
+func (b blockingKMS) Unwrap(ctx context.Context, requestID string, items []kms.UnwrapItem) ([][]byte, error) {
+	return (&fakeKMS{}).Unwrap(ctx, requestID, items)
 }

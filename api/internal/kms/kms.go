@@ -16,6 +16,9 @@ import (
 // WrappedDEKSize is the 12-byte nonce, 32-byte DEK, and 16-byte GCM tag.
 const WrappedDEKSize = 60
 
+// DEKSize is the size of an AES-256 key.
+const DEKSize = 32
+
 // WrapItem is one DEK to wrap. AAD is org_id + "/" + secret id.
 type WrapItem struct {
 	DEK []byte `json:"dek"`
@@ -35,33 +38,13 @@ var noRedirects = &http.Client{CheckRedirect: func(*http.Request, []*http.Reques
 
 // Wrap sends all items in one request and returns the wrapped DEKs in the same order.
 func (c Client) Wrap(ctx context.Context, requestID string, items []WrapItem) ([][]byte, error) {
-	body, err := json.Marshal(struct {
+	response, cancel, err := c.post(ctx, requestID, "/v0/wrap", struct {
 		Items []WrapItem `json:"items"`
 	}{items})
 	if err != nil {
 		return nil, err
 	}
-	timeout := c.Timeout
-	if timeout == 0 {
-		timeout = 5 * time.Second
-	}
-	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, c.URL+"/v0/wrap", bytes.NewReader(body))
-	if err != nil {
-		return nil, err
-	}
-	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set("X-Internal-Key", c.Key)
-	request.Header.Set("X-Request-ID", requestID)
-	client := c.HTTP
-	if client == nil {
-		client = noRedirects
-	}
-	response, err := client.Do(request)
-	if err != nil {
-		return nil, err
-	}
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("kms wrap returned status %d", response.StatusCode)
@@ -89,4 +72,35 @@ func (c Client) Wrap(ctx context.Context, requestID string, items []WrapItem) ([
 		wrapped[i] = item.WrappedDEK
 	}
 	return wrapped, nil
+}
+
+// post keeps the timeout active until the caller finishes reading the response.
+func (c Client) post(ctx context.Context, requestID, path string, body any) (*http.Response, context.CancelFunc, error) {
+	payload, err := json.Marshal(body)
+	if err != nil {
+		return nil, nil, err
+	}
+	timeout := c.Timeout
+	if timeout == 0 {
+		timeout = 5 * time.Second
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, c.URL+path, bytes.NewReader(payload))
+	if err != nil {
+		cancel()
+		return nil, nil, err
+	}
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("X-Internal-Key", c.Key)
+	request.Header.Set("X-Request-ID", requestID)
+	client := c.HTTP
+	if client == nil {
+		client = noRedirects
+	}
+	response, err := client.Do(request)
+	if err != nil {
+		cancel()
+		return nil, nil, err
+	}
+	return response, cancel, nil
 }

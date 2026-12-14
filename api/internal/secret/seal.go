@@ -28,3 +28,15 @@ func seal(value, additionalData string) (ciphertext, dek []byte, err error) {
 	}
 	return gcm.Seal(nil, nil, []byte(value), []byte(additionalData)), dek, nil
 }
+
+func open(ciphertext, dek []byte, additionalData string) ([]byte, error) {
+	block, err := aes.NewCipher(dek)
+	if err != nil {
+		return nil, err
+	}
+	gcm, err := cipher.NewGCMWithRandomNonce(block)
+	if err != nil {
+		return nil, err
+	}
+	return gcm.Open(nil, nil, ciphertext, []byte(additionalData))
+}
