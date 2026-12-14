@@ -478,7 +478,7 @@ paths:
           schema:
             type: string
             minLength: 1
-            maxLength: 255
+            maxLength: 512
         - name: from
           in: query
           description: Inclusive start time with an explicit offset.
