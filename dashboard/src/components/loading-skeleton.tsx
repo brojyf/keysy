@@ -127,13 +127,13 @@ function Invitations() {
 }
 // The table of Loading › Audit log; the Audit log page also shows it while its first page loads.
 export function AuditLogTableSkeleton() {
-  return <Table className="skeleton-audit-table" columns={[122, 212, 209, 395]} headers={[27, 14, 41, 34]} rows={[[59, 53, 154, 194], [67, 67, 181, 160], [61, 67, 133, 149], [71, 67, 133, 112], [41, 53, 181, 165], [40, 53, 81, 81]]} />
+  return <Table className="skeleton-audit-table" columns={[110, 190, 180, 170, 288]} headers={[27, 14, 41, 36, 34]} rows={[[59, 53, 132, 53, 194], [67, 67, 132, 67, 160], [61, 67, 133, 67, 149], [71, 67, 133, 67, 112], [41, 53, 132, 53, 165], [40, 53, 81, 53, 81]]} />
 }
 function AuditLog() {
   return (
     <div className="skeleton-content">
       <PageHeader width={78} />
-      <Bone width={543} height={32} radius={10} className="skeleton-audit-search" />
+      <Bone width={650} height={32} radius={10} className="skeleton-audit-search" />
       <AuditLogTableSkeleton />
     </div>
   )

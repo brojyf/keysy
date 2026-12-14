@@ -1,6 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { actionLabel, eventDetails, formatEventTime, formatEventTimestamp } from '../src/lib/audit-log-format.ts'
+import type { AuditEventDetails } from '../src/lib/audit-log-queries.ts'
+import { actionLabel, eventDetails, secretGroups, formatEventTime, formatEventTimestamp } from '../src/lib/audit-log-format.ts'
 
 process.env.TZ = 'America/Los_Angeles'
 const now = new Date('2026-12-01T01:30:00Z')
@@ -22,16 +23,34 @@ test('the tooltip shows the full local time with the time zone', () => {
 
 test('actions and details follow Audit log', () => {
   const rows = [
-    ['owner_transferred', { memberEmail: 'lee@acme.dev' }, 'Transferred Owner role', 'To lee@acme.dev'],
-    ['member_removed', { memberEmail: 'dev@acme.dev', role: 'developer' }, 'Removed member', '(Developer) · dev@acme.dev'],
-    ['member_left', { role: 'admin' }, 'Left', '(Admin)'],
-    ['member_left', { role: 'developer', accountDeleted: true }, 'Left', '(Developer) · Account deleted'],
-    ['member_role_changed', { memberEmail: 'jordan@acme.dev', role: 'admin' }, 'Changed role', '(To Admin) · jordan@acme.dev'],
-    ['member_joined', { role: 'developer', invitedByEmail: 'alex@acme.dev' }, 'Joined', '(Developer) · Invited by alex@acme.dev'],
-    ['member_joined', {}, 'Joined', ''],
+    ['owner_transferred', {}, 'Transferred Owner role', ''],
+    ['member_removed', { role: 'developer' }, 'Removed member', 'Developer'],
+    ['member_left', { role: 'admin' }, 'Left', 'Admin'],
+    ['member_left', { role: 'developer', accountDeleted: true }, 'Left', 'Developer · Account deleted'],
+    ['member_role_changed', { role: 'admin' }, 'Changed role', 'To Admin'],
+    ['member_joined', { role: 'developer' }, 'Added member', 'Developer'],
   ] as const
   for (const [action, details, label, text] of rows) {
-    assert.equal(actionLabel(action), label)
+    assert.equal(actionLabel(action, details), label)
     assert.equal(eventDetails({ action, details }), text)
   }
+})
+
+test('secret actions, summaries and groups use sorted key names', () => {
+  const cases: [AuditEventDetails, string, string][] = [
+    [{ added: ['A'] }, 'Added secret', 'A'],
+    [{ changed: ['B'] }, 'Updated secret', 'B'],
+    [{ renamed: [{ from: 'A', to: 'B' }] }, 'Renamed secret', 'A → B'],
+    [{ deleted: ['C'] }, 'Deleted secret', 'C'],
+  ]
+  for (const [details, label, text] of cases) {
+    assert.equal(actionLabel('secrets_updated', details), label)
+    assert.equal(eventDetails({ action: 'secrets_updated', details }), text)
+  }
+  const details = { added: ['Z', 'A'], changed: ['B'], renamed: [{ from: 'Y', to: '2' }, { from: 'X', to: '1' }], deleted: ['C'] }
+  assert.equal(eventDetails({ action: 'secrets_updated', details }), '6 changes')
+  assert.deepEqual(secretGroups(details), [
+    { label: 'Added', keys: ['A', 'Z'] }, { label: 'Updated', keys: ['B'] },
+    { label: 'Renamed', keys: ['X → 1', 'Y → 2'] }, { label: 'Deleted', keys: ['C'] },
+  ])
 })

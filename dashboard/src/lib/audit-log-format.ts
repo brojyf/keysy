@@ -1,10 +1,10 @@
-import type { AuditEvent } from './audit-log-queries'
+import type { AuditEvent, AuditEventDetails } from './audit-log-queries'
 
 const minute = 60_000
 const hour = 60 * minute
 const roleLabels: Record<string, string> = { owner: 'Owner', admin: 'Admin', developer: 'Developer' }
 const actionLabels: Record<string, string> = {
-  member_joined: 'Joined',
+  member_joined: 'Added member',
   member_left: 'Left',
   member_removed: 'Removed member',
   member_role_changed: 'Changed role',
@@ -32,20 +32,31 @@ export function formatEventTimestamp(occurredAt: string) {
   })
 }
 
-export function actionLabel(action: string) {
+export function secretGroups(details: AuditEventDetails) {
+  return [
+    { label: 'Added', keys: [...(details.added ?? [])].sort() },
+    { label: 'Updated', keys: [...(details.changed ?? [])].sort() },
+    { label: 'Renamed', keys: [...(details.renamed ?? [])].sort((a, b) => a.from < b.from ? -1 : a.from > b.from ? 1 : 0).map(({ from, to }) => `${from} → ${to}`) },
+    { label: 'Deleted', keys: [...(details.deleted ?? [])].sort() },
+  ].filter((group) => group.keys.length > 0)
+}
+
+export function actionLabel(action: string, details: AuditEventDetails = {}) {
+  if (action === 'secrets_updated') {
+    const groups = secretGroups(details)
+    if (groups.reduce((count, group) => count + group.keys.length, 0) === 1) return `${groups[0].label} secret`
+    return 'Updated secrets'
+  }
   return actionLabels[action] ?? action
 }
 
-// One line, parts joined by " · ", the role in parentheses first.
 export function eventDetails({ action, details }: Pick<AuditEvent, 'action' | 'details'>) {
+  if (action === 'secrets_updated') {
+    const groups = secretGroups(details)
+    const count = groups.reduce((total, group) => total + group.keys.length, 0)
+    return count === 1 ? groups[0].keys[0] : `${count} changes`
+  }
+  if (action === 'owner_transferred') return ''
   const role = details.role ? roleLabels[details.role] ?? details.role : undefined
-  const parts = action === 'owner_transferred'
-    ? [details.memberEmail && `To ${details.memberEmail}`]
-    : [
-        role && (action === 'member_role_changed' ? `(To ${role})` : `(${role})`),
-        details.memberEmail,
-        details.invitedByEmail && `Invited by ${details.invitedByEmail}`,
-        details.accountDeleted && 'Account deleted',
-      ]
-  return parts.filter(Boolean).join(' · ')
+  return [role && (action === 'member_role_changed' ? `To ${role}` : role), details.accountDeleted && 'Account deleted'].filter(Boolean).join(' · ')
 }

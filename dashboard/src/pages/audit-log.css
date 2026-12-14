@@ -5,7 +5,7 @@
 
 .audit-log-search-field {
   position: relative;
-  width: min(543px, 100%);
+  width: min(650px, 100%);
 }
 
 .audit-log-search {
@@ -87,11 +87,20 @@
 .audit-log-error .icon-button { color: var(--color-text); }
 .audit-log-time:focus-visible { outline: 2px solid var(--color-button); outline-offset: 2px; }
 .audit-log-table td:nth-child(1):not(.account-table-empty), .audit-log-table td:nth-child(3) { color: var(--color-muted); }
-.audit-log-table td:nth-child(2), .audit-log-table td:nth-child(3) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-/* Details can be long, so it wraps; the other cells stay on its first line. */
-.audit-log-table td:nth-child(4) { white-space: normal; overflow-wrap: anywhere; }
+.audit-log-table td:nth-child(2), .audit-log-table td:nth-child(3), .audit-log-table td:nth-child(4) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
 .audit-log-table td:not(.account-table-empty) { vertical-align: top; }
 
 .audit-log-pagination { display: flex; justify-content: end; align-items: center; gap: 4px; height: 42px; width: 100%; max-width: var(--audit-log-width); color: var(--color-muted); font-size: var(--text-body); font-variant-numeric: tabular-nums; }
 .audit-log-pagination .icon-button { color: var(--color-text); }
 .audit-log-pagination .icon-button:disabled { opacity: 0.5; }
+
+.audit-log-table td.audit-log-code, .audit-log-secret-key, .audit-log-single-secret { font: var(--text-code-small--font-weight) var(--text-code-small)/var(--text-code-small--line-height) var(--font-mono); }
+.audit-log-secret-key { overflow-wrap: anywhere; line-height: 20px; }
+.audit-log-expandable { cursor: pointer; }
+.audit-log-table tbody tr.audit-log-expanded td, .audit-log-table tbody tr.audit-log-expanded:hover td { background: var(--color-soft); }
+.audit-log-summary { position: relative; padding-right: 28px; }
+.audit-log-summary button { position: absolute; top: 0; right: 0; display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 0; background: none; color: var(--color-muted); cursor: pointer; }
+.audit-log-secret-group { display: grid; grid-template-columns: 60px minmax(0, 1fr); gap: 8px; }
+
+.audit-log-single-secret { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

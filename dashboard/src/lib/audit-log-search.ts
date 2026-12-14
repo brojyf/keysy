@@ -4,11 +4,12 @@ export type AuditFilter = { key: AuditFilterKey; value: string }
 export type SearchSuggestion = { text: string; description: string; kind: 'key' | 'value' | 'template' }
 
 export const auditActions = {
-  joined: 'member_joined',
+  added: 'member_joined',
   left: 'member_left',
   removed: 'member_removed',
   role_changed: 'member_role_changed',
   owner_transferred: 'owner_transferred',
+  secrets: 'secrets_updated',
 } as const
 type ShortAction = keyof typeof auditActions
 
@@ -21,7 +22,7 @@ const keyDescriptions: Record<AuditFilterKey, string> = {
 }
 const relativeTimeDescriptions = { '24h': 'Last 24 hours', '7d': 'Last 7 days', '30d': 'Last 30 days' }
 const actionDescriptions: Record<ShortAction, string> = {
-  joined: 'Joined', left: 'Left', removed: 'Removed member', role_changed: 'Changed role', owner_transferred: 'Transferred Owner role',
+  added: 'Added member', left: 'Left', removed: 'Removed member', role_changed: 'Changed role', owner_transferred: 'Transferred Owner role', secrets: 'Updated secrets',
 }
 
 // The API accepts 1–255 characters (auth.users.email is varchar(255)) without control characters for actor and q.

@@ -6,6 +6,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { CurrentUserContext } from '../src/components/current-user'
 import LoadingSkeleton from '../src/components/loading-skeleton'
 import AuditLogPage from '../src/pages/audit-log'
+import { parseAuditLogPage } from '../src/lib/audit-log-queries'
 import { formatEventTimestamp } from '../src/lib/audit-log-format'
 
 let browser: Window
@@ -19,7 +20,7 @@ const originalAuthURL = process.env.VITE_AUTH_URL
 const now = '2026-11-30T23:00:00.000Z'
 const organization = { id: 'org-1', name: 'platform', role: 'owner' as const, memberCount: 1 }
 const user = { id: 'user-id', email: 'jordan@acme.dev', displayName: 'Jordan', agentAutoApply: false, memberships: [] }
-const event = { id: 'event-1', occurredAt: '2026-11-30T22:58:00.000Z', actorEmail: 'alex@example.com', action: 'member_joined', details: { role: 'admin', memberEmail: 'sam@example.com' } }
+const event = { id: 'event-1', occurredAt: '2026-11-30T22:58:00.000Z', actorEmail: 'alex@example.com', action: 'member_joined', target: 'sam@example.com', details: { role: 'admin' } }
 const empty = { events: [], total: 0, totalCapped: false, nextCursor: null }
 
 beforeEach(() => {
@@ -65,14 +66,14 @@ async function enter() { await act(() => input().dispatchEvent(new browser.Keybo
 async function click(selector: string) { await act(() => container.querySelector<HTMLButtonElement>(selector)!.click()); await settle() }
 function urls() { return request.mock.calls.map((call) => new URL(call[0] as string)) }
 
-test('Audit log skeleton shows four columns', async () => {
+test('Audit log skeleton shows five columns', async () => {
   await act(() => root.render(<LoadingSkeleton pathname="/audit-log" />))
   const search = container.querySelector<HTMLElement>('.skeleton-audit-search')!
-  expect([search.style.width, search.style.height]).toEqual(['543px', '32px'])
+  expect([search.style.width, search.style.height]).toEqual(['650px', '32px'])
   const header = container.querySelector('.skeleton-table-header')!
-  expect(header.children).toHaveLength(4)
-  expect(header.getAttribute('style')).toContain('minmax(0, 122fr) minmax(0, 212fr) minmax(0, 209fr) minmax(0, 395fr)')
-  expect([...container.querySelectorAll('.skeleton-table-row')].map((row) => row.children.length)).toEqual([4, 4, 4, 4, 4, 4])
+  expect(header.children).toHaveLength(5)
+  expect(header.getAttribute('style')).toContain('minmax(0, 110fr) minmax(0, 190fr) minmax(0, 180fr) minmax(0, 170fr) minmax(0, 288fr)')
+  expect([...container.querySelectorAll('.skeleton-table-row')].map((row) => row.children.length)).toEqual([5, 5, 5, 5, 5, 5])
 })
 
 // Figma Loading › Audit log: in the 940px table (938px inside the border), no bone is wider than its cell minus 14px padding on each side.
@@ -89,11 +90,11 @@ test('Audit log skeleton bones fit their cells in the 940px table', async () => 
   }
 })
 
-// Figma Audit log: the table columns are 122 | 212 | 209 | 395 of the 938px inside the border, the same as the skeleton.
+// Figma Audit log: the table columns are 110 | 190 | 180 | 170 | 288 of the 938px inside the border, the same as the skeleton.
 test('Audit log table columns match the skeleton columns', async () => {
   await render()
   const widths = [...container.querySelectorAll<HTMLElement>('.audit-log-table col')].map((col) => parseFloat(col.style.width))
-  ;[122, 212, 209, 395].forEach((pixels, column) => expect((widths[column] * 938) / 100).toBeCloseTo(pixels, 1))
+  ;[110, 190, 180, 170, 288].forEach((pixels, column) => expect((widths[column] * 938) / 100).toBeCloseTo(pixels, 1))
 })
 
 test('loads the table skeleton and renders API rows and timestamp', async () => {
@@ -105,8 +106,8 @@ test('loads the table skeleton and renders API rows and timestamp', async () => 
   await act(() => resolve(Response.json({ ...empty, events: [event], total: 1 })))
   await settle()
   expect(urls()[0].pathname + urls()[0].search).toBe(`/v0/orgs/org-1/audit-log?to=${encodeURIComponent(now)}`)
-  expect([...container.querySelectorAll('th')].map((th) => th.textContent)).toEqual(['Time', 'Actor', 'Action', 'Details'])
-  expect([...container.querySelectorAll('tbody td')].map((td) => td.textContent)).toEqual(['2 min ago', 'alex@example.com', 'Joined', '(Admin) · sam@example.com'])
+  expect([...container.querySelectorAll('th')].map((th) => th.textContent)).toEqual(['Time', 'Actor', 'Action', 'Target', 'Details'])
+  expect([...container.querySelectorAll('tbody td')].map((td) => td.textContent)).toEqual(['2 min ago', 'alex@example.com', 'Added member', 'sam@example.com', 'Admin'])
   expect(container.querySelector('.audit-log-time')?.getAttribute('data-tooltip')).toBe(formatEventTimestamp(event.occurredAt))
   await act(() => document.dispatchEvent(new browser.KeyboardEvent('keydown', { key: 'Escape' }) as unknown as Event))
   expect(container.querySelector('.audit-log-time')?.hasAttribute('data-tooltip-dismissed')).toBe(true)
@@ -275,4 +276,33 @@ test('switching organizations resets search and paging', async () => {
   expect(container.querySelector('.audit-log-pagination')?.textContent).toBe('1 of 3')
   expect(urls().at(-1)?.pathname).toBe('/v0/orgs/org-2/audit-log')
   expect([...urls().at(-1)!.searchParams.keys()]).toEqual(['to'])
+})
+
+test('secret rows expand with the button or row and show sorted groups', async () => {
+  const multi = { ...event, id: 'multi', action: 'secrets_updated', target: '/prod', details: { added: ['Z', 'A'], renamed: [{ from: 'OLD', to: 'NEW' }], deleted: ['D'] } }
+  const single = { ...event, id: 'single', action: 'secrets_updated', target: null, details: { changed: ['KEY'] } }
+  request.mockImplementation(() => Promise.resolve(Response.json({ ...empty, events: [multi, single], total: 2 })))
+  await render()
+  const rows = container.querySelectorAll('tbody tr')
+  expect(rows[0].textContent).toContain('4 changes')
+  expect(rows[1].textContent).toContain('Updated secret-KEY')
+  expect(rows[1].querySelector('button')).toBeNull()
+  await click('[aria-label="Show changes"]')
+  expect(rows[0].querySelector('button')?.getAttribute('aria-expanded')).toBe('true')
+  expect([...rows[0].querySelectorAll('.audit-log-secret-group')].map((group) => group.textContent)).toEqual(['AddedAZ', 'RenamedOLD → NEW', 'DeletedD'])
+  await act(() => (rows[0] as HTMLElement).click())
+  expect(rows[0].querySelector('button')?.getAttribute('aria-expanded')).toBe('false')
+})
+
+test('parses target and rejects invalid target and secret details', () => {
+  const event = { id: '1', occurredAt: '2026-11-30T22:58:00Z', action: 'secrets_updated', actorEmail: 'a@example.com', target: '/prod', details: { added: ['A'], renamed: [{ from: 'B', to: 'C' }] } }
+  const page = (item: unknown) => ({ events: [item], total: 1, totalCapped: false, nextCursor: null })
+  expect(parseAuditLogPage(page(event)).events[0].target).toBe('/prod')
+  expect(parseAuditLogPage(page({ ...event, target: null })).events[0].target).toBeNull()
+  for (const item of [
+    { ...event, target: 42 }, { ...event, target: undefined },
+    { ...event, details: { added: [1] } }, { ...event, details: { changed: 'A' } },
+    { ...event, details: { deleted: [null] } }, { ...event, details: { renamed: [{ from: 'A' }] } },
+    { ...event, details: { renamed: [null] } },
+  ]) expect(() => parseAuditLogPage(page(item))).toThrow()
 })
