@@ -58,9 +58,11 @@ class DeploymentSchedulingTests(unittest.TestCase):
 
     def test_deployment_requires_successful_migrations(self):
         deploy = workflow_job("deploy")
-        self.assertIn("needs: [notify, migrations]", deploy)
+        self.assertIn("needs: [notify, migrations, audit-migrations]", deploy)
         self.assertIn("!cancelled() && needs.migrations.result == 'success' &&", deploy)
         self.assertIn("needs.migrations.outputs.migrated == 'true'", deploy)
+        self.assertIn("needs.audit-migrations.result == 'success'", deploy)
+        self.assertIn("needs.audit-migrations.outputs.migrated == 'true'", deploy)
         self.assertIn("github.event.workflow_run.event == 'push'", deploy)
         self.assertIn("github.event.workflow_run.conclusion == 'success'", deploy)
 

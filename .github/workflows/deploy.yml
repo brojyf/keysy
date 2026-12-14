@@ -1,6 +1,6 @@
 name: Deploy
 
-# Deploys main to Fly after CI and Supabase migrations pass on a push, and the
+# Deploys main to Fly after CI and Supabase and audit migrations pass on a push, and the
 # web and wiki sites to Cloudflare Workers after CI passes. The dashboard deploys
 # to Cloudflare Workers after Fly is healthy. Audit Postgres migrations apply after
 # CI passes. Pull requests never deploy.
@@ -120,9 +120,9 @@ jobs:
 
   deploy:
     name: Deploy
-    needs: [notify, migrations]
+    needs: [notify, migrations, audit-migrations]
     # A notification failure must not block deployment.
-    if: ${{ !cancelled() && needs.migrations.result == 'success' && needs.migrations.outputs.migrated == 'true' && github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success' }}
+    if: ${{ !cancelled() && needs.migrations.result == 'success' && needs.migrations.outputs.migrated == 'true' && needs.audit-migrations.result == 'success' && needs.audit-migrations.outputs.migrated == 'true' && github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     outputs:
