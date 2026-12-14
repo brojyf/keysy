@@ -6,28 +6,36 @@ export type AuditEvent = {
   occurredAt: string
   action: string
   actorEmail: string
-  details: { role?: string; memberEmail?: string; invitedByEmail?: string; accountDeleted?: boolean }
+  target: string | null
+  details: AuditEventDetails
 }
+export type AuditEventDetails = { role?: string; accountDeleted?: boolean; added?: string[]; changed?: string[]; renamed?: { from: string; to: string }[]; deleted?: string[] }
 export type AuditLogPage = { events: AuditEvent[]; total: number; totalCapped: boolean; nextCursor: string | null }
 
 const optionalString = (value: unknown) => value === undefined || typeof value === 'string'
+const optionalStrings = (value: unknown) => value === undefined || (Array.isArray(value) && value.every((key) => typeof key === 'string'))
+const optionalRenames = (value: unknown) => value === undefined || (Array.isArray(value) && value.every((entry) => entry !== null && typeof entry === 'object' && typeof entry.from === 'string' && typeof entry.to === 'string'))
 
 function parseEvent(item: unknown): AuditEvent {
   const event = (item ?? {}) as Record<string, unknown>
   const details = (event.details ?? {}) as Record<string, unknown>
   if (typeof event.id !== 'string' || typeof event.occurredAt !== 'string' || Number.isNaN(Date.parse(event.occurredAt))
     || typeof event.action !== 'string' || typeof event.actorEmail !== 'string' || typeof event.details !== 'object' || event.details === null
-    || !optionalString(details.role) || !optionalString(details.memberEmail) || !optionalString(details.invitedByEmail)
+    || (event.target !== null && typeof event.target !== 'string') || Array.isArray(event.details)
+    || !optionalString(details.role) || !optionalStrings(details.added) || !optionalStrings(details.changed) || !optionalStrings(details.deleted) || !optionalRenames(details.renamed)
     || (details.accountDeleted !== undefined && typeof details.accountDeleted !== 'boolean')) throw new Error('Invalid audit event')
   return {
     id: event.id,
     occurredAt: event.occurredAt,
     action: event.action,
     actorEmail: event.actorEmail,
+    target: event.target as string | null,
     details: {
       role: details.role as string | undefined,
-      memberEmail: details.memberEmail as string | undefined,
-      invitedByEmail: details.invitedByEmail as string | undefined,
+      added: details.added as string[] | undefined,
+      changed: details.changed as string[] | undefined,
+      renamed: details.renamed as AuditEventDetails['renamed'],
+      deleted: details.deleted as string[] | undefined,
       accountDeleted: details.accountDeleted as boolean | undefined,
     },
   }

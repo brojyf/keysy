@@ -56,6 +56,17 @@ test('suggestions follow the typed text', () => {
 })
 
 test('search text counts code points like the API', () => {
-  assert.equal(isValidSearchText('😀'.repeat(255)), true)
-  assert.equal(isValidSearchText('😀'.repeat(256)), false)
+  assert.equal(isValidSearchText('😀'.repeat(512), 512), true)
+  assert.equal(isValidSearchText('😀'.repeat(513), 512), false)
+})
+
+ test('action filters use the current tokens and descriptions', () => {
+  assert.equal(parseFilter('action:joined', now), 'invalid')
+  for (const [token, action] of [['added', 'member_joined'], ['secrets', 'secrets_updated']]) {
+    assert.deepEqual(parseFilter(`action:${token}`, now), { key: 'action', value: token })
+    assert.equal(auditLogParams([{ key: 'action', value: token }], '', now).get('action'), action)
+  }
+  assert.equal(searchSuggestions('action', now)[0].description, 'added, left, removed, role_changed, owner_transferred, secrets')
+  assert.equal(searchSuggestions('action:added', now)[0].description, 'Added member')
+  assert.equal(searchSuggestions('action:secrets', now)[0].description, 'Updated secrets')
 })

@@ -1,12 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
-import { ChevronLeft, ChevronRight, RefreshCw, ScrollText } from 'lucide-react'
+import { ChevronDown, ChevronUp, ChevronLeft, ChevronRight, RefreshCw, ScrollText } from 'lucide-react'
 import { useState } from 'react'
 import AuditLogSearch from '../components/audit-log-search'
 import { useCurrentUser } from '../components/current-user'
 import IconButton from '../components/icon-button'
 import { AuditLogTableSkeleton } from '../components/loading-skeleton'
-import { actionLabel, eventDetails, formatEventTime, formatEventTimestamp } from '../lib/audit-log-format'
-import { auditLogQueryOptions } from '../lib/audit-log-queries'
+import { actionLabel, eventDetails, formatEventTime, formatEventTimestamp, secretChanges } from '../lib/audit-log-format'
+import { auditLogQueryOptions, type AuditEvent } from '../lib/audit-log-queries'
 import { auditLogParams, type AuditFilter } from '../lib/audit-log-search'
 import { useTooltipDismissal } from '../lib/use-tooltip-dismissal'
 import './audit-log.css'
@@ -52,29 +52,25 @@ function AuditLogContent() {
           <div className="account-table audit-log-table">
             <table>
               <colgroup>
-                <col style={{ width: '13.006%' }} />
-                <col style={{ width: '22.601%' }} />
-                <col style={{ width: '22.282%' }} />
-                <col style={{ width: '42.111%' }} />
+                <col style={{ width: '11.727%' }} />
+                <col style={{ width: '20.256%' }} />
+                <col style={{ width: '19.190%' }} />
+                <col style={{ width: '18.124%' }} />
+                <col style={{ width: '30.703%' }} />
               </colgroup>
-              <thead><tr><th scope="col">Time</th><th scope="col">Actor</th><th scope="col">Action</th><th scope="col">Details</th></tr></thead>
+              <thead><tr><th scope="col">Time</th><th scope="col">Actor</th><th scope="col">Action</th><th scope="col">Target</th><th scope="col">Details</th></tr></thead>
               <tbody>
-                {result?.events.map((event) => (
-                  <tr key={event.id}>
-                    <td><span className="audit-log-time" tabIndex={0} data-tooltip={formatEventTimestamp(event.occurredAt)}>{formatEventTime(event.occurredAt, new Date())}</span></td>
-                    <td>{event.actorEmail}</td><td>{actionLabel(event.action)}</td><td>{eventDetails(event)}</td>
-                  </tr>
-                ))}
+                {result?.events.map((event) => <AuditLogRow key={`${params}:${page}:${event.id}`} event={event} now={new Date()} />)}
                 {query.isError && (
-                  <tr><td className="account-table-empty" colSpan={4} role="alert">
-                    {/* Figma 23.9 Audit log · Page error: retry the same page, so the search and page number stay. */}
+                  <tr><td className="account-table-empty" colSpan={5} role="alert">
+                    {/* Figma Audit log › Page error: retry the same page, so the search and page number stay. */}
                     <span className="audit-log-error">
                       Could not load the audit log.
                       <IconButton shape="square" aria-label="Retry" disabled={query.isFetching} onClick={() => void query.refetch()}><RefreshCw size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden /></IconButton>
                     </span>
                   </td></tr>
                 )}
-                {query.isSuccess && result?.events.length === 0 && <tr><td className="account-table-empty" colSpan={4}>{search.filters.length || search.q ? 'No records match your search.' : 'No records yet.'}</td></tr>}
+                {query.isSuccess && result?.events.length === 0 && <tr><td className="account-table-empty" colSpan={5}>{search.filters.length || search.q ? 'No records match your search.' : 'No records yet.'}</td></tr>}
               </tbody>
             </table>
           </div>
@@ -89,5 +85,33 @@ function AuditLogContent() {
         </div>
       )}
     </div>
+  )
+}
+
+function AuditLogRow({ event, now }: { event: AuditEvent; now: Date }) {
+  const [expanded, setExpanded] = useState(false)
+  const secrets = event.action === 'secrets_updated' ? secretChanges(event.details) : null
+  const expandable = (secrets?.keyCount ?? 0) >= 2
+  const toggle = () => setExpanded((current) => !current)
+  return (
+    <tr className={expandable ? `audit-log-expandable${expanded ? ' audit-log-expanded' : ''}` : undefined} onClick={expandable ? toggle : undefined}>
+      <td><span className="audit-log-time" tabIndex={0} data-tooltip={formatEventTimestamp(event.occurredAt)}>{formatEventTime(event.occurredAt, now)}</span></td>
+      <td>{event.actorEmail}</td>
+      <td>{secrets?.label ?? actionLabel(event.action)}</td>
+      <td className={event.action === 'secrets_updated' && event.target !== null ? 'audit-log-code' : undefined}>{event.target ?? '-'}</td>
+      <td>
+        {expandable ? <>
+          <div className="audit-log-summary">
+            {secrets?.summary}
+            <button type="button" aria-expanded={expanded} aria-label={expanded ? 'Hide changes' : 'Show changes'} onClick={(click) => { click.stopPropagation(); toggle() }}>
+              {expanded ? <ChevronUp size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden /> : <ChevronDown size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden />}
+            </button>
+          </div>
+          {expanded && secrets?.groups.map((group) => <div className="audit-log-secret-group" key={group.label}>
+            <span>{group.label}</span><div>{group.keys.map((key, index) => <div className="audit-log-secret-key" key={index}>{key}</div>)}</div>
+          </div>)}
+        </> : <span className={secrets?.keyCount === 1 ? 'audit-log-single-secret' : undefined}>{secrets ? secrets.summary : eventDetails(event)}</span>}
+      </td>
+    </tr>
   )
 }

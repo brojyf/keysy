@@ -4,11 +4,12 @@ export type AuditFilter = { key: AuditFilterKey; value: string }
 export type SearchSuggestion = { text: string; description: string; kind: 'key' | 'value' | 'template' }
 
 export const auditActions = {
-  joined: 'member_joined',
+  added: 'member_joined',
   left: 'member_left',
   removed: 'member_removed',
   role_changed: 'member_role_changed',
   owner_transferred: 'owner_transferred',
+  secrets: 'secrets_updated',
 } as const
 type ShortAction = keyof typeof auditActions
 
@@ -21,13 +22,16 @@ const keyDescriptions: Record<AuditFilterKey, string> = {
 }
 const relativeTimeDescriptions = { '24h': 'Last 24 hours', '7d': 'Last 7 days', '30d': 'Last 30 days' }
 const actionDescriptions: Record<ShortAction, string> = {
-  joined: 'Joined', left: 'Left', removed: 'Removed member', role_changed: 'Changed role', owner_transferred: 'Transferred Owner role',
+  added: 'Added member', left: 'Left', removed: 'Removed member', role_changed: 'Changed role', owner_transferred: 'Transferred Owner role', secrets: 'Updated secrets',
 }
 
-// The API accepts 1–255 characters (auth.users.email is varchar(255)) without control characters for actor and q.
-export function isValidSearchText(value: string) {
+// The API accepts 1–255 code points for actor and 1–512 for q, without control characters.
+export const maxActorLength = 255
+export const maxQueryLength = 512
+
+export function isValidSearchText(value: string, maxLength: number) {
   const length = [...value].length // code points, like the API's utf8.RuneCountInString
-  return length >= 1 && length <= 255 && !/\p{Cc}/u.test(value)
+  return length >= 1 && length <= maxLength && !/\p{Cc}/u.test(value)
 }
 
 function localDate(text: string) {
@@ -60,7 +64,7 @@ export function parseFilter(text: string, now: Date): AuditFilter | 'invalid' | 
   if (!match) return null
   const key = match[1] as AuditFilterKey
   const value = match[2]
-  if (key === 'actor') return isValidSearchText(value) ? { key, value } : 'invalid'
+  if (key === 'actor') return isValidSearchText(value, maxActorLength) ? { key, value } : 'invalid'
   if (key === 'action') return Object.hasOwn(auditActions, value) ? { key, value } : 'invalid'
   const bounds = timeBounds(value, now)
   return bounds && bounds.from < bounds.to ? { key, value } : 'invalid'
