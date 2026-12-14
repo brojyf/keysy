@@ -176,17 +176,17 @@ test('invalid filter does not request', async () => {
   expect(request).toHaveBeenCalledTimes(1)
 })
 
-test('free text over 255 characters shows Invalid while typing', async () => {
+test('free text over 512 characters shows Invalid while typing', async () => {
   await render()
-  await type('a'.repeat(255)); await settle(350)
-  expect(urls().at(-1)?.searchParams.get('q')).toBe('a'.repeat(255))
+  await type('a'.repeat(512)); await settle(350)
+  expect(urls().at(-1)?.searchParams.get('q')).toBe('a'.repeat(512))
   expect(input().getAttribute('aria-invalid')).toBeNull()
-  await type('a'.repeat(256))
+  await type('a'.repeat(513))
   expect(input().getAttribute('aria-invalid')).toBe('true')
   expect(container.querySelector('.audit-log-search-error')?.textContent).toBe('Invalid')
   await settle(350)
   expect(request).toHaveBeenCalledTimes(2)
-  await type('a'.repeat(255))
+  await type('a'.repeat(512))
   expect(input().getAttribute('aria-invalid')).toBeNull()
 })
 
@@ -305,4 +305,21 @@ test('parses target and rejects invalid target and secret details', () => {
     { ...event, details: { deleted: [null] } }, { ...event, details: { renamed: [{ from: 'A' }] } },
     { ...event, details: { renamed: [null] } },
   ]) expect(() => parseAuditLogPage(page(item))).toThrow()
+})
+
+test('long free text is sent on Enter', async () => {
+  await render()
+  await type('a'.repeat(300)); await enter()
+  expect(urls().at(-1)?.searchParams.get('q')).toBe('a'.repeat(300))
+  expect(input().getAttribute('aria-invalid')).toBeNull()
+})
+
+test('rename and value change render as one secret without a button', async () => {
+  const single = { ...event, action: 'secrets_updated', details: { renamed: [{ from: 'OLD', to: 'NEW' }], changed: ['NEW'] } }
+  request.mockImplementation(() => Promise.resolve(Response.json({ ...empty, events: [single], total: 1 })))
+  await render()
+  const row = container.querySelector('tbody tr')!
+  expect(row.textContent).toContain('Updated secret')
+  expect(row.textContent).toContain('OLD → NEW')
+  expect(row.querySelector('button')).toBeNull()
 })

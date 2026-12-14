@@ -1,6 +1,6 @@
 import { Search, X } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { isValidSearchText, parseFilter, searchSuggestions, type AuditFilter, type SearchSuggestion } from '../lib/audit-log-search'
+import { isValidSearchText, maxQueryLength, parseFilter, searchSuggestions, type AuditFilter, type SearchSuggestion } from '../lib/audit-log-search'
 
 // Free text searches after typing pauses this long (Algolia recommends 200 ms; DataTables waits 400 ms for server-side search).
 export const SEARCH_DEBOUNCE_MS = 300
@@ -35,14 +35,14 @@ export default function AuditLogSearch({ filters, q, onSearch }: AuditLogSearchP
   // The free text that the input would search. Prefixed text waits for Enter, so a half-typed chip never searches.
   function typedQ(value: string) {
     const freeText = value.trim()
-    return parseFilter(value, new Date()) === null && (freeText === '' || isValidSearchText(freeText)) ? freeText : q
+    return parseFilter(value, new Date()) === null && (freeText === '' || isValidSearchText(freeText, maxQueryLength)) ? freeText : q
   }
 
   function changeText(value: string) {
     setText(value)
     // Too-long free text shows Invalid at once; prefixed text is checked on Enter.
     const freeText = value.trim()
-    setInvalid(parseFilter(value, new Date()) === null && freeText !== '' && !isValidSearchText(freeText))
+    setInvalid(parseFilter(value, new Date()) === null && freeText !== '' && !isValidSearchText(freeText, maxQueryLength))
     setActive(-1)
     setOpen(true)
     clearTimeout(debounce.current)
@@ -53,7 +53,7 @@ export default function AuditLogSearch({ filters, q, onSearch }: AuditLogSearchP
   function commit(value: string) {
     const filter = parseFilter(value, new Date())
     const freeText = value.trim()
-    if (filter === 'invalid' || (filter === null && freeText !== '' && !isValidSearchText(freeText))) {
+    if (filter === 'invalid' || (filter === null && freeText !== '' && !isValidSearchText(freeText, maxQueryLength))) {
       clearTimeout(debounce.current)
       setInvalid(true)
       return

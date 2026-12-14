@@ -32,30 +32,27 @@ export function formatEventTimestamp(occurredAt: string) {
   })
 }
 
-export function secretGroups(details: AuditEventDetails) {
-  return [
+export function secretChanges(details: AuditEventDetails) {
+  const groups = [
     { label: 'Added', keys: [...(details.added ?? [])].sort() },
     { label: 'Updated', keys: [...(details.changed ?? [])].sort() },
     { label: 'Renamed', keys: [...(details.renamed ?? [])].sort((a, b) => a.from < b.from ? -1 : a.from > b.from ? 1 : 0).map(({ from, to }) => `${from} → ${to}`) },
     { label: 'Deleted', keys: [...(details.deleted ?? [])].sort() },
   ].filter((group) => group.keys.length > 0)
+  const keyCount = (details.deleted?.length ?? 0) + new Set([
+    ...(details.added ?? []), ...(details.changed ?? []), ...(details.renamed ?? []).map(({ to }) => to),
+  ]).size
+  const renamed = groups.find((group) => group.label === 'Renamed')
+  const label = keyCount === 1 ? renamed && details.changed?.length ? 'Updated secret' : `${groups[0].label} secret` : 'Updated secrets'
+  const summary = keyCount === 1 ? renamed?.keys[0] ?? groups[0].keys[0] : `${keyCount} changes`
+  return { groups, keyCount, label, summary }
 }
 
-export function actionLabel(action: string, details: AuditEventDetails = {}) {
-  if (action === 'secrets_updated') {
-    const groups = secretGroups(details)
-    if (groups.reduce((count, group) => count + group.keys.length, 0) === 1) return `${groups[0].label} secret`
-    return 'Updated secrets'
-  }
+export function actionLabel(action: string) {
   return actionLabels[action] ?? action
 }
 
 export function eventDetails({ action, details }: Pick<AuditEvent, 'action' | 'details'>) {
-  if (action === 'secrets_updated') {
-    const groups = secretGroups(details)
-    const count = groups.reduce((total, group) => total + group.keys.length, 0)
-    return count === 1 ? groups[0].keys[0] : `${count} changes`
-  }
   if (action === 'owner_transferred') return ''
   const role = details.role ? roleLabels[details.role] ?? details.role : undefined
   return [role && (action === 'member_role_changed' ? `To ${role}` : role), details.accountDeleted && 'Account deleted'].filter(Boolean).join(' · ')

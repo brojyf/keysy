@@ -87,7 +87,9 @@
 .audit-log-error .icon-button { color: var(--color-text); }
 .audit-log-time:focus-visible { outline: 2px solid var(--color-button); outline-offset: 2px; }
 .audit-log-table td:nth-child(1):not(.account-table-empty), .audit-log-table td:nth-child(3) { color: var(--color-muted); }
-.audit-log-table td:nth-child(2), .audit-log-table td:nth-child(3), .audit-log-table td:nth-child(4) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.audit-log-table td:nth-child(2), .audit-log-table td:nth-child(3) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+.audit-log-table td:nth-child(4) { overflow-wrap: anywhere; }
 
 .audit-log-table td:not(.account-table-empty) { vertical-align: top; }
 
@@ -103,4 +105,4 @@
 .audit-log-summary button { position: absolute; top: 0; right: 0; display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 0; background: none; color: var(--color-muted); cursor: pointer; }
 .audit-log-secret-group { display: grid; grid-template-columns: 60px minmax(0, 1fr); gap: 8px; }
 
-.audit-log-single-secret { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.audit-log-single-secret { overflow-wrap: anywhere; }

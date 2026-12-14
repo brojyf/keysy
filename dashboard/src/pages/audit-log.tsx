@@ -5,7 +5,7 @@ import AuditLogSearch from '../components/audit-log-search'
 import { useCurrentUser } from '../components/current-user'
 import IconButton from '../components/icon-button'
 import { AuditLogTableSkeleton } from '../components/loading-skeleton'
-import { actionLabel, eventDetails, formatEventTime, formatEventTimestamp, secretGroups } from '../lib/audit-log-format'
+import { actionLabel, eventDetails, formatEventTime, formatEventTimestamp, secretChanges } from '../lib/audit-log-format'
 import { auditLogQueryOptions, type AuditEvent } from '../lib/audit-log-queries'
 import { auditLogParams, type AuditFilter } from '../lib/audit-log-search'
 import { useTooltipDismissal } from '../lib/use-tooltip-dismissal'
@@ -90,28 +90,27 @@ function AuditLogContent() {
 
 function AuditLogRow({ event, now }: { event: AuditEvent; now: Date }) {
   const [expanded, setExpanded] = useState(false)
-  const groups = event.action === 'secrets_updated' ? secretGroups(event.details) : []
-  const count = groups.reduce((total, group) => total + group.keys.length, 0)
-  const expandable = count >= 2
+  const secrets = event.action === 'secrets_updated' ? secretChanges(event.details) : null
+  const expandable = (secrets?.keyCount ?? 0) >= 2
   const toggle = () => setExpanded((current) => !current)
   return (
     <tr className={expandable ? `audit-log-expandable${expanded ? ' audit-log-expanded' : ''}` : undefined} onClick={expandable ? toggle : undefined}>
       <td><span className="audit-log-time" tabIndex={0} data-tooltip={formatEventTimestamp(event.occurredAt)}>{formatEventTime(event.occurredAt, now)}</span></td>
       <td>{event.actorEmail}</td>
-      <td>{actionLabel(event.action, event.details)}</td>
+      <td>{secrets?.label ?? actionLabel(event.action)}</td>
       <td className={event.action === 'secrets_updated' && event.target !== null ? 'audit-log-code' : undefined}>{event.target ?? '-'}</td>
       <td>
         {expandable ? <>
           <div className="audit-log-summary">
-            {eventDetails(event)}
+            {secrets?.summary}
             <button type="button" aria-expanded={expanded} aria-label={expanded ? 'Hide changes' : 'Show changes'} onClick={(click) => { click.stopPropagation(); toggle() }}>
               {expanded ? <ChevronUp size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden /> : <ChevronDown size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden />}
             </button>
           </div>
-          {expanded && groups.map((group) => <div className="audit-log-secret-group" key={group.label}>
+          {expanded && secrets?.groups.map((group) => <div className="audit-log-secret-group" key={group.label}>
             <span>{group.label}</span><div>{group.keys.map((key, index) => <div className="audit-log-secret-key" key={index}>{key}</div>)}</div>
           </div>)}
-        </> : <span className={count === 1 ? 'audit-log-single-secret' : undefined}>{eventDetails(event)}</span>}
+        </> : <span className={secrets?.keyCount === 1 ? 'audit-log-single-secret' : undefined}>{secrets ? secrets.summary : eventDetails(event)}</span>}
       </td>
     </tr>
   )

@@ -56,8 +56,8 @@ test('suggestions follow the typed text', () => {
 })
 
 test('search text counts code points like the API', () => {
-  assert.equal(isValidSearchText('😀'.repeat(255)), true)
-  assert.equal(isValidSearchText('😀'.repeat(256)), false)
+  assert.equal(isValidSearchText('😀'.repeat(512), 512), true)
+  assert.equal(isValidSearchText('😀'.repeat(513), 512), false)
 })
 
  test('action filters use the current tokens and descriptions', () => {

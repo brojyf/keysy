@@ -14,11 +14,20 @@ test('secret keys wrap and Details is not truncated', () => {
   }
 })
 
-test('Actor, Action and Target keep one line with an ellipsis', () => {
-  for (const column of [2, 3, 4]) {
+test('Actor and Action keep one line with an ellipsis', () => {
+  for (const column of [2, 3]) {
     const cell = declarationsFor(`.audit-log-table td:nth-child(${column})`)
     assert.match(cell, /white-space:\s*nowrap/)
     assert.match(cell, /text-overflow:\s*ellipsis/)
+  }
+})
+
+test('Target and single-secret Details wrap without an ellipsis', () => {
+  for (const selector of ['.audit-log-table td:nth-child(4)', '.audit-log-single-secret']) {
+    const cell = declarationsFor(selector)
+    assert.match(cell, /overflow-wrap:\s*anywhere/)
+    assert.doesNotMatch(cell, /text-overflow:\s*ellipsis/)
+    assert.doesNotMatch(cell, /white-space:\s*nowrap/)
   }
 })
 
