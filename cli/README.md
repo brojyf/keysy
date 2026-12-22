@@ -6,7 +6,17 @@ Go command-line tool built with Cobra.
 |---|---|
 | `keysy login` | Open the dashboard, ask for the code it shows, and store a token |
 | `keysy whoami` | Print the email address of the signed-in account |
+| `keysy init` | Choose an organization and a folder, and save them in `.keysy.json` |
+| `keysy pull` | Write the folder's secrets to `.env` (`-o` selects another file) |
+| `keysy run -- <command>` | Run a command with the folder's secrets as environment variables |
 | `keysy logout` | Revoke the token and remove it from this device |
+
+`.keysy.json` has no secrets, so commit it. `pull` and `run` also find it in a parent
+directory. Prefer `run`, because it writes no secrets to disk. `pull` does not replace
+a file that it did not create, unless you use `--force`. `run` exits with the exit code
+of the command.
+
+Only the Owner and Admins can read secrets. The audit log records each `pull` and `run`.
 
 A token expires after 30 days without use. A new login revokes the previous
 token on this device.

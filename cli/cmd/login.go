@@ -116,14 +116,19 @@ func newVerifier() string {
 // deviceName returns the host name in the form that the API accepts: 1 to 100 printable characters.
 func deviceName() string {
 	host, _ := os.Hostname()
-	name := []rune(strings.TrimSpace(strings.Map(func(r rune) rune {
-		if !unicode.IsPrint(r) {
-			return -1
-		}
-		return r
-	}, host)))
+	name := []rune(strings.TrimSpace(printable(host)))
 	if len(name) == 0 {
 		return "Unknown device"
 	}
 	return string(name[:min(len(name), 100)])
+}
+
+// printable removes control characters, which could change how the terminal or the dashboard shows the text.
+func printable(text string) string {
+	return strings.Map(func(r rune) rune {
+		if !unicode.IsPrint(r) {
+			return -1
+		}
+		return r
+	}, text)
 }

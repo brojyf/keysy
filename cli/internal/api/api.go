@@ -15,7 +15,8 @@ import (
 	"github.com/brojyf/keysy/cli/internal/credential"
 )
 
-const maxResponseBytes = 1 << 20
+// maxResponseBytes fits a folder with many large secrets.
+const maxResponseBytes = 64 << 20
 
 // Error is a failure that the API reported.
 type Error struct {
@@ -78,6 +79,38 @@ func (c Client) Email(ctx context.Context) (string, error) {
 	return me.Email, err
 }
 
+type Org struct{ ID, Name string }
+
+// Orgs returns the organizations of the signed-in user.
+func (c Client) Orgs(ctx context.Context) ([]Org, error) {
+	var orgs []Org
+	err := c.do(ctx, http.MethodGet, "/v0/orgs", nil, &orgs)
+	return orgs, err
+}
+
+// Folders returns the paths of the folders that hold secrets.
+func (c Client) Folders(ctx context.Context, orgID string) ([]string, error) {
+	var folders []struct{ Folder string }
+	if err := c.do(ctx, http.MethodGet, "/v0/orgs/"+url.PathEscape(orgID)+"/secrets", nil, &folders); err != nil {
+		return nil, err
+	}
+	paths := make([]string, len(folders))
+	for i, folder := range folders {
+		paths[i] = folder.Folder
+	}
+	return paths, nil
+}
+
+// Secrets returns all values of a folder by key.
+func (c Client) Secrets(ctx context.Context, orgID, folder string) (map[string]string, error) {
+	var result struct{ Values map[string]string }
+	err := c.do(ctx, http.MethodGet, "/v0/orgs/"+url.PathEscape(orgID)+"/secrets/values?folder="+url.QueryEscape(folder), nil, &result)
+	if err == nil && len(result.Values) == 0 {
+		err = errors.New("the Keysy API returned no secrets")
+	}
+	return result.Values, err
+}
+
 // do sends body as JSON and decodes the response into result. Both can be nil.
 func (c Client) do(ctx context.Context, method, path string, body, result any) error {
 	var reader io.Reader
@@ -104,9 +137,12 @@ func (c Client) do(ctx context.Context, method, path string, body, result any) e
 		return fmt.Errorf("could not reach Keysy: %w", err)
 	}
 	defer response.Body.Close()
-	content, err := io.ReadAll(io.LimitReader(response.Body, maxResponseBytes))
+	content, err := io.ReadAll(io.LimitReader(response.Body, maxResponseBytes+1))
 	if err != nil {
 		return fmt.Errorf("could not read the Keysy response: %w", err)
+	}
+	if len(content) > maxResponseBytes {
+		return errors.New("the Keysy response is too large")
 	}
 	if response.StatusCode < 200 || response.StatusCode > 299 {
 		return responseError(response.StatusCode, content)

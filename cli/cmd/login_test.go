@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -26,6 +27,9 @@ type fakeAPI struct {
 	active      []string // Tokens that work.
 	exchanges   int
 	unavailable bool
+	orgs        string
+	folders     string
+	secrets     map[string]string // The values in production/api of org-2.
 }
 
 func newFakeAPI(t *testing.T) *fakeAPI {
@@ -87,6 +91,12 @@ func (f *fakeAPI) serve(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(204)
 	case r.Method == http.MethodGet && r.URL.Path == "/v0/me":
 		json.NewEncoder(w).Encode(map[string]string{"email": "sam@acme.dev"})
+	case r.URL.Path == "/v0/orgs":
+		io.WriteString(w, f.orgs)
+	case r.URL.Path == "/v0/orgs/org-2/secrets":
+		io.WriteString(w, f.folders)
+	case r.URL.Path == "/v0/orgs/org-2/secrets/values" && r.URL.Query().Get("folder") == "production/api":
+		json.NewEncoder(w).Encode(map[string]any{"values": f.secrets})
 	default:
 		fail(404, "NOT_FOUND")
 	}
@@ -95,14 +105,19 @@ func (f *fakeAPI) serve(w http.ResponseWriter, r *http.Request) {
 // expect runs keysy and checks the exit code, all of stdout, and a part of stderr.
 func expect(t *testing.T, command, stdin string, code int, wantOut, wantErr string) {
 	t.Helper()
+	expectArgs(t, []string{command}, stdin, code, wantOut, wantErr)
+}
+
+func expectArgs(t *testing.T, args []string, stdin string, code int, wantOut, wantErr string) {
+	t.Helper()
 	var stdout, stderr bytes.Buffer
 	root := newRootCommand()
 	root.SetIn(strings.NewReader(stdin))
-	if got := run(root, []string{command}, &stdout, &stderr); got != code || stdout.String() != wantOut || !strings.Contains(stderr.String(), wantErr) {
-		t.Fatalf("%s = %d, stdout %q, stderr %q; want %d, %q, %q", command, got, stdout.String(), stderr.String(), code, wantOut, wantErr)
+	if got := run(root, args, &stdout, &stderr); got != code || stdout.String() != wantOut || !strings.Contains(stderr.String(), wantErr) {
+		t.Fatalf("%v = %d, stdout %q, stderr %q; want %d, %q, %q", args, got, stdout.String(), stderr.String(), code, wantOut, wantErr)
 	}
 	if strings.Contains(stdout.String()+stderr.String(), "token-") {
-		t.Fatalf("%s printed a token", command)
+		t.Fatalf("%s printed a token", args)
 	}
 }
 
