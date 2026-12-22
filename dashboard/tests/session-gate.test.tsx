@@ -61,8 +61,6 @@ function rejectWhenAborted(_url: string, init: RequestInit) {
   })
 }
 
-// Run the action in the same act that waits for its mocked requests. A separate act
-// ends before the request promises settle, so their state updates land outside act.
 async function settleOrganizationRequests(action?: () => void) {
   await act(async () => {
     action?.()
@@ -108,7 +106,6 @@ afterEach(async () => {
   notifyManager.setNotifyFunction((callback) => callback())
 })
 
-// Safari served a cached /v0/me 401 from memory despite no-store, so sign-in looped.
 test('each API attempt, refresh, retry, and logout gets a 20 second timeout and bypasses the browser cache', async () => {
   const { durations } = controlledTimeouts()
   sessionRequest.mockImplementation((url: string) => Promise.resolve(new Response(null, { status: url.endsWith('/v0/me') ? 401 : 204 })))
@@ -292,7 +289,6 @@ function signOutButton() {
 }
 
 function signOutDialog() {
-  // General also renders the closed Delete account dialog; these tests use the shell's dialogs.
   return [...container.querySelectorAll<HTMLDialogElement>('dialog.dialog')].find((dialog) => dialog.open || dialog.querySelector('h2')?.textContent === 'Sign out of Keysy?')!
 }
 
@@ -1277,7 +1273,6 @@ test('a user with a scheduled deletion sees only the cancel deletion page', asyn
 })
 
 test('a scheduled deletion on /account-deleted shows the account deleted page after a failed logout', async () => {
-  // A failed logout after the deletion leaves a valid access cookie, so the full page load is still signed in.
   currentPathname = '/account-deleted'
   sessionRequest.mockImplementation(() => Promise.resolve(Response.json(deletingUser)))
   await act(async () => root.render(<SessionGate><AccountDeletedPage /></SessionGate>))
@@ -1290,7 +1285,6 @@ test('a scheduled deletion on /account-deleted shows the account deleted page af
 
 test('cancel deletion clears the deletion and opens Account General', async () => {
   let cancelled = false
-  // The session check after cancel resolves only inside the next act, so its updates stay wrapped.
   const sessionCheck = Promise.withResolvers<Response>()
   sessionRequest.mockImplementation((url: string, init: RequestInit) => {
     if (url.endsWith('/v0/me/cancel-deletion')) {

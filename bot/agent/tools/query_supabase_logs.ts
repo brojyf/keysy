@@ -19,24 +19,18 @@ function redactToken(message: string, token: string) {
   return message.replaceAll(token, "[redacted]");
 }
 
-// Log messages can hold SQL text and user input, so the tool never returns them.
-// It returns only pg_cron facts that match a fixed pattern.
-// A job name appears only for these commands, which come from supabase/migrations.
 const cronJobNames = new Map([
   ["select public.delete_idle_sessions()", "delete-idle-sessions"],
   ["delete from public.invitations where started_at < now() - interval '37 days'", "delete-old-invitations"],
   ["select public.purge_deleted_accounts()", "purge-deleted-accounts"],
 ]);
 const cronLinePattern = /^cron job (\d+) (starting: |(?:COMMAND )?completed: )?/;
-// The failure formats of pg_cron.c: "failed", a fixed reason, or the SQL error text.
 const cronFailurePattern = new RegExp(
   "^(?:failed|connection failed|connection lost|job startup timeout|job canceled|COPY not supported)$" +
     "|^(?:could not start background process|unable to create a DSM segment); more details may be available in the server log$" +
     "|^(?:ERROR|FATAL|PANIC): ",
 );
 
-// pg_cron.c writes "starting: <command>" and "completed: <result>" for a run.
-// A line in no known format returns null, so a normal log line is never called a failure.
 function summarizeCronLine(message: string) {
   const match = cronLinePattern.exec(message);
   if (!match) return null;
@@ -114,7 +108,6 @@ How to read it:
       const message = typeof body?.message === "string" ? `: ${redactToken(body.message, token)}` : "";
       throw new Error(`Supabase Management API returned HTTP ${response.status}${message}`);
     }
-    // Query errors can arrive with HTTP 200.
     if (typeof body?.error === "string") {
       throw new Error(`Supabase logs query failed: ${redactToken(body.error, token)}`);
     }

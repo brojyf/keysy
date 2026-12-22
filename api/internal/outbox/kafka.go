@@ -12,8 +12,6 @@ import (
 	"github.com/twmb/franz-go/pkg/sasl/scram"
 )
 
-// NewKafkaClient connects with TLS and SASL/SCRAM-SHA-512, as Aiven's Go example does.
-// franz-go waits for acknowledgments from all in-sync replicas by default; keep that default.
 func NewKafkaClient(k config.Kafka) (*kgo.Client, error) {
 	pem, err := os.ReadFile(k.CAFile)
 	if err != nil {

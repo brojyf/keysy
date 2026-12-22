@@ -9,7 +9,6 @@ let committed: Record<string, Committed> = { notify: [], audit: [] };
 let earliest: Record<string, bigint[]> = { "keysy.email": [0n, 0n], "keysy.audit": [0n] };
 const endOffsets: Record<string, bigint[]> = { "keysy.email": [8n, 5n], "keysy.audit": [12n] };
 let failGroup: string | undefined;
-// Simulates notify committing between two Kafka reads.
 let afterEndOffsetsRead: (() => void) | undefined;
 
 mock.module("@platformatic/kafka", () => ({

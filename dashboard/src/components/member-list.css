@@ -1,9 +1,7 @@
-/* Figma People · Members. */
 .member-page .account-page {
   gap: 18px;
 }
 
-/* Invitations columns line up with Members columns. */
 .member-table th:first-child, .invitation-table th:first-child {
   width: 240px;
 }
@@ -49,8 +47,6 @@
   display: contents;
 }
 
-/* The expiry tooltip overflows the last row, so the table cannot clip. The corner cells round their own
-   backgrounds instead; the separate border model applies border-radius to cells. 15px = 16px radius - 1px border. */
 .invitation-table {
   overflow: visible;
 }

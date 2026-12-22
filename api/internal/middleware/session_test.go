@@ -178,7 +178,6 @@ func TestSessionJWKSRefreshHonorsRequestDeadline(t *testing.T) {
 	var calls atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if calls.Add(1) > 1 {
-			// A key rotation refresh that hangs until the test ends or 2s pass.
 			select {
 			case <-release:
 			case <-time.After(2 * time.Second):
@@ -187,7 +186,7 @@ func TestSessionJWKSRefreshHonorsRequestDeadline(t *testing.T) {
 		json.NewEncoder(w).Encode(map[string]any{"keys": []any{map[string]any{"kty": "EC", "crv": "P-256", "kid": "old", "alg": "ES256", "use": "sig", "x": encode(private.X.FillBytes(make([]byte, 32))), "y": encode(private.Y.FillBytes(make([]byte, 32)))}}})
 	}))
 	defer server.Close()
-	defer close(release) // Runs first, so Close does not wait for the hung refresh.
+	defer close(release)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	keys, err := keyfunc.NewDefaultCtx(ctx, []string{server.URL + "/auth/v1/.well-known/jwks.json"})
@@ -203,7 +202,6 @@ func TestSessionJWKSRefreshHonorsRequestDeadline(t *testing.T) {
 	r := gin.New()
 	r.Use(Timeout(), Session(cookieKey, false, server.URL+"/auth/v1", keys.KeyfuncCtx, func() bool { return true }))
 	r.GET("/v0/me", func(c *gin.Context) { c.Status(204) })
-	// An earlier parent deadline stands in for the fixed 10s request timeout.
 	reqCtx, reqCancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer reqCancel()
 	req := httptest.NewRequest("GET", "/v0/me", nil).WithContext(reqCtx)

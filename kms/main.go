@@ -26,7 +26,6 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	// Fail at startup on a bad KEK, not on the first request.
 	keyring, err := kek.New(c.KEK)
 	if err != nil {
 		log.Fatal(err)
@@ -69,8 +68,6 @@ func main() {
 		}
 	}()
 	<-ctx.Done()
-	// s6 stops the collector 10 s after SIGTERM, so finish within 9 s:
-	// stop HTTP within 6 s, close what is left, then send the buffered logs.
 	deadline, cancel := context.WithTimeout(context.Background(), 9*time.Second)
 	defer cancel()
 	stopCtx, stopCancel := context.WithTimeout(deadline, 6*time.Second)

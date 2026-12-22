@@ -1,4 +1,3 @@
-// Package router registers every HTTP route and the shared middleware chain.
 package router
 
 import (
@@ -21,7 +20,6 @@ import (
 	"gorm.io/gorm"
 )
 
-// Deps holds what the routes need. Session authenticates a request before its handler runs.
 type Deps struct {
 	DB        *gorm.DB
 	Logger    *slog.Logger
@@ -30,14 +28,11 @@ type Deps struct {
 	Session   gin.HandlerFunc
 }
 
-// New builds the engine.
 func New(d Deps) *gin.Engine {
 	router := gin.New()
-	// No proxy is trusted, so ClientIP is the TCP peer. A nil list cannot fail.
 	if err := router.SetTrustedProxies(nil); err != nil {
 		panic(err)
 	}
-	// Registered before the middleware so probes add no spans, metrics, or logs.
 	router.GET("/health", health.Get)
 	router.Use(
 		middleware.Telemetry(otel.GetTracerProvider(), otel.GetMeterProvider()),
@@ -55,7 +50,6 @@ func New(d Deps) *gin.Engine {
 	invitations := invitation.Store{DB: d.DB, WebAppURL: d.WebAppURL}
 	secrets := secret.Store{DB: d.DB, KMS: d.KMS}
 
-	// CORS answers every preflight, so routes need no OPTIONS handler.
 	v0 := router.Group("/v0", d.Session)
 	v0.GET("/me", me.Get(profiles))
 	v0.PATCH("/me", me.Patch(profiles))

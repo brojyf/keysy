@@ -90,7 +90,6 @@ func main() {
 	defer cancel()
 	_ = server.Shutdown(shutdownCtx)
 	if relayDone != nil {
-		// A canceled batch rolls back, so its rows stay in the outbox.
 		<-relayDone
 	}
 	_ = stopTelemetry(shutdownCtx)

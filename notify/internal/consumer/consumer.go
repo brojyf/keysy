@@ -1,4 +1,3 @@
-// Package consumer consumes email requests from Kafka and sends them through Resend.
 package consumer
 
 import (
@@ -11,7 +10,6 @@ import (
 	"github.com/twmb/franz-go/pkg/kgo"
 )
 
-// MaxAge limits message age because Resend keeps idempotency keys for 24 hours; older messages could send duplicates.
 const MaxAge = 24 * time.Hour
 
 type Sender interface {

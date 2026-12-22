@@ -1,7 +1,7 @@
 import { exitAnimationFinished } from './exit-animation'
 
 export function openDialog(dialog: HTMLDialogElement) {
-  // Safari shows a focus ring on the first button after a mouse click, so focus the dialog itself.
+  // https://bugs.webkit.org/show_bug.cgi?id=247416
   dialog.autofocus = true
   dialog.showModal()
 }

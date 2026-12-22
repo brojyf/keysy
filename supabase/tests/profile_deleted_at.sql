@@ -1,4 +1,3 @@
--- Run against a disposable database after applying migrations.
 begin;
 
 insert into auth.users (id, email) values

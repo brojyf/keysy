@@ -1,4 +1,3 @@
--- Run against a disposable database after applying migrations.
 begin;
 
 insert into auth.users (id, email) values
@@ -17,7 +16,6 @@ insert into public.members (org_id, user_id, role) values
   ('50000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000003', 'developer'),
   ('50000000-0000-0000-0000-000000000002', '40000000-0000-0000-0000-000000000004', 'owner');
 
--- Match the API role's access to these tables. Cascades need no member DELETE grant.
 create role org_delete_test nologin bypassrls;
 grant usage on schema public to org_delete_test;
 grant select, delete on public.orgs to org_delete_test;

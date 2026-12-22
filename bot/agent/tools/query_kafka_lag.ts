@@ -2,7 +2,6 @@ import { defineTool } from "eve/tools";
 import { z } from "zod";
 import { aivenCa } from "../lib/aiven_ca";
 
-// Aiven Kafka service keysy-kafka, SASL listener. The host and user are not secrets.
 const broker = "keysy-kafka-keysy.i.aivencloud.com:11980";
 const username = "keysy-bot";
 const consumers = [
@@ -55,7 +54,6 @@ How to read it:
           return new Map(offsets.find((t) => t.name === topic)?.partitions.map((p) => [p.partitionIndex, p.offset]) ?? []);
         };
 
-        // Commits before end offsets: the end offset only grows, so it is never below a commit read before it.
         const earliestOffsets = await readOffsets(ListOffsetTimestamps.EARLIEST);
         const commits = await admin.listConsumerGroupOffsets({ groups: [group] });
         const endOffsets = await readOffsets(ListOffsetTimestamps.LATEST);
@@ -72,7 +70,6 @@ How to read it:
           const earliestOffset = earliestOffsets.get(partition) ?? 0n;
           const endOffset = endOffsets.get(partition) ?? 0n;
           const committedOffset = committedOffsets.get(partition);
-          // The consumer starts at the earliest offset when it has no commit or its commit was deleted.
           const nextOffset =
             committedOffset === undefined || committedOffset < earliestOffset ? earliestOffset : committedOffset;
           return {
@@ -90,7 +87,6 @@ How to read it:
           totalLag: partitions.reduce((sum, p) => sum + p.lag, 0),
         };
       };
-      // One consumer's failure, such as a missing ACL or a timeout, must not hide the other's lag.
       const results = [];
       for (const consumer of consumers) {
         results.push(await readConsumer(consumer).catch((error: unknown) => ({ ...consumer, error: (error as Error).message })));

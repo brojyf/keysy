@@ -1,4 +1,3 @@
-// Package resend sends template emails through the Resend API.
 package resend
 
 import (
@@ -13,13 +12,11 @@ import (
 
 const BaseURL = "https://api.resend.com"
 
-// Email is the whole request body. The template supplies from and subject as defaults.
 type Email struct {
 	To       string   `json:"to"`
 	Template Template `json:"template"`
 }
 
-// Template ID is the template's ID or alias. Variables pass through unchanged.
 type Template struct {
 	ID        string          `json:"id"`
 	Variables json.RawMessage `json:"variables,omitempty"`
@@ -30,7 +27,6 @@ type Client struct {
 	HTTP            *http.Client
 }
 
-// Error is a response other than 2xx. Name is Resend's error name, empty when the body has none.
 type Error struct {
 	Status int
 	Name   string
@@ -38,8 +34,6 @@ type Error struct {
 
 func (e *Error) Error() string { return fmt.Sprintf("resend returned %d %s", e.Status, e.Name) }
 
-// Send posts one email. Resend returns the first response for a repeated
-// idempotency key within 24 hours instead of sending again.
 func (c Client) Send(ctx context.Context, idempotencyKey string, email Email) error {
 	body, err := json.Marshal(email)
 	if err != nil {
@@ -63,14 +57,10 @@ func (c Client) Send(ctx context.Context, idempotencyKey string, email Email) er
 	var failure struct {
 		Name string `json:"name"`
 	}
-	// A body that is not JSON still leaves the status to classify the error.
 	_ = json.NewDecoder(io.LimitReader(response.Body, 64<<10)).Decode(&failure)
 	return &Error{Status: response.StatusCode, Name: failure.Name}
 }
 
-// Retryable reports whether sending the same request again may succeed:
-// network errors, 5xx, the per-second rate limit, and a concurrent request with the same key.
-// Quota errors and other 4xx fail again until someone changes the account or the request.
 func Retryable(err error) bool {
 	var failure *Error
 	if !errors.As(err, &failure) {
@@ -87,7 +77,6 @@ func Retryable(err error) bool {
 	return false
 }
 
-// Reason names a failure for logs without the response message, which may contain the address.
 func Reason(err error) string {
 	var failure *Error
 	if !errors.As(err, &failure) {

@@ -56,7 +56,6 @@ async function renderSidebar(currentPath: string, { role = 'owner' as 'owner' | 
   await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
 }
 
-// Each visible row: indent, toggle state, name, link, and whether it is the current folder.
 function rows() {
   return [...container.querySelectorAll<HTMLElement>('.folder-row')].filter((row) => !row.closest('[inert]')).map((row) => {
     const toggle = row.querySelector('button')
@@ -186,9 +185,7 @@ function fire(target: EventTarget, type: string, options: Record<string, unknown
 
 test('a folder with subfolders has a heavier icon than a leaf folder', async () => {
   await renderSidebar('')
-  // lucide scales the stroke to its 24px view box; this is the stroke in screen pixels.
   const stroke = (name: string) => Number(link(name).querySelector('svg')!.getAttribute('stroke-width')) * 14 / 24
-  // The rail icons are 1.5px, so no folder icon is heavier than the navigation.
   expect(stroke('production')).toBeCloseTo(1.5)
   expect(stroke('analytics')).toBeCloseTo(1)
 })
@@ -250,14 +247,12 @@ test('clicking the open folder name again closes and opens it; other clicks do n
   expect(state()).toBe('true')
   await fire(link('production'), 'click', { metaKey: true })
   expect(state()).toBe('true')
-  // Another folder's name only navigates there.
   await fire(link('staging'), 'click')
   expect(container.querySelector('button[aria-label$=" staging"]')!.getAttribute('aria-expanded')).toBe('false')
 })
 
 test('each nested list draws its guide line under the tip of the parent chevron', async () => {
   await renderSidebar('production/shared')
-  // Parent padding (8 + 12 per level) plus half of the 14px chevron, where its tip points down.
   const guides = [...container.querySelectorAll<HTMLElement>('.folder-tree')].map((list) => list.style.getPropertyValue('--guide-left'))
   expect(guides).toEqual(['', '15px', '27px'])
 })

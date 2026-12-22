@@ -53,7 +53,6 @@ test('the public origin is the confirmed documentation domain', () => {
   expect(config.siteUrl).toBe('https://wiki.keysy.net');
 });
 
-// API and Auth publish one page per operation and model beside their overviews.
 const referencePage = /^(api|auth)\/(operations|models)\//;
 
 async function operationCount(spec: 'api' | 'auth', includeOptions = true) {
@@ -90,7 +89,6 @@ test('each Notify template page shows its own fields, variables, and email previ
     const email = await Bun.file(new URL(src.slice(1), output)).text();
     expect(email).toContain('https://keysy.net/email/keysy-logo.png');
     expect(email).not.toContain('{{{');
-    // A link would navigate the preview iframe away from the email.
     expect(email).not.toMatch(/<a\b[^>]*\bhref=/);
   }
 });
@@ -251,7 +249,6 @@ for (const [route, title] of routes) {
     expect(await matches(html, '#theme-toggle svg g')).toHaveLength(1);
     if (!['api', 'auth'].includes(route!)) {
       expect(await matches(html, '#content-area > header .h-5')).toHaveLength(1);
-      // The Audit and KMS tabs have one page each, so they have no previous or next page.
       if (!['audit/overview', 'kms/overview'].includes(route!)) {
         const [pagination] = await matches(html, '#content-area > nav');
         expect(pagination?.['aria-label']).toBe('Previous and next page');
@@ -352,9 +349,7 @@ test('API and Auth tabs render their OpenAPI contracts as the source of truth', 
   expect(auth).toContain('openapi/auth.yaml');
   expect(auth).toContain('Finish Google sign-in');
   expect(auth).toContain('It signs users in with Google');
-  // Each operation loads on its own page, so the overview stays small.
   for (const html of [api, auth]) expect(html.length).toBeLessThan(150_000);
-  // The OpenAPI files keep their security contract; the wiki hides the Authentication sections.
   expect(stylesheet).toMatch(/#sourcey #authentication \{\s*display: none;/);
 });
 
@@ -368,7 +363,6 @@ test('API and Auth sidebars show their general pages and list every endpoint by 
     const labels = [...sidebar.matchAll(/>([^<>]+)</g)].map((match) => match[1]!.trim()).filter(Boolean);
     const endpointLinks = (await matches(sidebar, 'a[href]')).map(({ href }) => href!).filter((href) => href.startsWith(`/${route}/operations/`));
     expect(labels.slice(0, 2 + generalEntries.length + firstEntries.length)).toEqual(['General', ...generalEntries, 'API endpoints', ...firstEntries]);
-    // Sourcey publishes OPTIONS pages but omits them from sidebar navigation.
     expect(labels.filter((entry) => entry.startsWith('/'))).toHaveLength(await operationCount(route, false));
     expect(labels).toContain('/health');
     expect(endpointLinks).toHaveLength(await operationCount(route, false));
@@ -376,7 +370,6 @@ test('API and Auth sidebars show their general pages and list every endpoint by 
     expect(await matches(sidebar, 'details.sourcey-nav-group[open]')).toHaveLength(0);
     expect(html).not.toContain('>Base URL<');
     const operation = await Bun.file(new URL(`.${endpointLinks[0]}.html`, output)).text();
-    // The method badge sits beside the path title; the introduction already names the base URL.
     expect(await matches(operation, '[data-sourcey-operation] > header .method-badge')).toHaveLength(1);
     expect(operation).not.toContain('sourcey-endpoint');
     expect(await matches(operation, '[data-sourcey-operation] > .operation-layout > .sourcey-operation-examples')).toHaveLength(1);
@@ -433,7 +426,6 @@ test('operation examples show the request and the success response only', async 
   expect(examples).toContain('Acme');
   expect(examples).not.toContain('INVALID_REQUEST');
   expect(stylesheet).toMatch(/#sourcey \.sourcey-operation-examples > \.code-group \+ \.code-group\s*\{\s*margin-top: 1rem;/);
-  // Response headers stay in the OpenAPI files; each error reads as one line.
   expect(stylesheet).toContain("#sourcey #responses .schema-expandable:has(.param-in),");
   expect(stylesheet).toContain("#sourcey #responses .param-item:is([id^='response-4'], [id^='response-5']) > .schema-expandable,");
 });
@@ -447,7 +439,6 @@ test('single-column operation pages read fields and responses before terminal ex
 });
 
 test('wide operation pages place the examples beside the description', () => {
-  // Sourcey's container is the operation itself, which its own queries cannot lay out, so #content-area hosts one.
   expect(stylesheet).toMatch(/#sourcey #content-area:has\(> \[data-sourcey-operation\]\) \{\s*container: keysy-operation \/ inline-size;/);
   expect(stylesheet).toMatch(/@media \(width >= 1280px\) \{\s*@container keysy-operation \(width > 55rem\) \{\s*#sourcey \[data-sourcey-operation\] \{\s*display: grid;\s*grid-template:\s*'header header'\s*'intro examples'\s*'details examples' 1fr \/ minmax\(0, 1fr\) 28rem;/);
   expect(stylesheet).toContain('#sourcey [data-sourcey-operation] > .operation-layout {\n      display: contents;');
@@ -526,7 +517,6 @@ test('design links to the dashboard and web Figma files', async () => {
 test('collapsible endpoint group labels look like links, and their chevrons turn with the animation', async () => {
   expect(stylesheet).toMatch(/#sourcey \.sourcey-nav-group > summary \.nav-group-label \{\s*color: rgb\(var\(--color-gray-700\)\);\s*font-weight: 400;/);
   expect(stylesheet).toMatch(/\.dark #sourcey \.sourcey-nav-group > summary \.nav-group-label \{\s*color: rgb\(var\(--color-gray-400\)\);/);
-  // Sourcey draws the desktop chevron with ::after inside #nav, and the drawer chevron with ::before.
   expect(stylesheet).toMatch(/#sourcey \.sourcey-nav-group\[open\]\[data-closing\] > summary::before,\s*#sourcey #nav \.sourcey-nav-group\[open\]\[data-closing\] > summary::after \{\s*transform: rotate\(-45deg\);/);
   expect(stylesheet).toMatch(/#sourcey \.sourcey-nav-group > summary::before,\s*#sourcey #nav \.sourcey-nav-group > summary::after \{\s*transition: transform var\(--keysy-spring-duration\) var\(--keysy-spring\);/);
   expect(stylesheet).not.toContain('::details-content');

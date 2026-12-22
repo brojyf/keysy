@@ -2,8 +2,6 @@ import './invite-member-dialog.css'
 
 export type InvitationRole = 'admin' | 'developer'
 
-// The Role radios of Invite member, Resend invitation, and Change invitation role.
-// Dialogs whose title already names the action keep the legend for screen readers only.
 export default function InvitationRoleField({ name, role, disabled = false, legendHidden = false, onChange }: {
   name: string
   role: InvitationRole

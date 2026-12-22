@@ -12,8 +12,6 @@ import (
 	"gorm.io/gorm"
 )
 
-// rejectPurgedAccount writes 401 when the profile row is gone. A purged account keeps
-// a valid access JWT until it expires, and the dashboard signs out only on 401.
 func rejectPurgedAccount(c *gin.Context, err error) bool {
 	if !errors.Is(err, gorm.ErrRecordNotFound) {
 		return false
@@ -42,14 +40,12 @@ type response struct {
 func Get(profiles Profiles) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		c.Header("Cache-Control", "no-store")
-		// This route takes no query parameters and no body.
 		if c.Request.URL.RawQuery != "" || c.Request.ContentLength != 0 || len(c.Request.TransferEncoding) != 0 {
 			middleware.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "Remove the query string and request body, then try again.")
 			return
 		}
 		result, err := profiles.Profile(c.Request.Context(), c.GetString("user_id"))
 		if c.Request.Context().Err() != nil {
-			// The timeout middleware owns the response.
 			return
 		}
 		if rejectPurgedAccount(c, err) {
@@ -63,7 +59,6 @@ func Get(profiles Profiles) gin.HandlerFunc {
 	}
 }
 
-// profileResponse builds the GET and PATCH /v0/me body, so both return the same shape.
 func profileResponse(c *gin.Context, p profile.Profile) response {
 	if p.PurgeAt != nil {
 		utc := p.PurgeAt.UTC()

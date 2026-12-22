@@ -1,5 +1,3 @@
-// Aiven project CA for the keysy project. A copy of deploy/aiven-ca.pem, because eve cannot import files outside bot/.
-// test/aiven_ca.test.ts fails when the two differ.
 export const aivenCa = `-----BEGIN CERTIFICATE-----
 MIIERDCCAqygAwIBAgIUbsRtB1zP7TkpcsCIgh0tRfwHfI8wDQYJKoZIhvcNAQEM
 BQAwOjE4MDYGA1UEAwwvYzZlMWFlMGItNTU4Yi00NWFmLTk1NGItODU0MDk4YTcx

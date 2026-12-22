@@ -18,16 +18,13 @@ const (
 )
 
 type fakeProducer struct {
-	err error
-	// failTopic fails only the records of this topic.
+	err       error
 	failTopic string
-	// failCalls fails every record of the first failCalls calls.
 	failCalls int
 	calls     int
 	published []*kgo.Record
 }
 
-// ProduceSync returns results in reverse order because franz-go returns them in completion order.
 func (p *fakeProducer) ProduceSync(_ context.Context, records ...*kgo.Record) kgo.ProduceResults {
 	p.calls++
 	results := make(kgo.ProduceResults, len(records))
@@ -134,7 +131,6 @@ func TestRelayPostgres(t *testing.T) {
 		}
 	})
 
-	// runUntilDrained runs the relay until the outbox is empty, then stops it.
 	runUntilDrained := func(t *testing.T, producer *fakeProducer) {
 		t.Helper()
 		runCtx, stop := context.WithCancel(ctx)

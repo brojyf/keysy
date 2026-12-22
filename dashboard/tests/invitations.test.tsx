@@ -118,7 +118,6 @@ test('Invitations lists pending and expired invitations by email', async () => {
   expect(emailHeader().getAttribute('aria-sort')).toBe('ascending')
 })
 
-// Figma People · Invitations › Invitations · Expiry tooltip: hovering or focusing a Pending badge shows the days left; Expired badges have no tooltip.
 test('Pending badges show when the invitation expires', async () => {
   await renderInvitations()
   const badges = [...container.querySelectorAll<HTMLElement>('.invitation-status')]
@@ -182,7 +181,6 @@ for (const role of ['owner', 'admin'] as const) {
       row.querySelector('button')?.getAttribute('aria-label'),
       [...row.querySelectorAll('[popover] button')].map((item) => item.textContent),
     ])
-    // Pending: Change role (Owner) / Resend / Cancel. Expired: Resend / Delete.
     expect(menus).toEqual(['casey', 'morgan', 'taylor'].map((name) => role === 'admin' && name === 'taylor'
       ? [undefined, []]
       : [`More actions for ${name}@acme.dev`, name === 'morgan'
@@ -252,8 +250,6 @@ async function enterInviteEmail(dialog: HTMLDialogElement, value: string) {
     input.dispatchEvent(new browser.Event('input', { bubbles: true }))
   })
 }
-// Safari ignores autocomplete="off" and offers the user's own addresses on type="email" fields.
-// WebKit turns off autocorrect and autocapitalize only for type="email", so a text field sets them itself.
 test('the invite email field is a text input without autocomplete, autocorrect, or autocapitalize', async () => {
   request.mockImplementation(() => Promise.resolve(Response.json(apiInvitations)))
   const dialog = await openInvite()
@@ -369,7 +365,6 @@ async function resend(email = 'morgan@acme.dev') {
   })
 }
 
-// Figma People · Invitations › Resend invitation: the Owner picks the role, then sends.
 async function confirmResend(role?: 'Admin' | 'Developer', button = 'Resend') {
   const dialog = container.querySelector<HTMLDialogElement>('dialog[open]')!
   if (role) {
@@ -410,7 +405,6 @@ test('cancelling the Resend dialog sends nothing', async () => {
   await confirmResend('Admin', 'Cancel')
   expect(posts()).toHaveLength(0)
   expect(container.querySelector('dialog[open]')).toBeNull()
-  // Reopening starts again from the invitation's role.
   await resend()
   const radios = [...container.querySelectorAll<HTMLInputElement>('dialog[open] input[type="radio"]')]
   expect(radios.map((radio) => radio.checked)).toEqual([false, true])
@@ -479,7 +473,6 @@ test('a resend for an email that is now a member shows the failure dialog', asyn
   expect(container.querySelector('dialog[open] h2')?.textContent).toBe("Couldn't resend invitation")
 })
 
-// Figma People · Invitations › Resent: a pending invitation is emailed again and a toast confirms it.
 function mockPendingResend(response: () => Promise<Response>) {
   request.mockImplementation((url: string, init?: RequestInit) => init?.method === 'POST'
     ? response()
@@ -524,7 +517,6 @@ test('a second resend replaces the toast', async () => {
   expect(toastText()).toBe('Invitation sent to taylor@acme.dev')
 })
 
-// Figma People · Invitations › Resend too soon: retrying cannot succeed, so the dialog has Close only.
 test('resending within 24 hours shows the API message without Retry or Request ID', async () => {
   mockPendingResend(() => Promise.resolve(Response.json(
     { error: { code: 'INVITATION_RESEND_TOO_SOON', message: 'This invitation was sent less than 24 hours ago. Try again later.' } },
@@ -554,7 +546,6 @@ test('resending an invitation that expired meanwhile refetches the list and show
   expect(request.mock.calls.filter(([url, init]) => url === 'https://api.keysy.net/v0/orgs/org-1/invitations' && !(init as RequestInit | undefined)?.method)).toHaveLength(2)
 })
 
-// The Owner may have made the invitation Admin, so the row the Admin sees is stale.
 test('a forbidden pending resend refetches the invitation list', async () => {
   mockPendingResend(() => Promise.resolve(Response.json(
     { error: { code: 'INVITATION_FORBIDDEN', message: 'You cannot resend this invitation.' } },
@@ -680,7 +671,6 @@ test('a resend failure from the previous organization is dropped after the page 
     : Promise.resolve(Response.json(apiInvitations)))
   await renderInvitations('admin')
   await resend()
-  // The router remounts organization pages when the organization ID changes.
   const other = { ...organization, id: 'org-2', role: 'admin' as const }
   await act(async () => root.render(
     <CurrentUserContext.Provider value={{ user, organizations: [other], organization: other, onSignedOut } as never}>
@@ -727,7 +717,6 @@ function mockInvitationChange(method: string, response: () => Promise<Response>)
     : Promise.resolve(Response.json(apiInvitations)))
 }
 
-// Figma People · Invitations › Change invitation role and Resend invitation: the title names the action, so the Role legend is only for screen readers.
 test('the Change role and Resend dialogs keep the Role legend for screen readers only', async () => {
   await renderInvitations('owner')
   await chooseMenuItem('taylor@acme.dev', 'Change role')
@@ -761,7 +750,6 @@ test('reopening Change role starts from the invitation role', async () => {
   expect([...container.querySelectorAll<HTMLInputElement>('dialog[open] input[type="radio"]')].map((radio) => radio.checked)).toEqual([true, false])
 })
 
-// The refetch after the change never finishes here, so only the PATCH response can show the new role.
 test('a changed role shows at once and reopening Change role starts from it', async () => {
   let listLoads = 0
   request.mockImplementation((_url: string, init?: RequestInit) => {
@@ -779,7 +767,6 @@ test('a changed role shows at once and reopening Change role starts from it', as
   expect(listLoads).toBe(2)
 })
 
-// Each dialog counts its openings from 1, so the keys must also name the dialog.
 test('reopening Change role after a Cancel invitation dialog leaves one Change role dialog', async () => {
   await renderInvitations('owner')
   await chooseMenuItem('taylor@acme.dev', 'Change role')
@@ -802,7 +789,6 @@ for (const kind of ['server', 'network'] as const) {
   })
 }
 
-// Figma People · Invitations › Cancel invitation (Pending) and Delete invitation (Expired).
 test('the Owner cancels a pending invitation after confirming', async () => {
   mockInvitationChange('DELETE', () => Promise.resolve(new Response(null, { status: 204 })))
   await renderInvitations('owner')
@@ -833,7 +819,6 @@ test('an Admin deletes an expired Developer invitation after confirming', async 
   expect(container.querySelector('dialog[open]')).toBeNull()
 })
 
-// The refetch after the delete never finishes here, so only the 204 can remove the row.
 test('a deleted invitation leaves the list before the refetch', async () => {
   let listLoads = 0
   request.mockImplementation((_url: string, init?: RequestInit) => {

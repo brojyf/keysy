@@ -1,5 +1,3 @@
--- Run as a superuser against a disposable database after applying migrations.
--- All fixtures and assertions are rolled back.
 begin;
 
 do $$
@@ -42,7 +40,6 @@ begin
 end;
 $$;
 
--- RLS must deny direct reads even when API roles have table privileges.
 grant select on public.outbox to anon, authenticated;
 
 set local role anon;
@@ -63,8 +60,6 @@ $$;
 
 reset role;
 
--- Like keysy_api, the api role has BYPASSRLS and the grant from the rollout note.
--- The Outbox Relay needs all four privileges: FOR UPDATE requires UPDATE.
 create role outbox_test_api nologin bypassrls;
 grant select, insert, update, delete on public.outbox to outbox_test_api;
 
@@ -83,7 +78,6 @@ $$;
 
 reset role;
 
--- Without UPDATE, the relay cannot lock rows.
 revoke update on public.outbox from outbox_test_api;
 
 set local role outbox_test_api;

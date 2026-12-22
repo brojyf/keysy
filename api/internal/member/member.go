@@ -33,7 +33,6 @@ func List(members Members) gin.HandlerFunc {
 			middleware.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "The members could not be loaded. Try again later.")
 			return
 		}
-		// The caller is always a member, so an empty list means the org is not visible.
 		if len(list) == 0 {
 			middleware.Error(c, http.StatusNotFound, "ORG_NOT_FOUND", "The organization was not found.")
 			return

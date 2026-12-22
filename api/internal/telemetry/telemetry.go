@@ -1,4 +1,3 @@
-// Package telemetry exports traces, metrics, and logs over OTLP/HTTP to the OpenTelemetry Collector.
 package telemetry
 
 import (
@@ -19,9 +18,6 @@ import (
 	semconv "go.opentelemetry.io/otel/semconv/v1.43.0"
 )
 
-// Start sets the global providers when OTEL_EXPORTER_OTLP_ENDPOINT is set; otherwise telemetry stays a no-op.
-// It sets no propagator, so incoming trace headers are ignored and outgoing requests carry none.
-// The returned function flushes and stops all exporters.
 func Start(ctx context.Context, serviceName string) (func(context.Context) error, error) {
 	if os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT") == "" {
 		return func(context.Context) error { return nil }, nil

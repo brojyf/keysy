@@ -38,7 +38,6 @@ func (h *Handler) refresh(c *gin.Context) {
 	}
 }
 
-// readRefreshToken returns an empty token when the cookie is missing or cannot be opened.
 func (h *Handler) readRefreshToken(r *http.Request) (string, error) {
 	cookies := r.CookiesNamed(h.cookieName(refreshCookieName))
 	if len(cookies) > 1 {

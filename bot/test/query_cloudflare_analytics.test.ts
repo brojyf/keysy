@@ -80,7 +80,6 @@ test("fails when the response has no data", async () => {
 });
 
 test("accepts only a count and a unit m, h, or d for since", () => {
-  // The tool input schema is a zod object at runtime, but eve types it as a generic schema.
   const schema = queryCloudflareAnalytics.inputSchema as unknown as {
     safeParse(input: unknown): { success: boolean; data?: unknown };
   };

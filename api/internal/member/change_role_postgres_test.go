@@ -107,7 +107,6 @@ func TestStoreChangeRolePostgres(t *testing.T) {
 		})
 	}
 
-	// The audit insert runs after the role update, so a failed insert must roll the update back.
 	t.Run("audit insert failure keeps the role", func(t *testing.T) {
 		reset(t)
 		if err := db.Exec("ALTER TABLE public.audit_events ADD CONSTRAINT reject_test_events CHECK (false) NOT VALID").Error; err != nil {
@@ -128,8 +127,6 @@ func TestStoreChangeRolePostgres(t *testing.T) {
 		assertAuditEvent(t, db, nil)
 	})
 
-	// The audit time comes from audit_events.occurred_at. It must be taken under the member lock, not at transaction start,
-	// or a request that waits for the lock gets an earlier time than the change that committed before it.
 	t.Run("audit time is taken after the member lock", func(t *testing.T) {
 		reset(t)
 		blocker := db.Begin()
@@ -162,8 +159,6 @@ func TestStoreChangeRolePostgres(t *testing.T) {
 		}
 	})
 
-	// startInOrder holds the target's profile row, which every request locks first,
-	// and starts each request only after the previous one waits for a lock, so they get the lock in this order.
 	startInOrder := func(t *testing.T, requests ...func()) {
 		t.Helper()
 		blocker := db.Begin()
@@ -214,7 +209,6 @@ func TestStoreChangeRolePostgres(t *testing.T) {
 			t.Fatalf("role %q", role)
 		}
 	})
-	// Remove reads the caller's role under FOR UPDATE, so it sees a demotion committed while it waits.
 	t.Run("admin demotion before member removal", func(t *testing.T) {
 		reset(t)
 		blocker := db.Begin()
@@ -243,8 +237,6 @@ func TestStoreChangeRolePostgres(t *testing.T) {
 			t.Fatalf("target role %q", role)
 		}
 	})
-	// Org deletion cascades to member rows in its own order, so role changes lock the org row before member rows.
-	// The org deletion queues for the owner's row first, then the role change queues behind the org deletion.
 	t.Run("org deletion and role change at the same time", func(t *testing.T) {
 		reset(t)
 		blocker := db.Begin()
@@ -273,7 +265,6 @@ func TestStoreChangeRolePostgres(t *testing.T) {
 	})
 }
 
-// waitForLockWaiters waits until want sessions wait for a lock, and rolls back blocker on failure.
 func waitForLockWaiters(t *testing.T, db, blocker *gorm.DB, want int) {
 	t.Helper()
 	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {

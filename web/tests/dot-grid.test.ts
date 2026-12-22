@@ -65,7 +65,6 @@ beforeEach(() => {
   Object.assign(browser.HTMLCanvasElement.prototype, { getContext(this: HTMLCanvasElement, contextType: string) {
     if (contextType !== "webgl2") return null;
     contextCalls++;
-    // A detached capability probe can succeed while the renderer fails.
     return !this.isConnected || contextAvailable ? gl : null;
   } });
   browser.HTMLCanvasElement.prototype.getBoundingClientRect = () => new browser.DOMRect(0, 0, 1000, 500);

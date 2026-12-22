@@ -16,7 +16,6 @@ import (
 	"gorm.io/gorm"
 )
 
-// User IDs sort in the same order as their names, because removals lock member rows in user_id order.
 const (
 	orgID      = "20000000-0000-0000-0000-000000000001"
 	otherOrgID = "20000000-0000-0000-0000-000000000002"
@@ -193,8 +192,6 @@ func TestStoreRemovePostgres(t *testing.T) {
 			}
 		})
 	}
-	// overlap holds the lock on lockedUserID's row, which every removal locks first,
-	// until all removals wait for it, so the removals always run at the same time.
 	overlap := func(t *testing.T, lockedUserID string, removals ...func() error) []error {
 		t.Helper()
 		blocker := db.Begin()
@@ -237,7 +234,6 @@ func TestStoreRemovePostgres(t *testing.T) {
 			t.Fatalf("results: %v, %v", results[0], results[1])
 		}
 	})
-	// Each request locks its caller's row and the other's row. Without one lock order, they can deadlock.
 	t.Run("owner and admin remove each other at the same time", func(t *testing.T) {
 		reset(t)
 		results := overlap(t, adminID,
@@ -247,7 +243,6 @@ func TestStoreRemovePostgres(t *testing.T) {
 		if results[0] != nil {
 			t.Fatalf("owner removes admin: %v", results[0])
 		}
-		// The admin's request is forbidden if it runs first, or finds no caller row if it runs second.
 		if !errors.Is(results[1], ErrRemoveForbidden) && !errors.Is(results[1], ErrOrgNotFound) {
 			t.Fatalf("admin removes owner: %v", results[1])
 		}
@@ -256,8 +251,6 @@ func TestStoreRemovePostgres(t *testing.T) {
 			t.Fatalf("remaining=%v err=%v", remaining, err)
 		}
 	})
-	// Org deletion cascades to member rows in its own order. Removal locks member rows in user_id order.
-	// The org deletion queues for the owner first, then the removal locks the developer and queues behind it.
 	t.Run("org deletion and member removal at the same time", func(t *testing.T) {
 		reset(t)
 		blocker := db.Begin()

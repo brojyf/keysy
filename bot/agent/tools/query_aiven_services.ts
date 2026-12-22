@@ -60,7 +60,6 @@ It does not show connections, locks, queries, or Kafka records.`,
     ]);
     if (serviceResult.status === "rejected") throw serviceResult.reason;
 
-    // Pick fields one by one: the service response also carries connection URIs and user credentials.
     const s = serviceResult.value.service;
     return {
       checkedAt: new Date().toISOString(),
@@ -89,8 +88,6 @@ It does not show connections, locks, queries, or Kafka records.`,
   },
 });
 
-// Aiven returns a Google Charts table: one row per sample, the first column is the time and the
-// other columns are nodes. The first row repeats the column headers.
 function summarizeNodes({ data }: AivenMetric) {
   const samples = data.rows.filter((row) => typeof row[0] === "string");
   return Object.fromEntries(
@@ -113,7 +110,6 @@ function summarizeNodes({ data }: AivenMetric) {
   );
 }
 
-// "Date(2026,11,2,22,50,30)" is a UTC time with a zero-based month.
 function toUtc(time: string) {
   const [year, month, day, hour, minute, second] = time.slice(5, -1).split(",").map(Number);
   return new Date(Date.UTC(year!, month!, day, hour, minute, second)).toISOString();

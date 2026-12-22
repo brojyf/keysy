@@ -72,7 +72,6 @@ func TestStoreCancelPostgres(t *testing.T) {
 	}
 	store := Store{DB: tx}
 
-	// Cases run in order: the error cases use rows that the later success cases delete.
 	for _, tc := range []struct {
 		name, callerID, orgID, invitationID string
 		wantErr                             error
@@ -106,8 +105,6 @@ func TestStoreCancelPostgres(t *testing.T) {
 	}
 }
 
-// An Admin cancels a Developer invitation while the Owner changes it to Admin and holds the row.
-// The cancel waits, then sees the Admin role and returns ErrForbidden without deleting the row.
 func TestStoreCancelDuringRoleChangePostgres(t *testing.T) {
 	db := pgtest.Open(t)
 	const (

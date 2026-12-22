@@ -9,8 +9,6 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// logoutTimeout bounds all upstream calls of one logout. A logout makes up to
-// three calls, so it must stay below the 20s server write timeout.
 const logoutTimeout = 15 * time.Second
 
 func (h *Handler) logout(c *gin.Context) {
@@ -48,7 +46,6 @@ func (h *Handler) logout(c *gin.Context) {
 		c.Status(http.StatusNoContent)
 	}
 
-	// Step 1: revoke the session with the access token.
 	if accessToken != "" {
 		status, err := h.revokeSession(ctx, accessToken)
 		rejected := status == http.StatusUnauthorized || status == http.StatusForbidden
@@ -60,17 +57,14 @@ func (h *Handler) logout(c *gin.Context) {
 			signedOut()
 			return
 		}
-		// Supabase rejected the access token. Refresh it and try again.
 	}
 
-	// Step 2: get a new access token with the refresh token.
 	if refreshToken == "" {
 		signedOut()
 		return
 	}
 	refreshed, status := h.refreshSession(ctx, refreshToken, c.Request.UserAgent())
 	if status == http.StatusBadRequest {
-		// Supabase rejected the refresh token, so the session has already ended.
 		signedOut()
 		return
 	}
@@ -79,9 +73,7 @@ func (h *Handler) logout(c *gin.Context) {
 		return
 	}
 
-	// Step 3: revoke the session with the new access token.
 	if status, err := h.revokeSession(ctx, refreshed.AccessToken); err != nil || status != http.StatusNoContent {
-		// The refresh rotated the tokens. Keep the new pair so the browser can try again.
 		h.setSessionCookies(c.Writer, refreshed)
 		unavailable()
 		return
@@ -89,7 +81,6 @@ func (h *Handler) logout(c *gin.Context) {
 	signedOut()
 }
 
-// revokeSession ends the Supabase session of the access token and returns the upstream status.
 func (h *Handler) revokeSession(ctx context.Context, accessToken string) (int, error) {
 	r, err := http.NewRequestWithContext(ctx, http.MethodPost, h.supabaseURL+"/auth/v1/logout?scope=local", nil)
 	if err != nil {

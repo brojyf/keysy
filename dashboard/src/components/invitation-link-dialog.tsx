@@ -35,7 +35,6 @@ export default function InvitationLinkDialog() {
       response = await apiFetch(`/v0/invitations/${encodeURIComponent(id)}`, { signal: current.signal })
     } catch (error) {
       if (!current.signal.aborted) {
-        // A failed session refresh is a server error, so keep its request ID.
         setFailure(error instanceof SaveRequestError
           ? { message: serverFailureMessage, requestId: error.requestId }
           : { message: "Couldn't reach Keysy. Check your connection and try again.", requestId: null })
@@ -57,7 +56,6 @@ export default function InvitationLinkDialog() {
         return
       }
     } catch {
-      // Invalid response bodies are server failures.
     }
     if (!current.signal.aborted) {
       setFailure({ message: serverFailureMessage, requestId: response.headers.get('X-Request-ID') })
@@ -80,7 +78,6 @@ export default function InvitationLinkDialog() {
     void closeDialog(dialog.current)
   }
 
-  // Browsers fire close in a later task, so the retry waits for it; an earlier result would be cleared.
   function closeLoadFailure() {
     setResult(null)
     if (!retrying.current) return

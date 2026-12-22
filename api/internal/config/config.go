@@ -14,8 +14,7 @@ type Config struct {
 	KMSInternalKey                                    string
 	CookieKey                                         []byte
 	LocalHTTP                                         bool
-	// Kafka is empty until KAFKA_BROKERS is set; then api runs the outbox relay.
-	Kafka Kafka
+	Kafka                                             Kafka
 }
 
 type Kafka struct {

@@ -2,7 +2,6 @@ import { defineTool } from "eve/tools";
 import { z } from "zod";
 import { withUtcTimes } from "../lib/utc_times";
 
-// Grafana Cloud stack earnestsalad2096. The user is the Loki instance ID, not a secret.
 const lokiQueryRangeUrl = "https://logs-prod-021.grafana.net/loki/api/v1/query_range";
 const lokiInstantQueryUrl = "https://logs-prod-021.grafana.net/loki/api/v1/query";
 const lokiUser = "1835088";
@@ -63,12 +62,10 @@ On a query error, read the message, fix the LogQL, and call the tool again.`,
       headers: { Authorization: `Basic ${btoa(`${lokiUser}:${token}`)}` },
       signal: ctx.abortSignal,
     });
-    // Loki returns errors as plain text, such as a LogQL parse error.
     if (!response.ok) {
       const message = (await response.text().catch(() => "")).trim();
       throw new Error(`Loki returned HTTP ${response.status}: ${message}`);
     }
-    // Drop data.stats: it is several KB of query engine statistics the model does not need.
     const { resultType, result } = ((await response.json()) as LokiResponse).data;
     return { resultType, result: withUtcTimes(resultType, result) };
   },

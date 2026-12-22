@@ -21,11 +21,9 @@ function saveWidth(width: number) {
   try {
     localStorage.setItem(storageKey, String(width))
   } catch {
-    // Storage can be unavailable.
   }
 }
 
-// A second-column sidebar with a draggable right edge. Until the first resize it keeps the shared --sidebar-width.
 export default function ResizableSidebar({ children }: { children: ReactNode }) {
   const sidebar = useRef<HTMLElement>(null)
   const [width, setWidth] = useState(readWidth)
@@ -47,7 +45,6 @@ export default function ResizableSidebar({ children }: { children: ReactNode }) 
   }
 
   return (
-    // The width overrides the variable, not `width`, so the narrow-screen rule can still set `width: auto`.
     <aside ref={sidebar} className="account-sidebar resizable-sidebar" style={width === null ? undefined : { '--sidebar-width': `${width}px` } as CSSProperties}>
       {children}
       <div
@@ -62,7 +59,6 @@ export default function ResizableSidebar({ children }: { children: ReactNode }) 
         onKeyDown={resizeWithKeys}
         onPointerDown={(event) => {
           if (event.button !== 0) return
-          // Without this, the drag selects the page text.
           event.preventDefault()
           event.currentTarget.setPointerCapture(event.pointerId)
         }}

@@ -1,5 +1,3 @@
-// Package deks serves the wrap and unwrap endpoints for api. DEKs, wrapped
-// DEKs, and AADs pass through in memory only; kms stores and logs none of them.
 package deks
 
 import (
@@ -20,26 +18,19 @@ import (
 )
 
 const (
-	// MaxItems caps the items in one request.
-	MaxItems = 1000
-	// MaxBodyBytes caps the request body. 1000 unwrap items are about 180 KB.
+	MaxItems     = 1000
 	MaxBodyBytes = 256 << 10
-	// UnwrapRate and UnwrapBurst limit unwrapped DEKs, not requests, per machine.
-	// UnwrapBurst must be at least MaxItems, or a full request could never pass.
-	UnwrapRate  = 100
-	UnwrapBurst = 2000
+	UnwrapRate   = 100
+	UnwrapBurst  = 2000
 )
 
 type Handler struct {
 	Keyring *kek.Keyring
-	// Limiter counts unwrapped DEKs. Wrap does not use it.
 	Limiter *rate.Limiter
 	Logger  *slog.Logger
-	// Key is the shared secret that api sends in X-Internal-Key.
-	Key string
+	Key     string
 }
 
-// encoding/json reads and writes []byte as standard base64.
 type wrapRequest struct {
 	Items []struct {
 		DEK []byte `json:"dek"`
@@ -67,8 +58,6 @@ type unwrappedItem struct {
 	Error *itemError `json:"error,omitempty"`
 }
 
-// RequireKey rejects a request without the internal key.
-// An empty Key rejects every request, so a wiring mistake cannot open the endpoints.
 func (h Handler) RequireKey(c *gin.Context) {
 	if h.Key == "" || subtle.ConstantTimeCompare([]byte(c.GetHeader("X-Internal-Key")), []byte(h.Key)) != 1 {
 		h.fail(c, http.StatusUnauthorized, "UNAUTHORIZED", "Use a valid internal key.")
@@ -77,8 +66,6 @@ func (h Handler) RequireKey(c *gin.Context) {
 	c.Next()
 }
 
-// Wrap seals every DEK with the KEK. Any invalid item fails the whole request,
-// because only a bug in api can send one.
 func (h Handler) Wrap(c *gin.Context) {
 	start := time.Now()
 	var request wrapRequest
@@ -98,9 +85,6 @@ func (h Handler) Wrap(c *gin.Context) {
 	respond(c, items)
 }
 
-// Unwrap opens every wrapped DEK. A malformed request fails as a whole; an item
-// that does not open fails alone with OPEN_FAILED, so one bad row does not hide
-// the others. The response never says why an item failed; the log does.
 func (h Handler) Unwrap(c *gin.Context) {
 	start := time.Now()
 	var request unwrapRequest
@@ -113,7 +97,6 @@ func (h Handler) Unwrap(c *gin.Context) {
 			return
 		}
 	}
-	// Check the limit after validation, so a rejected request spends no tokens.
 	now := time.Now()
 	if !h.Limiter.AllowN(now, len(request.Items)) {
 		missing := float64(len(request.Items)) - h.Limiter.TokensAt(now)
@@ -139,7 +122,6 @@ func (h Handler) Unwrap(c *gin.Context) {
 	}
 	attrs := []any{"request_id", requestID(c), "items", len(items), "failed", failed, "duration_ms", time.Since(start).Milliseconds()}
 	if failed > 0 {
-		// A failed open can mean a corrupt row or tampering.
 		h.Logger.WarnContext(c.Request.Context(), "kms unwrap", append(attrs, "first_error", firstErr)...)
 	} else {
 		h.Logger.InfoContext(c.Request.Context(), "kms unwrap", attrs...)
@@ -173,8 +155,6 @@ func (h Handler) checkCount(c *gin.Context, n int) bool {
 	return true
 }
 
-// fail logs the rejection and answers with the error. attrs must never hold a
-// DEK, a wrapped DEK, an AAD, or the internal key.
 func (h Handler) fail(c *gin.Context, status int, code, message string, attrs ...any) {
 	attrs = append([]any{"request_id", requestID(c), "path", c.FullPath(), "status", status, "reason", message}, attrs...)
 	h.Logger.WarnContext(c.Request.Context(), "kms request rejected", attrs...)

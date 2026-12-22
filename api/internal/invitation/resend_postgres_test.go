@@ -113,7 +113,6 @@ func TestStoreResendPostgres(t *testing.T) {
 				t.Fatal(err)
 			}
 			after := read(t, tc.invitationID)
-			// Only last_sent_at moves; the 7-day period, role, and inviter stay.
 			if !after.StartedAt.Equal(before.StartedAt) || after.Role != before.Role || after.InvitedByEmail != before.InvitedByEmail ||
 				time.Since(after.LastSentAt) > time.Minute {
 				t.Fatalf("before=%+v after=%+v", before, after)
@@ -176,7 +175,6 @@ func TestStoreResendPostgres(t *testing.T) {
 
 	t.Run("two resends at the same time", func(t *testing.T) {
 		reset(t, "")
-		// The blocker holds the invitation row, so both requests stop at the update, then run one after the other.
 		blocker := db.Begin()
 		if err := blocker.Exec(`SELECT 1 FROM public.invitations WHERE id = ? FOR UPDATE`, devInvite).Error; err != nil {
 			blocker.Rollback()
@@ -209,8 +207,6 @@ func TestStoreResendPostgres(t *testing.T) {
 
 	t.Run("role change during a resend", func(t *testing.T) {
 		reset(t, "")
-		// The Owner changes an admin invitation to developer while the admin resends it.
-		// The resend waits for the change and decides from the new role.
 		blocker := db.Begin()
 		if err := blocker.Exec(`UPDATE public.invitations SET role = 'developer' WHERE id = ?`, adminInv).Error; err != nil {
 			blocker.Rollback()

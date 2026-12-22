@@ -4,7 +4,6 @@ type ThemedImageProps = { src: string; darkSrc: string; alt: string };
 
 const escapeAttribute = (value: string) => value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 
-/** Sourcey's Figure rasterizes its source; this keeps an SVG as is. Sourcey's theme script swaps each source's srcset. */
 export const themedImage = defineComponent<ThemedImageProps, ThemedImageProps>({
   parseProps: ({ src, darkSrc, alt }) => {
     if (typeof src !== 'string' || typeof darkSrc !== 'string' || typeof alt !== 'string') {

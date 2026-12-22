@@ -1,4 +1,3 @@
-/* Centered in the window like dialogs. The side padding keeps a long toast inside the window. */
 .toast-region {
   position: fixed;
   right: 0;
@@ -15,14 +14,12 @@
   align-items: center;
   gap: 8px;
   padding: 12px 16px;
-  /* The save bar look. */
   border: 1px solid var(--color-line);
   border-radius: 12px;
   color: var(--color-text);
   background: var(--color-bg);
   box-shadow: var(--shadow-bar);
   font: var(--text-body--font-weight) var(--text-body)/var(--text-body--line-height) var(--font-sans);
-  /* A long email breaks anywhere instead of leaving the window. */
   overflow-wrap: anywhere;
   transition:
     opacity 200ms cubic-bezier(0.16, 1, 0.3, 1),

@@ -6,7 +6,6 @@ const spring = 'linear(0, 0.06, 0.186, 1)';
 type Listener = (event: Record<string, unknown>) => void;
 type Motion = { onfinish: null | (() => void); cancel: ReturnType<typeof mock> };
 
-// Run Sourcey's patched sidebar script against one collapsible endpoint group.
 function loadGroup({ open = false, reducedMotion = false, linearEasing = true, loaded = true } = {}) {
   let onSummaryClick: Listener = () => {};
   let onLoad = () => {};

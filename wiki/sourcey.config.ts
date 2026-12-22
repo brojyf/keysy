@@ -5,11 +5,8 @@ import { emailTemplatePreview } from './components/email-template-preview';
 import { themedImage } from './components/themed-image';
 import { tokenDark, tokenLight, writeWikiTheme } from './design-tokens';
 
-// Links to the Overview tab's Database schema page from a service tab's sidebar.
 const databaseSchemaLink = { page: 'database-schema', tab: '', label: 'Database schema' };
 
-// Lists each operation by its path, in spec order, from the `paths` block's fixed indentation.
-// Grouped specs get one collapsed group per tag; short specs stay flat. OPTIONS preflights are left out.
 function endpointNavigation(specPath: string, grouped: boolean, generalPages: PageNavigation[] = []) {
   const spec = readFileSync(new URL(specPath, import.meta.url), 'utf8');
   const tagGroups = new Map<string, { group: string; collapsed: boolean; pages: { operation: string; label: string }[] }>();

@@ -13,8 +13,6 @@ import (
 	"gorm.io/gorm"
 )
 
-// Accept locks the profile, org, invitation, and member in that order. This
-// matches account purge and org deletion and keeps the invitation locked until deletion.
 func (s Store) Accept(ctx context.Context, callerID, invitationID string) (org.Membership, error) {
 	var membership org.Membership
 	err := s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {

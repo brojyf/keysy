@@ -176,7 +176,6 @@ test("names a known cron command and returns only the number for an unknown one"
 });
 
 test("maps every pg_cron failure line to the failed status without its text", async () => {
-  // Formats from pg_cron.c: a bare "failed", a fixed reason, and the SQL error text.
   const messages = [
     "cron job 9 failed",
     "cron job 9 connection failed",

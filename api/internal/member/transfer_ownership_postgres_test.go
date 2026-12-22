@@ -134,8 +134,6 @@ func TestStoreTransferOwnershipPostgres(t *testing.T) {
 		})
 	}
 
-	// startInOrder holds the target's profile row, which every request locks first,
-	// and starts each request only after the previous one waits for a lock, so they get the lock in this order.
 	startInOrder := func(t *testing.T, requests ...func()) {
 		t.Helper()
 		blocker := db.Begin()
@@ -187,7 +185,6 @@ func TestStoreTransferOwnershipPostgres(t *testing.T) {
 			t.Fatalf("roles %v", got)
 		}
 	})
-	// The second transfer waits for the owner's row and then sees that the caller is an Admin.
 	t.Run("two transfers at the same time", func(t *testing.T) {
 		reset(t)
 		blocker := db.Begin()
@@ -213,7 +210,6 @@ func TestStoreTransferOwnershipPostgres(t *testing.T) {
 			t.Fatalf("roles %v", got)
 		}
 	})
-	// The org deletion queues for the owner's row first, then the transfer queues behind the org deletion on the org row.
 	t.Run("org deletion and transfer at the same time", func(t *testing.T) {
 		reset(t)
 		blocker := db.Begin()
@@ -240,8 +236,6 @@ func TestStoreTransferOwnershipPostgres(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
-	// The org deletion starts while the caller is the Owner and waits for the org row.
-	// The transfer shares the blocker's row lock, so it commits before the deletion continues.
 	t.Run("transfer before org deletion", func(t *testing.T) {
 		reset(t)
 		blocker := db.Begin()

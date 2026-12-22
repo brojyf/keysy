@@ -13,7 +13,6 @@ export default function SaveFailedDialog({ dialogRef, formRef, nameInputRef, req
   }
 
   return (
-    // Saving disables the submitter, so the dialog has no focus to restore; keep focus at the draft.
     <Dialog ref={dialogRef} title="Couldn't save changes" describedBy={descriptionId} alert cancelLabel="Close" onClose={() => nameInputRef.current?.focus()} action={<Button variant="primary" onClick={() => void retry()}>Retry</Button>}>
       <div className="save-failed-body">
         <p id={descriptionId}>Your unsaved change is still here. Try again in a moment.</p>

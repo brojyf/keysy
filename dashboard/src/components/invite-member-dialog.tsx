@@ -1,5 +1,3 @@
-// Figma People · Invitations: Invite member (Owner) and Invite member · Admin, with the errors in
-// Invite member · Email error, Invite member · Limit reached, and Invite member · Send failed.
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useEffect, useId, useRef, useState, type FormEvent, type Ref } from 'react'
@@ -53,11 +51,8 @@ export default function InviteMemberDialog({ ref, owner }: { ref: Ref<HTMLDialog
       }
       if (response.status === 404) void client.invalidateQueries({ queryKey: ['organizations', user.id], exact: true })
       if (response.status === 201) {
-        // A first load still running may have been read before this invitation, and invalidating
-        // without data reuses it; cancel it so the refetch reads the new invitation.
         await client.cancelQueries({ queryKey: ['invitations', user.id, organization.id] })
         void client.invalidateQueries({ queryKey: ['invitations', user.id, organization.id] })
-        // The user may have left the page while the request ran; refresh the cache but stay where they are.
         if (!mounted.current) return
         if (dialog) void closeDialog(dialog)
         void navigate({ to: organizationPath(organization.id, '/people/invitations') })
@@ -107,8 +102,7 @@ export default function InviteMemberDialog({ ref, owner }: { ref: Ref<HTMLDialog
             <input
               id={emailId}
               className="account-name"
-              // type="text": Safari ignores autocomplete="off" on type="email" and offers the user's own addresses.
-              // WebKit turns off autocorrect and autocapitalize only for type="email", so set them here.
+              // https://bugs.webkit.org/show_bug.cgi?id=176112
               type="text"
               inputMode="email"
               autoComplete="off"

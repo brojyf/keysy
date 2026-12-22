@@ -41,8 +41,6 @@ function confirmDeletion(url: string) {
   return Promise.resolve(new Response(null, { status: 204 }))
 }
 
-// Run the action in the same act that waits for its mocked requests. A separate act
-// ends before the request promises settle, so their state updates land outside act.
 async function settleOrganizationRequests(action?: () => void) {
   await act(async () => {
     action?.()

@@ -10,22 +10,17 @@ import (
 )
 
 const (
-	// MaxChanges matches the kms batch limit, so one save is one wrap request.
-	MaxChanges = 1000
-	// MaxBodyBytes fits one 64 KB value or many small ones.
-	MaxBodyBytes = 1 << 20
-	// MaxValueBytes is the plaintext limit of one value.
+	MaxChanges    = 1000
+	MaxBodyBytes  = 1 << 20
 	MaxValueBytes = 64 << 10
 	maxFolderPath = 512
 )
 
-// The database checks the same formats.
 var (
 	folderPattern = regexp.MustCompile(`^[a-z0-9_-]{1,64}(/[a-z0-9_-]{1,64})*$`)
 	keyPattern    = regexp.MustCompile(`^[A-Z_][A-Z0-9_]{0,63}$`)
 )
 
-// Change is one staged row. A change deletes the key, renames it to NewKey, sets its Value, or renames and sets.
 type Change struct {
 	Key    string  `json:"key"`
 	NewKey string  `json:"newKey"`
@@ -38,7 +33,6 @@ type SaveRequest struct {
 	Changes []Change `json:"changes"`
 }
 
-// requestError is a 400 or 413 response for a request the client must fix.
 type requestError struct {
 	status        int
 	code, message string
@@ -50,7 +44,6 @@ func invalid(message string) requestError {
 	return requestError{http.StatusBadRequest, "INVALID_REQUEST", message}
 }
 
-// readSaveRequest decodes and validates the body. It does not read the database.
 func readSaveRequest(r *http.Request, w http.ResponseWriter) (SaveRequest, error) {
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, MaxBodyBytes))
 	var tooLarge *http.MaxBytesError
@@ -102,8 +95,6 @@ func (request SaveRequest) validate() error {
 			newKeys[change.NewKey] = true
 		}
 	}
-	// A rename may take the name of a key that this request deletes, because deletes run first.
-	// Chains and swaps (A→B with B→C, or A↔B) are not supported.
 	for _, change := range request.Changes {
 		if newKeys[change.Key] && !change.Delete {
 			return invalid("Rename keys in separate saves when one rename uses another key's name.")

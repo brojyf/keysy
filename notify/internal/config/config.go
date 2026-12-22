@@ -1,4 +1,3 @@
-// Package config reads notify's settings from the environment.
 package config
 
 import (
@@ -13,7 +12,6 @@ type Config struct {
 	ResendAPIKey                              string
 }
 
-// Load fails when any setting is missing, so notify never runs half-configured.
 func Load() (Config, error) {
 	c := Config{
 		KafkaUsername: os.Getenv("NOTIFY_KAFKA_USERNAME"),

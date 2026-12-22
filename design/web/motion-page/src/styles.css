@@ -1,6 +1,5 @@
 @import "tailwindcss";
 
-/* Light theme tokens from design/tokens/README.md */
 @theme {
   --font-sans: "Geist", system-ui, sans-serif;
   --font-mono: "Geist Mono", ui-monospace, monospace;

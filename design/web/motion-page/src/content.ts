@@ -1,5 +1,3 @@
-// Copy from the landing page Figma frames. Product data is illustrative.
-
 export type SecretRow = { path: string; version: string; expires: string }
 
 export const productWindow = {
@@ -32,7 +30,6 @@ export const assistant = {
   results: ['2 secrets moved', '2 policies updated', 'Permissions verified'],
   link: 'View changes →',
   placeholder: 'Ask about your secrets',
-  // Where the two secrets were before the assistant moved them into production/shared.
   moves: [
     { from: 'production/payments/STRIPE_SECRET_KEY', to: 'production/shared/STRIPE_SECRET_KEY' },
     { from: 'production/email/RESEND_API_KEY', to: 'production/shared/RESEND_API_KEY' },
