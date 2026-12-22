@@ -1,6 +1,15 @@
 # Keysy CLI
 
-Go command-line tool built with Cobra. It has no commands yet; `keysy login` is next.
+Go command-line tool built with Cobra.
+
+| Command | Action |
+|---|---|
+| `keysy login` | Open the dashboard, ask for the code it shows, and store a token |
+| `keysy whoami` | Print the email address of the signed-in account |
+| `keysy logout` | Revoke the token and remove it from this device |
+
+A token expires after 30 days without use. A new login revokes the previous
+token on this device.
 
 ## Develop
 
@@ -10,6 +19,9 @@ go build -o /tmp/keysy .
 go test ./...
 go vet ./...
 ```
+
+To use other services, set `KEYSY_API_URL` and `KEYSY_DASHBOARD_URL`, such as
+`http://localhost:8081` and `http://localhost:5173`. Each API URL has its own token.
 
 ## Rules for commands
 
