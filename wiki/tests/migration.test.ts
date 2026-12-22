@@ -360,7 +360,7 @@ test('API and Auth tabs render their OpenAPI contracts as the source of truth', 
 
 test('API and Auth sidebars show their general pages and list every endpoint by path, with cURL samples only', async () => {
   for (const [route, label, generalEntries, firstEntries, groupCount] of [
-    ['api', 'API', ['Introduction', 'Database schema'], ['Account', 'GET', '/v0/me'], 7],
+    ['api', 'API', ['Introduction', 'Database schema'], ['Account', 'GET', '/v0/me'], 8],
     ['auth', 'Auth', ['Introduction'], ['GET', '/v0/auth/google'], 0],
   ] as const) {
     const html = await Bun.file(new URL(`${route}.html`, output)).text();
