@@ -19,9 +19,6 @@ begin
   assert email_event.event_id is not null, 'The database must generate event_id';
   assert email_event.created_at is not null, 'The database must set created_at';
 
-  insert into public.outbox (type, payload)
-  values ('email', '{"to": "grace@example.com", "template": {"id": "account-deleted", "variables": {"DISPLAY_NAME": "Grace"}}}');
-
   begin
     insert into public.outbox (type, payload) values ('audit', '{"action": "joined"}');
     raise exception 'The audit type must fail';
