@@ -33,28 +33,38 @@ func Read(secrets Reader) gin.HandlerFunc {
 		if ctx.Err() != nil {
 			return
 		}
-		switch {
-		case err == nil:
-			c.JSON(http.StatusOK, gin.H{"value": value})
-		case errors.Is(err, ErrOrgNotFound):
-			middleware.Error(c, http.StatusNotFound, "ORG_NOT_FOUND", "The organization was not found.")
-		case errors.Is(err, ErrForbidden):
-			middleware.Error(c, http.StatusForbidden, "SECRETS_FORBIDDEN", "Only the owner and admins can view secrets.")
-		case errors.Is(err, ErrSecretNotFound):
-			middleware.Error(c, http.StatusNotFound, "SECRET_NOT_FOUND", "The secret was not found.")
-		case errors.Is(err, ErrKMSUnavailable):
-			var rate *kms.RateLimitError
-			if errors.As(err, &rate) && rate.RetryAfter > 0 {
-				c.Header("Retry-After", strconv.Itoa(rate.RetryAfter))
-			}
-			slog.ErrorContext(ctx, "kms unwrap failed", "error", err)
-			middleware.Error(c, http.StatusServiceUnavailable, "SECRETS_UNAVAILABLE", "Secrets can't be loaded right now. Try again later.")
-		case errors.Is(err, errSecretOpen):
-			middleware.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "The secret could not be loaded. Try again later.")
-		default:
-			slog.ErrorContext(ctx, "secret read failed", "error", err)
-			middleware.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "The secret could not be loaded. Try again later.")
+		if err != nil {
+			readError(c, err)
+			return
 		}
+		c.JSON(http.StatusOK, gin.H{"value": value})
+	}
+}
+
+// readError writes the response for a failed Read or ReadFolder.
+func readError(c *gin.Context, err error) {
+	ctx := c.Request.Context()
+	switch {
+	case errors.Is(err, ErrOrgNotFound):
+		middleware.Error(c, http.StatusNotFound, "ORG_NOT_FOUND", "The organization was not found.")
+	case errors.Is(err, ErrForbidden):
+		middleware.Error(c, http.StatusForbidden, "SECRETS_FORBIDDEN", "Only the owner and admins can view secrets.")
+	case errors.Is(err, ErrSecretNotFound):
+		middleware.Error(c, http.StatusNotFound, "SECRET_NOT_FOUND", "The secret was not found.")
+	case errors.Is(err, ErrFolderNotFound):
+		middleware.Error(c, http.StatusNotFound, "FOLDER_NOT_FOUND", "The folder was not found or holds no secrets.")
+	case errors.Is(err, ErrKMSUnavailable):
+		var rate *kms.RateLimitError
+		if errors.As(err, &rate) && rate.RetryAfter > 0 {
+			c.Header("Retry-After", strconv.Itoa(rate.RetryAfter))
+		}
+		slog.ErrorContext(ctx, "kms unwrap failed", "error", err)
+		middleware.Error(c, http.StatusServiceUnavailable, "SECRETS_UNAVAILABLE", "Secrets can't be loaded right now. Try again later.")
+	case errors.Is(err, errSecretOpen):
+		middleware.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "The secret could not be loaded. Try again later.")
+	default:
+		slog.ErrorContext(ctx, "secret read failed", "error", err)
+		middleware.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "The secret could not be loaded. Try again later.")
 	}
 }
 
@@ -84,25 +94,48 @@ func (s Store) Read(ctx context.Context, requestID, callerID, orgID, folder, key
 	if r.ID == nil {
 		return "", ErrSecretNotFound
 	}
-	additionalData := aad(orgID, *r.ID)
-	deks, err := s.KMS.Unwrap(ctx, requestID, []kms.UnwrapItem{{WrappedDEK: r.WrappedDEK, AAD: additionalData}})
-	for _, dek := range deks {
-		defer clear(dek)
+	values, err := s.decrypt(ctx, requestID, orgID, []sealed{{*r.ID, r.ValueCiphertext, r.WrappedDEK}})
+	if err != nil {
+		return "", err
 	}
+	return values[0], nil
+}
+
+type sealed struct {
+	ID                          string
+	ValueCiphertext, WrappedDEK []byte
+}
+
+// decrypt returns every value in order, or an error. It sends one kms request for at most 1000 secrets.
+func (s Store) decrypt(ctx context.Context, requestID, orgID string, secrets []sealed) ([]string, error) {
+	items := make([]kms.UnwrapItem, len(secrets))
+	for i, secret := range secrets {
+		items[i] = kms.UnwrapItem{WrappedDEK: secret.WrappedDEK, AAD: aad(orgID, secret.ID)}
+	}
+	deks, err := s.KMS.Unwrap(ctx, requestID, items)
+	defer func() {
+		for _, dek := range deks {
+			clear(dek)
+		}
+	}()
 	if errors.Is(err, kms.ErrOpenFailed) {
-		slog.ErrorContext(ctx, "secret open failed", "secret_id", *r.ID)
-		return "", errSecretOpen
+		slog.ErrorContext(ctx, "secret open failed", "first_secret_id", secrets[0].ID, "count", len(secrets))
+		return nil, errSecretOpen
 	}
 	if err != nil {
-		return "", errors.Join(ErrKMSUnavailable, err)
+		return nil, errors.Join(ErrKMSUnavailable, err)
 	}
-	if len(deks) != 1 {
-		return "", errors.Join(ErrKMSUnavailable, errors.New("kms unwrap returned wrong item count"))
+	if len(deks) != len(secrets) {
+		return nil, errors.Join(ErrKMSUnavailable, errors.New("kms unwrap returned wrong item count"))
 	}
-	value, err := open(r.ValueCiphertext, deks[0], additionalData)
-	if err != nil {
-		slog.ErrorContext(ctx, "secret open failed", "secret_id", *r.ID)
-		return "", errSecretOpen
+	values := make([]string, len(secrets))
+	for i, secret := range secrets {
+		value, err := open(secret.ValueCiphertext, deks[i], items[i].AAD)
+		if err != nil {
+			slog.ErrorContext(ctx, "secret open failed", "secret_id", secret.ID)
+			return nil, errSecretOpen
+		}
+		values[i] = string(value)
 	}
-	return string(value), nil
+	return values, nil
 }

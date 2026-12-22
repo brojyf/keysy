@@ -62,11 +62,12 @@ test('search text counts code points like the API', () => {
 
  test('action filters use the current tokens and descriptions', () => {
   assert.equal(parseFilter('action:joined', now), 'invalid')
-  for (const [token, action] of [['added', 'member_joined'], ['secrets', 'secrets_updated']]) {
+  for (const [token, action] of [['added', 'member_joined'], ['secrets', 'secrets_updated'], ['secrets_read', 'secrets_read']]) {
     assert.deepEqual(parseFilter(`action:${token}`, now), { key: 'action', value: token })
     assert.equal(auditLogParams([{ key: 'action', value: token }], '', now).get('action'), action)
   }
-  assert.equal(searchSuggestions('action', now)[0].description, 'added, left, removed, role_changed, owner_transferred, secrets')
+  assert.equal(searchSuggestions('action', now)[0].description, 'added, left, removed, role_changed, owner_transferred, secrets, secrets_read')
   assert.equal(searchSuggestions('action:added', now)[0].description, 'Added member')
   assert.equal(searchSuggestions('action:secrets', now)[0].description, 'Updated secrets')
+  assert.equal(searchSuggestions('action:secrets_read', now)[0].description, 'Read secrets')
 })

@@ -32,7 +32,7 @@ func TestValidation(t *testing.T) {
 }
 
 func TestValidationAcceptsEveryAction(t *testing.T) {
-	for _, action := range []string{"member_joined", "member_left", "member_removed", "member_role_changed", "owner_transferred", "secrets_updated"} {
+	for _, action := range []string{"member_joined", "member_left", "member_removed", "member_role_changed", "owner_transferred", "secrets_read", "secrets_updated"} {
 		if _, message := validate(url.Values{"action": {action}}); message != "" {
 			t.Errorf("%s: %q", action, message)
 		}

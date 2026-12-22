@@ -24,6 +24,7 @@ test('the tooltip shows the full local time with the time zone', () => {
 test('actions and details follow Audit log', () => {
   const rows = [
     ['owner_transferred', {}, 'Transferred Owner role', ''],
+    ['secrets_read', {}, 'Read secrets', ''],
     ['member_removed', { role: 'developer' }, 'Removed member', 'Developer'],
     ['member_left', { role: 'admin' }, 'Left', 'Admin'],
     ['member_left', { role: 'developer', accountDeleted: true }, 'Left', 'Developer · Account deleted'],

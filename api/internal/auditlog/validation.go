@@ -55,7 +55,7 @@ func validate(values url.Values) (filters, string) {
 	}
 	if v := values.Get("action"); v != "" {
 		switch v {
-		case "member_joined", "member_left", "member_removed", "member_role_changed", "owner_transferred", "secrets_updated":
+		case "member_joined", "member_left", "member_removed", "member_role_changed", "owner_transferred", "secrets_read", "secrets_updated":
 		default:
 			return f, "Use a valid action."
 		}

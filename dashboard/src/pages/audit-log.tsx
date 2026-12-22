@@ -98,7 +98,7 @@ function AuditLogRow({ event, now }: { event: AuditEvent; now: Date }) {
       <td><span className="audit-log-time" tabIndex={0} data-tooltip={formatEventTimestamp(event.occurredAt)}>{formatEventTime(event.occurredAt, now)}</span></td>
       <td>{event.actorEmail}</td>
       <td>{secrets?.label ?? actionLabel(event.action)}</td>
-      <td className={event.action === 'secrets_updated' && event.target !== null ? 'audit-log-code' : undefined}>{event.target ?? '-'}</td>
+      <td className={event.action.startsWith('secrets_') && event.target !== null ? 'audit-log-code' : undefined}>{event.target ?? '-'}</td>
       <td>
         {expandable ? <>
           <div className="audit-log-summary">

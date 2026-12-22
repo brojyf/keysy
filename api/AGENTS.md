@@ -49,6 +49,8 @@ A save that changes something writes one `secrets_updated` audit event with the 
 One SELECT reads the caller role and secret row without a transaction or locks. One `POST /v0/unwrap` item uses AAD `org_id/secret_id`.
 Developers get 403 SECRETS_FORBIDDEN; missing membership gets 404 ORG_NOT_FOUND and a missing secret gets 404 SECRET_NOT_FOUND.
 KMS failures return 503 SECRETS_UNAVAILABLE, forwarding Retry-After on 429. OPEN_FAILED or GCM open failure returns 500 and logs only the secret ID.
+`GET /v0/orgs/{orgId}/secrets/values` returns all values of the folder in the `folder` query parameter, as `{"values": {"KEY": "value"}}`, with the same roles and KMS errors.
+It returns all values or none, from one snapshot. A folder without secrets gets 404 FOLDER_NOT_FOUND. Each read writes one `secrets_read` audit event first; if that fails, it returns no values. Single value reads are not audited.
 Never log values, keys, folder paths, DEKs, or wrapped DEKs. Reads are not audited yet.
 `DATABASE_URL` needs SELECT and UPDATE on `public.profiles`, plus SELECT and
 INSERT on `public.orgs` and `public.members`, UPDATE and DELETE on `public.orgs` and `public.members`, SELECT on `public.invitations`, SELECT and INSERT on `public.folders`, SELECT, INSERT, UPDATE, and DELETE on `public.secrets`, `public.cli_login_requests`, and `public.cli_tokens`, SELECT and INSERT on `public.audit_events`, and
@@ -65,7 +67,7 @@ all repository content. Keep `../openapi/api.yaml` in sync with implemented rout
 Missing orgs and non-members receive 404. A failed audit query returns 500 INTERNAL_ERROR. Never log audit filters.
 Writers insert events in the business transaction. Each event has an actor email, action, nullable target, and a JSON object for details.
 `member_removed`, `member_role_changed`, `owner_transferred`, and `member_joined` use the member's email as the target.
-`secrets_updated` uses the folder path. For `member_joined` the actor is the inviter. `mapDetails` keeps a fixed set of keys per action.
+`secrets_updated` and `secrets_read` use the folder path. For `member_joined` the actor is the inviter. `mapDetails` keeps a fixed set of keys per action.
 
 The outbox carries email payloads with `to` and a `template` object containing `id` and `variables`.
 The outbox relay (`internal/outbox`) runs only when `KAFKA_BROKERS` is set; then `KAFKA_USERNAME`,
