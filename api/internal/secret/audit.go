@@ -1,8 +1,7 @@
 package secret
 
 import (
-	"encoding/json"
-
+	"github.com/brojyf/keysy/api/internal/auditlog"
 	"gorm.io/gorm"
 )
 
@@ -20,20 +19,12 @@ type auditRenamed struct {
 	To   string `json:"to"`
 }
 
-// queueAuditEvent adds the event to the outbox in the save transaction. A save that changed nothing queues nothing.
-func queueAuditEvent(tx *gorm.DB, orgID, actorEmail, folder string, details auditDetails) error {
+// recordAuditEvent writes one event in the save transaction when the save changed a secret.
+func recordAuditEvent(tx *gorm.DB, orgID, actorEmail, folder string, details auditDetails) error {
 	if len(details.Added)+len(details.Changed)+len(details.Renamed)+len(details.Deleted) == 0 {
 		return nil
 	}
-	payload, err := json.Marshal(struct {
-		OrgID      string       `json:"org_id"`
-		Action     string       `json:"action"`
-		ActorEmail string       `json:"actor_email"`
-		Target     string       `json:"target"`
-		Details    auditDetails `json:"details"`
-	}{orgID, "secrets_updated", actorEmail, folder, details})
-	if err != nil {
-		return err
-	}
-	return tx.Exec("INSERT INTO public.outbox (type, payload) VALUES ('audit', CAST(? AS jsonb))", string(payload)).Error
+	return auditlog.Record(tx, auditlog.Event{
+		OrgID: orgID, Action: "secrets_updated", ActorEmail: actorEmail, Target: folder, Details: details,
+	})
 }

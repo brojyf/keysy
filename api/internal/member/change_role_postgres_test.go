@@ -3,6 +3,7 @@ package member
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -34,7 +35,7 @@ func TestStoreChangeRolePostgres(t *testing.T) {
 	}
 	reset := func(t *testing.T) {
 		t.Helper()
-		if err := db.Exec(`DELETE FROM public.outbox;
+		if err := db.Exec(`DELETE FROM public.audit_events;
 			DELETE FROM public.members WHERE org_id = '20000000-0000-0000-0000-000000000001';
 			UPDATE public.profiles SET deleted_at = NULL WHERE id <> '10000000-0000-0000-0000-000000000003';
 			INSERT INTO public.members (org_id, user_id, role) VALUES
@@ -95,45 +96,39 @@ func TestStoreChangeRolePostgres(t *testing.T) {
 			if role := roleOf(t, orgID, tc.target); role != wantRole {
 				t.Fatalf("stored role %q, want %q", role, wantRole)
 			}
-			var wantPayload map[string]any
+			var wantEvent map[string]any
 			if tc.want == nil && before != tc.role {
-				wantPayload = map[string]any{"org_id": tc.org, "action": "member_role_changed", "actor_email": "owner@example.com", "target": tc.changed.Email, "details": map[string]any{"role": tc.role}}
+				wantEvent = map[string]any{"org_id": tc.org, "action": "member_role_changed", "actor_email": "owner@example.com", "target": tc.changed.Email, "details": map[string]any{"role": tc.role}}
 			}
-			assertAuditOutbox(t, db, wantPayload)
+			assertAuditEvent(t, db, wantEvent)
 			if role := roleOf(t, otherOrgID, devID); role != "developer" {
 				t.Fatalf("other org role %q", role)
 			}
 		})
 	}
 
-	// The outbox insert runs after the role update, so a failed insert must roll the update back.
-	t.Run("outbox insert failure keeps the role", func(t *testing.T) {
+	// The audit insert runs after the role update, so a failed insert must roll the update back.
+	t.Run("audit insert failure keeps the role", func(t *testing.T) {
 		reset(t)
-		blocker := db.Begin()
-		if err := blocker.Exec("LOCK TABLE public.outbox IN EXCLUSIVE MODE").Error; err != nil {
-			blocker.Rollback()
+		if err := db.Exec("ALTER TABLE public.audit_events ADD CONSTRAINT reject_test_events CHECK (false) NOT VALID").Error; err != nil {
 			t.Fatal(err)
 		}
-		changeCtx, cancelChange := context.WithCancel(ctx)
-		var changeErr error
-		done := make(chan struct{})
-		go func() { defer close(done); _, changeErr = store.ChangeRole(changeCtx, ownerID, orgID, devID, "admin") }()
-		waitForLockWaiters(t, db, blocker, 1)
-		cancelChange()
-		<-done
-		if err := blocker.Rollback().Error; err != nil {
-			t.Fatal(err)
-		}
-		if changeErr == nil {
-			t.Fatal("change succeeded, want the outbox insert error")
+		t.Cleanup(func() {
+			if err := db.Exec("ALTER TABLE public.audit_events DROP CONSTRAINT reject_test_events").Error; err != nil {
+				t.Error(err)
+			}
+		})
+		_, err := store.ChangeRole(ctx, ownerID, orgID, devID, "admin")
+		if err == nil || !strings.Contains(err.Error(), "reject_test_events") {
+			t.Fatalf("change error = %v, want reject_test_events constraint violation", err)
 		}
 		if role := roleOf(t, orgID, devID); role != "developer" {
 			t.Fatalf("role %q", role)
 		}
-		assertAuditOutbox(t, db, nil)
+		assertAuditEvent(t, db, nil)
 	})
 
-	// The audit time comes from outbox.created_at. It must be taken under the member lock, not at transaction start,
+	// The audit time comes from audit_events.occurred_at. It must be taken under the member lock, not at transaction start,
 	// or a request that waits for the lock gets an earlier time than the change that committed before it.
 	t.Run("audit time is taken after the member lock", func(t *testing.T) {
 		reset(t)
@@ -158,12 +153,12 @@ func TestStoreChangeRolePostgres(t *testing.T) {
 		if changeErr != nil {
 			t.Fatal(changeErr)
 		}
-		var createdAt time.Time
-		if err := db.Raw("SELECT created_at FROM public.outbox").Scan(&createdAt).Error; err != nil {
+		var occurredAt time.Time
+		if err := db.Raw("SELECT occurred_at FROM public.audit_events").Scan(&occurredAt).Error; err != nil {
 			t.Fatal(err)
 		}
-		if createdAt.Before(released) {
-			t.Fatalf("audit time %v is before the lock release at %v", createdAt, released)
+		if occurredAt.Before(released) {
+			t.Fatalf("audit time %v is before the lock release at %v", occurredAt, released)
 		}
 	})
 
