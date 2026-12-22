@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/brojyf/keysy/api/internal/auditlog"
 	"github.com/brojyf/keysy/api/internal/middleware"
 	"github.com/brojyf/keysy/api/internal/org"
 	"github.com/gin-gonic/gin"
@@ -58,10 +59,10 @@ func (s Store) Accept(ctx context.Context, callerID, invitationID string) (org.M
 			return err
 		}
 		if inserted {
-			if err := tx.Exec(`INSERT INTO public.outbox (type, payload) VALUES ('audit', jsonb_build_object(
-				'org_id', CAST(? AS text), 'action', 'member_joined', 'actor_email', CAST(? AS text),
-				'target', CAST(? AS text), 'details', jsonb_build_object('role', CAST(? AS text))))`,
-				invitation.OrgID, invitation.InvitedByEmail, profile.Email, invitation.Role).Error; err != nil {
+			if err := auditlog.Record(tx, auditlog.Event{
+				OrgID: invitation.OrgID, Action: "member_joined", ActorEmail: invitation.InvitedByEmail,
+				Target: profile.Email, Details: map[string]string{"role": invitation.Role},
+			}); err != nil {
 				return err
 			}
 		}

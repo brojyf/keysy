@@ -83,30 +83,27 @@ func TestStoreListPostgres(t *testing.T) {
 	}
 }
 
-func assertAuditOutbox(t *testing.T, db *gorm.DB, want map[string]any) {
+func assertAuditEvent(t *testing.T, db *gorm.DB, want map[string]any) {
 	t.Helper()
-	var rows []struct {
-		Type    string
-		Payload []byte
-	}
-	if err := db.Raw(`SELECT type, payload FROM public.outbox`).Scan(&rows).Error; err != nil {
+	var rows []string
+	if err := db.Raw(`SELECT (to_jsonb(audit_events) - 'id' - 'occurred_at')::text FROM public.audit_events`).Scan(&rows).Error; err != nil {
 		t.Fatal(err)
 	}
 	if want == nil {
 		if len(rows) != 0 {
-			t.Fatalf("outbox=%v, want no rows", rows)
+			t.Fatalf("audit events=%v, want no rows", rows)
 		}
 		return
 	}
-	if len(rows) != 1 || rows[0].Type != "audit" {
-		t.Fatalf("outbox=%v, want one audit row", rows)
+	if len(rows) != 1 {
+		t.Fatalf("audit events=%v, want one row", rows)
 	}
-	var payload map[string]any
-	if err := json.Unmarshal(rows[0].Payload, &payload); err != nil {
+	var event map[string]any
+	if err := json.Unmarshal([]byte(rows[0]), &event); err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(payload, want) {
-		t.Fatalf("payload=%v, want %v", payload, want)
+	if !reflect.DeepEqual(event, want) {
+		t.Fatalf("event=%v, want %v", event, want)
 	}
 }
 
@@ -166,24 +163,24 @@ func TestStoreRemovePostgres(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			reset(t)
-			if err := db.Exec("DELETE FROM public.outbox").Error; err != nil {
+			if err := db.Exec("DELETE FROM public.audit_events").Error; err != nil {
 				t.Fatal(err)
 			}
 			if got := store.Remove(ctx, tc.caller, tc.org, tc.target); !errors.Is(got, tc.want) {
 				t.Fatalf("got %v, want %v", got, tc.want)
 			}
-			var wantPayload map[string]any
+			var wantEvent map[string]any
 			if tc.want == nil {
 				emails := map[string]string{ownerID: "owner@example.com", adminID: "admin@example.com", devID: "dev@example.com", deletingID: "deleting@example.com"}
 				roles := map[string]string{adminID: "admin", devID: "developer", deletingID: "developer"}
-				wantPayload = map[string]any{"org_id": tc.org, "action": "member_removed", "actor_email": emails[tc.caller], "target": emails[tc.target], "details": map[string]any{"role": roles[tc.target]}}
+				wantEvent = map[string]any{"org_id": tc.org, "action": "member_removed", "actor_email": emails[tc.caller], "target": emails[tc.target], "details": map[string]any{"role": roles[tc.target]}}
 			}
-			assertAuditOutbox(t, db, wantPayload)
+			assertAuditEvent(t, db, wantEvent)
 			if tc.want == nil {
 				if got := store.Remove(ctx, tc.caller, tc.org, tc.target); !errors.Is(got, ErrMemberNotFound) {
 					t.Fatalf("repeat: %v", got)
 				}
-				assertAuditOutbox(t, db, wantPayload)
+				assertAuditEvent(t, db, wantEvent)
 			} else if errors.Is(tc.want, ErrRemoveForbidden) {
 				var count int64
 				if err := db.Table("public.members").Where("org_id = ? AND user_id = ?", tc.org, tc.target).Count(&count).Error; err != nil || count != 1 {
@@ -348,19 +345,19 @@ func TestStoreLeavePostgres(t *testing.T) {
 		{"deleting caller", deletingID, orgID, ErrOrgNotFound, 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if err := db.Exec("DELETE FROM public.outbox").Error; err != nil {
+			if err := db.Exec("DELETE FROM public.audit_events").Error; err != nil {
 				t.Fatal(err)
 			}
 			if got := store.Leave(ctx, tc.caller, tc.org); !errors.Is(got, tc.want) {
 				t.Fatalf("got %v, want %v", got, tc.want)
 			}
-			var wantPayload map[string]any
+			var wantEvent map[string]any
 			if tc.want == nil {
 				emails := map[string]string{adminID: "admin@example.com", devID: "dev@example.com"}
 				roles := map[string]string{adminID: "admin", devID: "developer"}
-				wantPayload = map[string]any{"org_id": tc.org, "action": "member_left", "actor_email": emails[tc.caller], "details": map[string]any{"role": roles[tc.caller]}}
+				wantEvent = map[string]any{"org_id": tc.org, "action": "member_left", "actor_email": emails[tc.caller], "target": nil, "details": map[string]any{"role": roles[tc.caller]}}
 			}
-			assertAuditOutbox(t, db, wantPayload)
+			assertAuditEvent(t, db, wantEvent)
 			var count int64
 			if err := db.Table("public.members").Where("org_id = ? AND user_id = ?", tc.org, tc.caller).Count(&count).Error; err != nil || count != tc.remaining {
 				t.Fatalf("membership count=%d err=%v", count, err)

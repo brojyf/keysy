@@ -2,15 +2,12 @@ package org
 
 import (
 	"context"
-	"encoding/json"
-	"reflect"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/brojyf/keysy/api/internal/pgtest"
-	"gorm.io/gorm"
 )
 
 func TestStoreDeletePostgres(t *testing.T) {
@@ -31,7 +28,12 @@ func TestStoreDeletePostgres(t *testing.T) {
  ('10000000-0000-0000-0000-000000000002', 'admin@example.com'),
  ('10000000-0000-0000-0000-000000000003', 'developer@example.com'),
  ('10000000-0000-0000-0000-000000000004', 'stranger@example.com');
- INSERT INTO public.orgs (id, name) VALUES ('20000000-0000-0000-0000-000000000001', 'Acme');
+ INSERT INTO public.orgs (id, name) VALUES
+ ('20000000-0000-0000-0000-000000000001', 'Acme'),
+ ('20000000-0000-0000-0000-000000000002', 'Other');
+ INSERT INTO public.audit_events (org_id, action, actor_email, details) VALUES
+ ('20000000-0000-0000-0000-000000000001', 'member_joined', 'owner@example.com', '{}'),
+ ('20000000-0000-0000-0000-000000000002', 'member_joined', 'other@example.com', '{}');
  INSERT INTO public.members (org_id, user_id, role) VALUES
  ('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', 'owner'),
  ('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000002', 'admin'),
@@ -42,13 +44,26 @@ func TestStoreDeletePostgres(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	const orgID = "20000000-0000-0000-0000-000000000001"
-	clearAuditOutbox(t, db)
+	const otherOrgID = "20000000-0000-0000-0000-000000000002"
+	assertEvents := func(want int64) {
+		t.Helper()
+		for id, expected := range map[string]int64{orgID: want, otherOrgID: 1} {
+			var count int64
+			if err := db.Table("public.audit_events").Where("org_id = ?", id).Count(&count).Error; err != nil || count != expected {
+				t.Fatalf("org %s audit events=%d, want %d, err=%v", id, count, expected, err)
+			}
+		}
+		var count int64
+		if err := db.Table("public.outbox").Count(&count).Error; err != nil || count != 0 {
+			t.Fatalf("outbox rows=%d, want 0, err=%v", count, err)
+		}
+	}
 	for _, userID := range []string{admin, developer, stranger} {
 		if completed, err := store.Delete(ctx, userID, orgID); err != nil || completed {
 			t.Fatalf("unauthorized deletion: user=%s completed=%v err=%v", userID, completed, err)
 		}
 	}
-	assertAuditOutbox(t, db, nil)
+	assertEvents(1)
 	var count int64
 	if err := db.Table("public.orgs").Where("id = ?", orgID).Count(&count).Error; err != nil || count != 1 {
 		t.Fatalf("orgs=%d err=%v", count, err)
@@ -74,7 +89,7 @@ func TestStoreDeletePostgres(t *testing.T) {
 	if completed.Load() != 1 {
 		t.Fatalf("completed=%d, want 1", completed.Load())
 	}
-	assertAuditOutbox(t, db, map[string]any{"org_id": orgID, "action": "org_deleted"})
+	assertEvents(0)
 	for _, table := range []string{"public.orgs", "public.members"} {
 		column := "id"
 		if table == "public.members" {
@@ -84,51 +99,15 @@ func TestStoreDeletePostgres(t *testing.T) {
 			t.Fatalf("%s rows=%d err=%v", table, count, err)
 		}
 	}
-	clearAuditOutbox(t, db)
 	if ok, err := store.Delete(ctx, owner, orgID); err != nil || ok {
 		t.Fatalf("retry: completed=%v err=%v", ok, err)
 	}
-	assertAuditOutbox(t, db, nil)
+	assertEvents(0)
 
-	clearAuditOutbox(t, db)
 	if ok, err := store.Delete(ctx, owner, "20000000-0000-0000-0000-000000000003"); err != nil || ok {
 		t.Fatalf("missing org: completed=%v err=%v", ok, err)
 	}
-	assertAuditOutbox(t, db, nil)
-}
-
-func clearAuditOutbox(t *testing.T, db *gorm.DB) {
-	t.Helper()
-	if err := db.Exec("DELETE FROM public.outbox").Error; err != nil {
-		t.Fatal(err)
-	}
-}
-
-func assertAuditOutbox(t *testing.T, db *gorm.DB, want map[string]any) {
-	t.Helper()
-	var rows []struct {
-		Type    string
-		Payload []byte
-	}
-	if err := db.Raw(`SELECT type, payload FROM public.outbox`).Scan(&rows).Error; err != nil {
-		t.Fatal(err)
-	}
-	if want == nil {
-		if len(rows) != 0 {
-			t.Fatalf("outbox=%v, want no rows", rows)
-		}
-		return
-	}
-	if len(rows) != 1 || rows[0].Type != "audit" {
-		t.Fatalf("outbox=%v, want one audit row", rows)
-	}
-	var payload map[string]any
-	if err := json.Unmarshal(rows[0].Payload, &payload); err != nil {
-		t.Fatal(err)
-	}
-	if !reflect.DeepEqual(payload, want) {
-		t.Fatalf("payload=%v, want %v", payload, want)
-	}
+	assertEvents(0)
 }
 
 func TestStoreListPostgres(t *testing.T) {
