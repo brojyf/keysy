@@ -41,6 +41,7 @@ export default defineConfig({
   publicDir: './public',
   prettyUrls: 'strip',
   redirects: {
+    '/audit/overview': '/database-schema',
     '/notify/endpoints': '/notify/overview',
     '/notify/email-preview': '/notify/templates/invitation',
   },

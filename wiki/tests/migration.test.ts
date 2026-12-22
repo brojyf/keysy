@@ -100,6 +100,11 @@ test('Notify redirects its former endpoints and email preview pages', async () =
   expect(redirects).toContain('/notify/email-preview /notify/templates/invitation 301');
 });
 
+test('the former audit overview redirects to the database schema', async () => {
+  const redirects = await Bun.file(new URL('_redirects', output)).text();
+  expect(redirects).toContain('/audit/overview /database-schema 301');
+});
+
 test('the former Notify Markdown page links to all four template exports', async () => {
   const markdown = await Bun.file(new URL('notify/email-preview.md', output)).text();
   const links = [...markdown.matchAll(/\]\(([^)]+)\)/g)].map(([, href]) => href);
@@ -120,6 +125,7 @@ test('only documentation pages and declared HTML assets are published', async ()
   expect(files.filter((file) => !referencePage.test(file)).sort()).toEqual([
     ...routes.map(([route]) => `${route}.html`),
     'architecture/system-architecture.html', 'architecture/system-architecture-vertical.html', '404.html',
+    'audit/overview/index.html',
     'notify/endpoints/index.html', 'notify/email-preview/index.html',
     ...emailTemplates.map(([alias]) => `notify/email-templates/${alias}.html`),
   ].sort());
