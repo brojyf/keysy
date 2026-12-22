@@ -52,15 +52,19 @@ begin
     'Purging an account must delete its memberships';
   assert not exists (select from auth.sessions where user_id = '62000000-0000-0000-0000-000000000001'),
     'Purging an account must cascade to its sessions';
-  assert (select count(*) = 2 from public.outbox where type = 'audit'),
+  assert (select count(*) = 2 from public.audit_events),
     'Purging an account must write one audit event per removed membership';
   assert (
-    select jsonb_agg(payload order by payload ->> 'org_id') = '[
-      {"org_id": "61000000-0000-0000-0000-000000000001", "action": "member_left", "actor_email": "purged@example.com", "details": {"role": "developer", "account_deleted": true}},
-      {"org_id": "61000000-0000-0000-0000-000000000002", "action": "member_left", "actor_email": "purged@example.com", "details": {"role": "admin", "account_deleted": true}}
+    select jsonb_agg(jsonb_build_object(
+      'org_id', org_id, 'action', action, 'actor_email', actor_email,
+      'target', target, 'details', details) order by org_id) = '[
+      {"org_id": "61000000-0000-0000-0000-000000000001", "action": "member_left", "actor_email": "purged@example.com", "target": null, "details": {"role": "developer", "account_deleted": true}},
+      {"org_id": "61000000-0000-0000-0000-000000000002", "action": "member_left", "actor_email": "purged@example.com", "target": null, "details": {"role": "admin", "account_deleted": true}}
     ]'::jsonb
-    from public.outbox where type = 'audit'
-  ), 'Both orgs must receive the account deletion audit payload with the deleted user as actor';
+    from public.audit_events
+  ), 'Both orgs must receive the account deletion audit event';
+  assert not exists (select from public.outbox where type = 'audit'),
+    'Purging must not write audit events to the outbox';
 
   assert not exists (select from auth.users where id = '62000000-0000-0000-0000-000000000005'),
     'Purging must delete expired accounts without memberships';
@@ -109,8 +113,10 @@ select public.purge_deleted_accounts();
 
 do $$
 begin
-  assert (select count(*) = 2 from public.outbox where type = 'audit'),
+  assert (select count(*) = 2 from public.audit_events),
     'Running the purge again must not write duplicate audit events';
+  assert not exists (select from public.outbox where type = 'audit'),
+    'Running the purge again must not write audit events to the outbox';
   assert (select count(*) = 2 from public.outbox where type = 'email'),
     'Running the purge again must not write duplicate email events';
 end;

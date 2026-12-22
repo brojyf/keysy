@@ -61,12 +61,14 @@ func TestStoreAcceptPostgres(t *testing.T) {
 			if got != (org.Membership{}) || !errors.Is(err, tc.want) {
 				t.Fatalf("got %+v, %v", got, err)
 			}
-			var invitations, members, outbox int64
+			var invitations, members, events int64
 			tx.Raw(`SELECT count(*) FROM public.invitations`).Scan(&invitations)
 			tx.Raw(`SELECT count(*) FROM public.members`).Scan(&members)
-			tx.Raw(`SELECT count(*) FROM public.outbox`).Scan(&outbox)
-			if invitations != 4 || members != 1 || outbox != 0 {
-				t.Fatalf("invitations=%d members=%d outbox=%d", invitations, members, outbox)
+			if err := tx.Raw(`SELECT count(*) FROM public.audit_events`).Scan(&events).Error; err != nil {
+				t.Fatal(err)
+			}
+			if invitations != 4 || members != 1 || events != 0 {
+				t.Fatalf("invitations=%d members=%d events=%d", invitations, members, events)
 			}
 		})
 	}
@@ -87,23 +89,20 @@ func TestStoreAcceptPostgres(t *testing.T) {
 	if count != 0 {
 		t.Fatal("invitation remains")
 	}
-	var rows []struct {
-		Type    string
-		Payload []byte
-	}
-	if err := tx.Raw(`SELECT type,payload FROM public.outbox`).Scan(&rows).Error; err != nil {
+	var rows []string
+	if err := tx.Raw(`SELECT (to_jsonb(audit_events) - 'id' - 'occurred_at')::text FROM public.audit_events`).Scan(&rows).Error; err != nil {
 		t.Fatal(err)
 	}
-	var payload map[string]any
-	if len(rows) != 1 || rows[0].Type != "audit" {
-		t.Fatalf("outbox=%v", rows)
+	if len(rows) != 1 {
+		t.Fatalf("audit events=%v, want one row", rows)
 	}
-	if err := json.Unmarshal(rows[0].Payload, &payload); err != nil {
+	var event map[string]any
+	if err := json.Unmarshal([]byte(rows[0]), &event); err != nil {
 		t.Fatal(err)
 	}
 	want := map[string]any{"org_id": orgID, "action": "member_joined", "actor_email": "owner@example.com", "target": "Sam@example.com", "details": map[string]any{"role": "admin"}}
-	if !reflect.DeepEqual(payload, want) {
-		t.Fatalf("payload=%v", payload)
+	if !reflect.DeepEqual(event, want) {
+		t.Fatalf("event=%v, want %v", event, want)
 	}
 	if _, err := store.Accept(ctx, user, pending); !errors.Is(err, ErrInvitationNotFound) {
 		t.Fatalf("repeat: %v", err)
@@ -116,9 +115,11 @@ func TestStoreAcceptPostgres(t *testing.T) {
 	if count != 0 {
 		t.Fatal("existing member invitation remains")
 	}
-	tx.Raw(`SELECT count(*) FROM public.outbox`).Scan(&count)
-	if count != 1 {
-		t.Fatalf("outbox count=%d", count)
+	if err := tx.Raw(`SELECT count(*) FROM public.audit_events`).Scan(&count).Error; err != nil || count != 1 {
+		t.Fatalf("audit event count=%d err=%v", count, err)
+	}
+	if err := tx.Raw(`SELECT count(*) FROM public.outbox`).Scan(&count).Error; err != nil || count != 0 {
+		t.Fatalf("outbox count=%d err=%v", count, err)
 	}
 	tx.Raw(`SELECT role FROM public.members WHERE org_id=? AND user_id=?`, orgID, other).Scan(&role)
 	if role != "admin" {

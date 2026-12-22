@@ -237,7 +237,7 @@ func (s Store) Save(ctx context.Context, requestID, callerID, orgID string, requ
 			}
 		}
 		event.Deleted = deletes
-		return queueAuditEvent(tx, orgID, callers[0].Email, request.Folder, event)
+		return recordAuditEvent(tx, orgID, callers[0].Email, request.Folder, event)
 	})
 }
 

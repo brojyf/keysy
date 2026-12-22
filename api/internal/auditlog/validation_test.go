@@ -5,6 +5,9 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/google/uuid"
 )
 
 func TestValidation(t *testing.T) {
@@ -58,5 +61,19 @@ func TestCursorAndTextBounds(t *testing.T) {
 	}
 	if _, message := validate(url.Values{"q": {strings.Repeat("界", 512)}}); message != "" {
 		t.Fatalf("q: %s", message)
+	}
+}
+
+func TestCursorRoundTrip(t *testing.T) {
+	at := time.Date(2026, 1, 1, 1, 0, 0, 123, time.FixedZone("offset", 3600))
+	id := uuid.MustParse(testOrg)
+	value := encodeCursor(cursor{OccurredAt: at, ID: id})
+	want := base64.RawURLEncoding.EncodeToString([]byte("2026-01-01T00:00:00.000000123Z|" + testOrg))
+	if value != want {
+		t.Fatalf("encoded cursor=%q, want %q", value, want)
+	}
+	got, ok := decodeCursor(value)
+	if !ok || !got.OccurredAt.Equal(at) || got.OccurredAt.Location() != time.UTC || got.ID != id {
+		t.Fatalf("cursor=%+v ok=%v", got, ok)
 	}
 }

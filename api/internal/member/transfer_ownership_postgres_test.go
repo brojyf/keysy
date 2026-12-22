@@ -32,7 +32,7 @@ func TestStoreTransferOwnershipPostgres(t *testing.T) {
 	}
 	reset := func(t *testing.T) {
 		t.Helper()
-		if err := db.Exec(`DELETE FROM public.outbox;
+		if err := db.Exec(`DELETE FROM public.audit_events;
 			DELETE FROM public.members WHERE org_id = '20000000-0000-0000-0000-000000000001';
 			UPDATE public.profiles SET deleted_at = NULL WHERE id <> '10000000-0000-0000-0000-000000000003';
 			INSERT INTO public.members (org_id, user_id, role) VALUES
@@ -106,20 +106,20 @@ func TestStoreTransferOwnershipPostgres(t *testing.T) {
 			if !errors.Is(err, tc.want) {
 				t.Fatalf("got %v, want %v", err, tc.want)
 			}
-			var wantPayload map[string]any
+			var wantEvent map[string]any
 			if tc.want == nil {
 				emails := map[string]string{ownerID: "owner@example.com", adminID: "admin@example.com", devID: "dev@example.com"}
-				wantPayload = map[string]any{"org_id": tc.org, "action": "owner_transferred", "actor_email": emails[tc.caller], "target": emails[tc.target], "details": map[string]any{}}
+				wantEvent = map[string]any{"org_id": tc.org, "action": "owner_transferred", "actor_email": emails[tc.caller], "target": emails[tc.target], "details": map[string]any{}}
 			}
-			assertAuditOutbox(t, db, wantPayload)
+			assertAuditEvent(t, db, wantEvent)
 			if tc.want == nil {
-				if err := db.Exec("DELETE FROM public.outbox").Error; err != nil {
+				if err := db.Exec("DELETE FROM public.audit_events").Error; err != nil {
 					t.Fatal(err)
 				}
 				if err := store.TransferOwnership(ctx, tc.caller, tc.org, tc.target); !errors.Is(err, ErrTransferForbidden) {
 					t.Fatalf("repeat request: got %v, want %v", err, ErrTransferForbidden)
 				}
-				assertAuditOutbox(t, db, nil)
+				assertAuditEvent(t, db, nil)
 			}
 			want := tc.roles
 			if want == nil {
