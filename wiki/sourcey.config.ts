@@ -98,15 +98,6 @@ export default defineConfig({
         }),
       },
       {
-        tab: 'Audit',
-        slug: 'audit',
-        source: markdown({
-          root: './audit',
-          slugs: 'file',
-          groups: [{ group: 'General', pages: ['overview', { href: '/database-schema#audit-database', label: 'Database schema' }] }],
-        }),
-      },
-      {
         tab: 'KMS',
         slug: 'kms',
         source: markdown({

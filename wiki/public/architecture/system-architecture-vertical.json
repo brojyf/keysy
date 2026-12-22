@@ -152,38 +152,10 @@
       "id": "kafka",
       "type": "messagebus",
       "label": "Kafka",
-      "sublabel": "audit + email + DLQ",
+      "sublabel": "email + DLQ",
       "pos": [
         240,
         600
-      ],
-      "size": [
-        140,
-        60
-      ]
-    },
-    {
-      "id": "audit",
-      "type": "backend",
-      "label": "audit",
-      "sublabel": "consumer + read API",
-      "pos": [
-        240,
-        740
-      ],
-      "size": [
-        140,
-        60
-      ]
-    },
-    {
-      "id": "auditdb",
-      "type": "database",
-      "label": "PostgreSQL",
-      "sublabel": "audit",
-      "pos": [
-        240,
-        880
       ],
       "size": [
         140,
@@ -196,7 +168,7 @@
       "label": "notify",
       "sublabel": "Kafka consumer",
       "pos": [
-        40,
+        240,
         740
       ],
       "size": [
@@ -210,7 +182,7 @@
       "label": "Resend",
       "sublabel": "email API",
       "pos": [
-        40,
+        240,
         880
       ],
       "size": [
@@ -303,33 +275,12 @@
       "variant": "emphasis"
     },
     {
-      "id": "query-audit",
-      "from": "api",
-      "to": "audit",
-      "label": "query audit log",
-      "fromSide": "right",
-      "toSide": "right"
-    },
-    {
-      "id": "consume-audit",
-      "from": "kafka",
-      "to": "audit",
-      "label": "consume",
-      "variant": "dashed"
-    },
-    {
-      "id": "write-audit-log",
-      "from": "audit",
-      "to": "auditdb",
-      "label": "insert"
-    },
-    {
       "id": "consume-notify",
       "from": "kafka",
       "to": "notify",
       "label": "consume",
       "variant": "dashed",
-      "fromSide": "left",
+      "fromSide": "bottom",
       "toSide": "top"
     },
     {

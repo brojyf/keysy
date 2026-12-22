@@ -10,23 +10,19 @@ test('the implemented schema shows the diagram of the implemented tables', () =>
   for (const name of ['profiles', 'orgs', 'members', 'org_id', 'user_id', 'role', 'display_name', 'agent_auto_apply', 'deleted_at', 'auth.users.id',
     'invitations', 'started_at', 'last_sent_at', 'invited_by_email', 'invitation_window_started_at', 'invitation_window_sends',
     'outbox', 'event_id', 'type', 'payload', 'created_at',
+    'audit_events', 'occurred_at', 'action', 'actor_email', 'target', 'details',
     'folders', 'path', 'secrets', 'folder_id', 'key', 'value_ciphertext', 'wrapped_dek']) {
     for (const diagram of diagrams) expect(diagram).toContain(`>${name}</text>`);
   }
 });
 
-test('the audit database section shows the diagram of the audit tables', async () => {
-  expect(schema).toContain('## Audit database\n\n<ThemedImage src="/architecture/audit-schema.svg" darkSrc="/architecture/audit-schema-dark.svg" alt="Implemented audit database tables" />\n\n## ERD');
-  for (const name of ['audit-schema.svg', 'audit-schema-dark.svg']) {
-    const diagram = await Bun.file(new URL(`../public/architecture/${name}`, import.meta.url)).text();
-    for (const column of ['audit_events', 'event_id', 'org_id', 'occurred_at', 'action', 'details', 'actor_email', 'target', 'deleted_orgs']) {
-      expect(diagram).toContain(`>${column}</text>`);
+test('audit events show their nullable target', () => {
+  for (const diagram of diagrams) {
+    const auditEvents = diagram.slice(diagram.indexOf('>audit_events</text>'), diagram.indexOf('class="legend"'));
+    for (const column of ['id', 'org_id', 'occurred_at', 'action', 'actor_email', 'target', 'details']) {
+      expect(auditEvents).toContain(`>${column}</text>`);
     }
-    const auditEvents = diagram.slice(diagram.indexOf('>audit_events</text>'), diagram.indexOf('>deleted_orgs</text>'));
     expect(auditEvents).toMatch(/class="diamond hollow"[^\n]*\n<text class="column"[^>]*>target<\/text>\n<text class="type"[^>]*>text<\/text>/);
-    const deletedOrgs = diagram.slice(diagram.indexOf('>deleted_orgs</text>'), diagram.indexOf('class="legend"'));
-    expect(deletedOrgs).toContain('>org_id</text>');
-    expect(deletedOrgs).toContain('>uuid</text>');
   }
 });
 
@@ -50,4 +46,14 @@ test('the API functions state their schema once before the table', () => {
 
 test('the ERD section shows only the diagram', () => {
   expect(schema.slice(schema.indexOf('## ERD'))).toBe('## ERD\n\n<ThemedImage src="/architecture/erd.svg" darkSrc="/architecture/erd-dark.svg" alt="Entity relationship diagram" />\n');
+});
+
+test('architecture sources show email delivery without the audit service', async () => {
+  for (const name of ['system-architecture.json', 'system-architecture-vertical.json']) {
+    const source = await Bun.file(new URL(`../public/architecture/${name}`, import.meta.url)).json();
+    expect(source.components.map((node: { id: string }) => node.id)).not.toContain('audit');
+    expect(source.components.map((node: { id: string }) => node.id)).not.toContain('auditdb');
+    expect(source.components.find((node: { id: string }) => node.id === 'kafka').sublabel).toBe('email + DLQ');
+    expect(source.connections.some((edge: { from: string; to: string }) => ['audit', 'auditdb'].includes(edge.from) || ['audit', 'auditdb'].includes(edge.to))).toBe(false);
+  }
 });
