@@ -5,6 +5,7 @@ import (
 	"log/slog"
 
 	"github.com/brojyf/keysy/api/internal/auditlog"
+	"github.com/brojyf/keysy/api/internal/clilogin"
 	"github.com/brojyf/keysy/api/internal/health"
 	"github.com/brojyf/keysy/api/internal/inbox"
 	"github.com/brojyf/keysy/api/internal/invitation"
@@ -28,6 +29,15 @@ type Deps struct {
 	WebAppURL string
 	KMS       kms.Client
 	Session   gin.HandlerFunc
+	// CLICodeKey keys the hashes of CLI login codes.
+	CLICodeKey []byte
+}
+
+// cliRoutes are the only session routes that accept a CLI token.
+var cliRoutes = map[string]bool{
+	"GET /v0/me":           true,
+	"GET /v0/orgs":         true,
+	"DELETE /v0/cli/token": true,
 }
 
 // New builds the engine.
@@ -54,9 +64,15 @@ func New(d Deps) *gin.Engine {
 	members := member.Store{DB: d.DB}
 	invitations := invitation.Store{DB: d.DB, WebAppURL: d.WebAppURL}
 	secrets := secret.Store{DB: d.DB, KMS: d.KMS}
+	cliLogins := clilogin.Store{DB: d.DB, CodeKey: d.CLICodeKey}
+
+	// The CLI has no session yet when it exchanges its code.
+	router.POST("/v0/cli/token", clilogin.Exchange(cliLogins))
 
 	// CORS answers every preflight, so routes need no OPTIONS handler.
-	v0 := router.Group("/v0", d.Session)
+	v0 := router.Group("/v0", middleware.CLITokenOr(d.Session, cliLogins, cliRoutes))
+	v0.POST("/cli/authorize", clilogin.Authorize(cliLogins))
+	v0.DELETE("/cli/token", clilogin.SignOut(cliLogins))
 	v0.GET("/me", me.Get(profiles))
 	v0.PATCH("/me", me.Patch(profiles))
 	v0.DELETE("/me", me.Delete(profiles))

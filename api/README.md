@@ -71,12 +71,21 @@ returns `409 CURRENT_SESSION`; missing and other users' sessions return
 `404 SESSION_NOT_FOUND`. Access tokens of a revoked session stay valid until they expire.
 Both routes reject query strings and request bodies.
 
+`internal/clilogin` signs in the CLI. The CLI opens the dashboard with a PKCE S256 challenge. `POST /v0/cli/authorize` (web session) stores the
+challenge and returns a code such as `WDJB-MJHT`. `POST /v0/cli/token` (no session) takes `{codeVerifier, code, deviceName}`, deletes the login,
+and returns a static `keysy_cli_` token once. A code expires after 10 minutes, works once, and allows 5 wrong attempts.
+`DELETE /v0/cli/token` signs out the CLI that calls it.
+The database stores an HMAC of the code, keyed by a key derived from `OAUTH_COOKIE_KEY`, and a SHA-256 hash of the token. Never log codes, verifiers, or tokens.
+A request with an `Authorization` header is a CLI request; its cookies are ignored. The token expires after 30 days without use, and a deleted token
+stops working at once. `last_used_at` is written at most once per hour. `cliRoutes` in `internal/router/router.go` lists the only session routes
+that accept a CLI token; every other route returns `403 CLI_FORBIDDEN`. Add a route there only when the CLI needs it.
+
 ## Configuration
 
 Copy `.env.example` to ignored `.env.local` for Air. Direct runs require exported
 variables. `PORT` defaults to 8081. `DATABASE_URL` must be a PostgreSQL URL with
 permission to SELECT and UPDATE `public.profiles`, plus SELECT, INSERT, UPDATE, and DELETE on
-`public.orgs`, `public.members`, `public.invitations`, and `public.outbox`, plus SELECT and INSERT on
+`public.orgs`, `public.members`, `public.invitations`, `public.cli_login_requests`, `public.cli_tokens`, and `public.outbox`, plus SELECT and INSERT on
 `public.audit_events`. The role needs EXECUTE on
 `public.list_user_sessions(uuid)`, `public.revoke_user_session(uuid, uuid)`, and
 `public.revoke_all_user_sessions(uuid)`. Row locks (SELECT FOR UPDATE, FOR SHARE, and FOR KEY SHARE) require UPDATE on the locked table.

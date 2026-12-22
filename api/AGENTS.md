@@ -51,7 +51,7 @@ Developers get 403 SECRETS_FORBIDDEN; missing membership gets 404 ORG_NOT_FOUND 
 KMS failures return 503 SECRETS_UNAVAILABLE, forwarding Retry-After on 429. OPEN_FAILED or GCM open failure returns 500 and logs only the secret ID.
 Never log values, keys, folder paths, DEKs, or wrapped DEKs. Reads are not audited yet.
 `DATABASE_URL` needs SELECT and UPDATE on `public.profiles`, plus SELECT and
-INSERT on `public.orgs` and `public.members`, UPDATE and DELETE on `public.orgs` and `public.members`, SELECT on `public.invitations`, SELECT and INSERT on `public.folders`, SELECT, INSERT, UPDATE, and DELETE on `public.secrets`, SELECT and INSERT on `public.audit_events`, and
+INSERT on `public.orgs` and `public.members`, UPDATE and DELETE on `public.orgs` and `public.members`, SELECT on `public.invitations`, SELECT and INSERT on `public.folders`, SELECT, INSERT, UPDATE, and DELETE on `public.secrets`, `public.cli_login_requests`, and `public.cli_tokens`, SELECT and INSERT on `public.audit_events`, and
 EXECUTE on `public.list_user_sessions(uuid)` and
 `public.revoke_user_session(uuid, uuid)` and `public.revoke_all_user_sessions(uuid)`.
 The outbox relay needs SELECT, UPDATE, and DELETE on `public.outbox`; FOR UPDATE requires UPDATE.
@@ -75,6 +75,15 @@ In one transaction it locks up to 100 rows with FOR UPDATE SKIP LOCKED, publishe
 acknowledgment, and deletes the acknowledged ones. Each record goes to topic `keysy.<type>` with the payload as its value,
 `created_at` as its timestamp, the `event_id` in header `id`, and no key. Never log outbox payloads.
 
+`internal/clilogin` signs in the CLI. The CLI opens the dashboard with a PKCE S256 challenge. `POST /v0/cli/authorize` (web session) stores the
+challenge and returns a code such as `WDJB-MJHT`. `POST /v0/cli/token` (no session) takes `{codeVerifier, code, deviceName}`, deletes the login,
+and returns a static `keysy_cli_` token once. A code expires after 10 minutes, works once, and allows 5 wrong attempts.
+`DELETE /v0/cli/token` signs out the CLI that calls it.
+The database stores an HMAC of the code, keyed by a key derived from `OAUTH_COOKIE_KEY`, and a SHA-256 hash of the token. Never log codes, verifiers, or tokens.
+A request with an `Authorization` header is a CLI request; its cookies are ignored. The token expires after 30 days without use, and a deleted token
+stops working at once. `last_used_at` is written at most once per hour. `cliRoutes` in `internal/router/router.go` lists the only session routes
+that accept a CLI token; every other route returns `403 CLI_FORBIDDEN`. Add a route there only when the CLI needs it.
+
 Register every route in `internal/router/router.go`; `main.go` only starts the service.
 
 Run `gofmt -l .`, `go vet ./...`, `bash ../.github/scripts/test-api-postgres.sh`, and
@@ -89,7 +98,7 @@ Keep telemetry → recovery → requestid → log → timeout → CORS → sessi
 Telemetry spans and metrics follow the same rule as logs: method, route template,
 status, and request ID only. Set no OpenTelemetry propagator.
 Never log raw paths, queries, headers, cookies, bodies, or JWT errors. Trust no
-incoming request ID or proxy. Authenticate only sealed access cookies with the
-same key and full-name AAD as auth. Verify JWTs locally with cached JWKS and
+incoming request ID or proxy. Authenticate browsers only by sealed access cookies with the
+same key and full-name AAD as auth, and the CLI only by its token. Verify JWTs locally with cached JWKS and
 strict ES256, issuer, audience, and expiration checks. Sensitive responses use
 no-store. Use request contexts for GORM queries. Do not add session refresh logic.

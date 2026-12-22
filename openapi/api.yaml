@@ -18,6 +18,7 @@ tags:
   - name: Audit log
   - name: Invitations
   - name: Secrets
+  - name: CLI
   - name: Health
 paths:
   /v0/me:
@@ -25,6 +26,7 @@ paths:
       tags: [Account]
       security:
         - accessCookie: []
+        - cliToken: []
       operationId: getMe
       summary: Get the signed-in user
       description: Returns the signed-in user's profile.
@@ -284,6 +286,7 @@ paths:
       tags: [Orgs]
       security:
         - accessCookie: []
+        - cliToken: []
       operationId: listOrgs
       summary: List the signed-in user's orgs
       description: Returns all orgs the signed-in user belongs to. Accounts scheduled for deletion get an empty array. Sorted by name. There is no pagination.
@@ -1723,6 +1726,212 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /v0/cli/authorize:
+    post:
+      tags: [CLI]
+      security:
+        - accessCookie: []
+      operationId: authorizeCLI
+      summary: Authorize a CLI login
+      description: The dashboard calls this when the user selects Authorize. The user pastes the returned code in the terminal. The code expires after 10 minutes, works once, and allows 5 wrong attempts.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [codeChallenge]
+              properties:
+                codeChallenge:
+                  type: string
+                  pattern: '^[A-Za-z0-9_-]{43}$'
+                  description: The PKCE S256 challenge from the CLI.
+      responses:
+        '201':
+          description: The login is authorized.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Access-Control-Allow-Origin:
+              $ref: '#/components/headers/AllowOrigin'
+            Access-Control-Allow-Credentials:
+              $ref: '#/components/headers/AllowCredentials'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, expiresAt]
+                properties:
+                  code:
+                    type: string
+                    example: WDJB-MJHT
+                  expiresAt:
+                    type: string
+                    format: date-time
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: INVALID_ORIGIN, ACCOUNT_DELETING when the account is scheduled for deletion, or CLI_FORBIDDEN for a CLI token.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Access-Control-Allow-Origin:
+              $ref: '#/components/headers/AllowOrigin'
+            Access-Control-Allow-Credentials:
+              $ref: '#/components/headers/AllowCredentials'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: CLI_LOGIN_USED. This challenge was already authorized. Start a new login.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Access-Control-Allow-Origin:
+              $ref: '#/components/headers/AllowOrigin'
+            Access-Control-Allow-Credentials:
+              $ref: '#/components/headers/AllowCredentials'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '415':
+          description: UNSUPPORTED_MEDIA_TYPE. Send the request body as JSON.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Access-Control-Allow-Origin:
+              $ref: '#/components/headers/AllowOrigin'
+            Access-Control-Allow-Credentials:
+              $ref: '#/components/headers/AllowCredentials'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /v0/cli/token:
+    post:
+      tags: [CLI]
+      security: []
+      operationId: createCLIToken
+      summary: Exchange a code for a CLI token
+      description: The PKCE verifier and the code authenticate the CLI. The token is returned only once. It expires after 30 days without use.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [codeVerifier, code, deviceName]
+              properties:
+                codeVerifier:
+                  type: string
+                  pattern: '^[A-Za-z0-9._~-]{43,128}$'
+                code:
+                  type: string
+                  description: Case, spaces, and dashes are ignored.
+                deviceName:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                  description: Printable characters only.
+      responses:
+        '201':
+          description: The CLI is signed in.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token]
+                properties:
+                  token:
+                    type: string
+                    description: Starts with `keysy_cli_`.
+        '400':
+          description: INVALID_REQUEST, or CLI_CODE_WRONG when the code is wrong and can be tried again.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          $ref: '#/components/responses/InvalidOrigin'
+        '404':
+          description: CLI_LOGIN_NOT_FOUND. The login is not authorized, was used, has expired, or had 5 wrong codes. Start a new login.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '415':
+          description: UNSUPPORTED_MEDIA_TYPE. Send the request body as JSON.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    delete:
+      tags: [CLI]
+      security:
+        - cliToken: []
+      operationId: deleteCLIToken
+      summary: Sign out the CLI
+      description: Deletes the token that makes the request. It stops working at once. Send no query string or request body.
+      responses:
+        '204':
+          description: The CLI is signed out. The response body is empty.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/InvalidOrigin'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /health:
     get:
       tags: [Health]
@@ -1749,6 +1958,10 @@ components:
       in: cookie
       name: __Secure-keysy-access
       description: The encrypted access token cookie. On local HTTP its name is `keysy-access`.
+    cliToken:
+      type: http
+      scheme: bearer
+      description: A CLI token from `POST /v0/cli/token`. Other routes that do not list it return 403 CLI_FORBIDDEN.
   parameters:
     OrgId:
       name: orgId

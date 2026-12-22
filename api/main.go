@@ -12,6 +12,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/brojyf/keysy/api/internal/clilogin"
 	"github.com/brojyf/keysy/api/internal/config"
 	"github.com/brojyf/keysy/api/internal/jwks"
 	"github.com/brojyf/keysy/api/internal/kms"
@@ -66,11 +67,12 @@ func main() {
 	}
 	gin.SetMode(gin.ReleaseMode)
 	engine := router.New(router.Deps{
-		DB:        db,
-		Logger:    requestLogger,
-		WebAppURL: c.WebAppURL,
-		KMS:       kms.Client{URL: c.KMSURL, Key: c.KMSInternalKey},
-		Session:   middleware.Session(c.CookieKey, c.LocalHTTP, c.SupabaseURL+"/auth/v1", keys.KeyfuncCtx, keys.Available),
+		DB:         db,
+		Logger:     requestLogger,
+		WebAppURL:  c.WebAppURL,
+		KMS:        kms.Client{URL: c.KMSURL, Key: c.KMSInternalKey},
+		Session:    middleware.Session(c.CookieKey, c.LocalHTTP, c.SupabaseURL+"/auth/v1", keys.KeyfuncCtx, keys.Available),
+		CLICodeKey: clilogin.NewCodeKey(c.CookieKey),
 	})
 	server := &http.Server{Addr: ":" + c.Port, Handler: engine, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 20 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 << 10}
 	listener, err := net.Listen("tcp", server.Addr)

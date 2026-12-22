@@ -22,6 +22,7 @@ func newTestRouter(sessionCalls *int) *gin.Engine {
 
 func TestNewRegistersEveryRoute(t *testing.T) {
 	want := []string{
+		"DELETE /v0/cli/token",
 		"DELETE /v0/me",
 		"DELETE /v0/me/sessions/:sessionId",
 		"DELETE /v0/orgs/:orgId",
@@ -43,6 +44,8 @@ func TestNewRegistersEveryRoute(t *testing.T) {
 		"PATCH /v0/orgs/:orgId/invitations/:invitationId",
 		"PATCH /v0/orgs/:orgId/members/:userId",
 		"PATCH /v0/orgs/:orgId/secrets",
+		"POST /v0/cli/authorize",
+		"POST /v0/cli/token",
 		"POST /v0/invitations/:invitationId/accept",
 		"POST /v0/me/cancel-deletion",
 		"POST /v0/orgs",
@@ -83,6 +86,9 @@ func TestProtectedRoutesRunSession(t *testing.T) {
 	for _, route := range router.Routes() {
 		if route.Method == http.MethodOptions || !strings.HasPrefix(route.Path, "/v0/") {
 			continue
+		}
+		if route.Method == http.MethodPost && route.Path == "/v0/cli/token" {
+			continue // The PKCE verifier and the code authenticate this route.
 		}
 		t.Run(route.Method+" "+route.Path, func(t *testing.T) {
 			calls := 0
