@@ -1,10 +1,11 @@
-/*
-Copyright © 2026 NAME HERE <EMAIL ADDRESS>
-*/
 package main
 
-import "github.com/brojyf/keysy/cli/cmd"
+import (
+	"os"
+
+	"github.com/brojyf/keysy/cli/cmd"
+)
 
 func main() {
-	cmd.Execute()
+	os.Exit(cmd.Execute(os.Args[1:], os.Stdout, os.Stderr))
 }
