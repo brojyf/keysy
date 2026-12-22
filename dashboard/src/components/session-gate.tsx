@@ -95,10 +95,13 @@ function SessionGateContent({ children }: { children: ReactNode }) {
   const organization = organizationForPath(organizations, pathname, preferredOrganization)
   const organizationScoped = pathname === '/orgs' || pathname.startsWith('/orgs/')
   const signedOutPage = pathname === '/signin' || pathname === '/account-deleted'
+  // The CLI page shows its own sign-in when signed out, and has no app shell.
+  const cliPage = pathname === '/cli'
   let redirect: string | null = null
   // Legacy entries keep their query string and hash on the way to the organization page.
   let keepSuffix = false
-  if (user === null && !signedOutPage) redirect = '/signin'
+  if (cliPage) redirect = null
+  else if (user === null && !signedOutPage) redirect = '/signin'
   else if (user?.purgeAt) redirect = null
   else if (user && signedOutPage) redirect = preferredOrganization ? organizationPath(preferredOrganization.id, '/secrets') : '/account/organizations'
   else if (user && /^\/(secrets|services|people|audit-log|settings)(?:\/|$)/.test(pathname)) {
@@ -187,6 +190,7 @@ function SessionGateContent({ children }: { children: ReactNode }) {
         onSignedOut,
         onSignOutRequest: requestSignOut,
       }}>
+        {cliPage ? children : <>
         <div className="dashboard">
           <Topbar />
           <div className="dashboard-body">
@@ -204,6 +208,7 @@ function SessionGateContent({ children }: { children: ReactNode }) {
         </div>
         <InvitationLinkDialog />
         <SignOutDialog ref={signOutDialog} status={logoutStatus} onConfirm={logout} />
+        </>}
       </CurrentUserContext.Provider>
     )
   }

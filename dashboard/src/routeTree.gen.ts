@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AccountRouteImport } from './routes/account'
 import { Route as AccountDeletedRouteImport } from './routes/account-deleted'
 import { Route as AuditLogRouteImport } from './routes/audit-log'
+import { Route as CliRouteImport } from './routes/cli'
 import { Route as MembersRouteImport } from './routes/members'
 import { Route as PeopleRouteImport } from './routes/people'
 import { Route as SecretsRouteImport } from './routes/secrets'
@@ -50,6 +51,11 @@ const AccountDeletedRoute = AccountDeletedRouteImport.update({
 const AuditLogRoute = AuditLogRouteImport.update({
   id: '/audit-log',
   path: '/audit-log',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CliRoute = CliRouteImport.update({
+  id: '/cli',
+  path: '/cli',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MembersRoute = MembersRouteImport.update({
@@ -149,6 +155,7 @@ export interface FileRoutesByFullPath {
   '/account': typeof AccountRouteWithChildren
   '/account-deleted': typeof AccountDeletedRoute
   '/audit-log': typeof AuditLogRoute
+  '/cli': typeof CliRoute
   '/members': typeof MembersRoute
   '/people': typeof PeopleRoute
   '/secrets': typeof SecretsRoute
@@ -172,6 +179,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/account-deleted': typeof AccountDeletedRoute
   '/audit-log': typeof AuditLogRoute
+  '/cli': typeof CliRoute
   '/members': typeof MembersRoute
   '/people': typeof PeopleRoute
   '/secrets': typeof SecretsRoute
@@ -197,6 +205,7 @@ export interface FileRoutesById {
   '/account': typeof AccountRouteWithChildren
   '/account-deleted': typeof AccountDeletedRoute
   '/audit-log': typeof AuditLogRoute
+  '/cli': typeof CliRoute
   '/members': typeof MembersRoute
   '/people': typeof PeopleRoute
   '/secrets': typeof SecretsRoute
@@ -223,6 +232,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/account-deleted'
     | '/audit-log'
+    | '/cli'
     | '/members'
     | '/people'
     | '/secrets'
@@ -246,6 +256,7 @@ export interface FileRouteTypes {
     | '/'
     | '/account-deleted'
     | '/audit-log'
+    | '/cli'
     | '/members'
     | '/people'
     | '/secrets'
@@ -270,6 +281,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/account-deleted'
     | '/audit-log'
+    | '/cli'
     | '/members'
     | '/people'
     | '/secrets'
@@ -295,6 +307,7 @@ export interface RootRouteChildren {
   AccountRoute: typeof AccountRouteWithChildren
   AccountDeletedRoute: typeof AccountDeletedRoute
   AuditLogRoute: typeof AuditLogRoute
+  CliRoute: typeof CliRoute
   MembersRoute: typeof MembersRoute
   PeopleRoute: typeof PeopleRoute
   SecretsRoute: typeof SecretsRoute
@@ -339,6 +352,13 @@ declare module '@tanstack/react-router' {
       path: '/audit-log'
       fullPath: '/audit-log'
       preLoaderRoute: typeof AuditLogRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cli': {
+      id: '/cli'
+      path: '/cli'
+      fullPath: '/cli'
+      preLoaderRoute: typeof CliRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/members': {
@@ -501,6 +521,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountRoute: AccountRouteWithChildren,
   AccountDeletedRoute: AccountDeletedRoute,
   AuditLogRoute: AuditLogRoute,
+  CliRoute: CliRoute,
   MembersRoute: MembersRoute,
   PeopleRoute: PeopleRoute,
   SecretsRoute: SecretsRoute,

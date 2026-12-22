@@ -115,6 +115,22 @@
   font: var(--text-body--font-weight) var(--text-body)/var(--text-body--line-height) var(--font-sans);
 }
 
+.sign-in-copy code {
+  color: var(--color-text);
+  font-family: var(--font-mono);
+}
+
+.cli-login-code {
+  width: 100%;
+  padding: 16px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  color: var(--color-text);
+  background: var(--color-soft);
+  font: var(--text-display-code--font-weight) var(--text-display-code)/var(--text-display-code--line-height) var(--font-mono);
+  letter-spacing: var(--text-display-code--letter-spacing);
+}
+
 .account-deleted-card {
   padding-top: 36px;
 }
