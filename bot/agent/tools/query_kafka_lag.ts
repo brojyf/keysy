@@ -5,9 +5,8 @@ import { aivenCa } from "../lib/aiven_ca";
 // Aiven Kafka service keysy-kafka, SASL listener. The host and user are not secrets.
 const broker = "keysy-kafka-keysy.i.aivencloud.com:11980";
 const username = "keysy-bot";
-const consumers = [
-  { group: "notify", topic: "keysy.email" },
-];
+const group = "notify";
+const topic = "keysy.email";
 
 export default defineTool({
   description: `Get the consumer lag of keysy-notify on Kafka.
@@ -40,7 +39,7 @@ How to read it:
       timeout: 10_000,
     });
     try {
-      const readConsumer = async ({ group, topic }: (typeof consumers)[number]) => {
+      const readNotify = async () => {
         const metadata = await admin.metadata({ topics: [topic] });
         const partitionCount = metadata.topics.get(topic)?.partitionsCount ?? 0;
         const partitionIndexes = Array.from({ length: partitionCount }, (_, i) => i);
@@ -87,11 +86,8 @@ How to read it:
           totalLag: partitions.reduce((sum, p) => sum + p.lag, 0),
         };
       };
-      const results = [];
-      for (const consumer of consumers) {
-        results.push(await readConsumer(consumer).catch((error: unknown) => ({ ...consumer, error: (error as Error).message })));
-      }
-      return { checkedAt: new Date().toISOString(), consumers: results };
+      const result = await readNotify().catch((error: unknown) => ({ group, topic, error: (error as Error).message }));
+      return { checkedAt: new Date().toISOString(), consumers: [result] };
     } finally {
       await admin.close();
     }
