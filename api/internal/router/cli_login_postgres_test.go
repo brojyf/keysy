@@ -90,4 +90,28 @@ func TestCLILoginPostgres(t *testing.T) {
 
 	want(send("DELETE", "/v0/cli/token", "", result.Token, false), 204, "")
 	want(send("GET", "/v0/me", "", result.Token, false), 401, "UNAUTHENTICATED")
+
+	// The session list shows CLI tokens. A user can revoke only their own, and revoking works at once.
+	const other = "10000000-0000-0000-0000-000000000002"
+	const token, otherToken, idleToken = "20000000-0000-0000-0000-000000000001", "20000000-0000-0000-0000-000000000002", "20000000-0000-0000-0000-000000000003"
+	if err := db.Exec("INSERT INTO auth.users (id, email) VALUES (?, 'other@example.com')", other).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Exec(`INSERT INTO public.cli_tokens (id, user_id, token_hash, device_name, last_used_at) VALUES
+		(?, ?, sha256('keysy_cli_mine'), 'laptop', now()),
+		(?, ?, sha256('keysy_cli_other'), 'other laptop', now()),
+		(?, ?, sha256('keysy_cli_idle'), 'idle laptop', now() - interval '31 days')`,
+		token, user, otherToken, other, idleToken, user).Error; err != nil {
+		t.Fatal(err)
+	}
+	listed := send("GET", "/v0/me/sessions", "", "", true)
+	want(listed, 200, `"id":"`+token+`","client":"cli","device":"laptop"`)
+	if body := listed.Body.String(); strings.Contains(body, "other laptop") || strings.Contains(body, "idle laptop") {
+		t.Fatalf("unexpected sessions: %s", body)
+	}
+	want(send("GET", "/v0/me", "", "keysy_cli_mine", false), 200, user)
+	want(send("DELETE", "/v0/me/sessions/"+otherToken, "", "", true), 404, "SESSION_NOT_FOUND")
+	want(send("DELETE", "/v0/me/sessions/"+token, "", "", true), 204, "")
+	want(send("GET", "/v0/me", "", "keysy_cli_mine", false), 401, "UNAUTHENTICATED")
+	want(send("GET", "/v0/me", "", "keysy_cli_other", false), 200, other)
 }

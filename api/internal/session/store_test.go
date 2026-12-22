@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -36,18 +37,22 @@ func TestStoreList(t *testing.T) {
 	for _, scenario := range []string{"sessions", "empty", "database error"} {
 		t.Run(scenario, func(t *testing.T) {
 			store, mock := testStore(t)
-			query := mock.ExpectQuery(`SELECT id, coalesce(user_agent, '') AS user_agent, last_used_at
-		FROM public.list_user_sessions($1)`).WithArgs("user-123")
+			query := mock.ExpectQuery(`SELECT id, 'web' AS client, coalesce(user_agent, '') AS user_agent, '' AS device_name, last_used_at
+		FROM public.list_user_sessions($1)
+		UNION ALL
+		SELECT id, 'cli', '', device_name, last_used_at
+		FROM public.cli_tokens WHERE user_id = $2 AND last_used_at > now() - make_interval(days => $3)
+		ORDER BY last_used_at DESC`).WithArgs("user-123", "user-123", 30)
 			lastUsed := time.Date(2026, 11, 3, 12, 0, 0, 0, time.UTC)
 			want := []Session{}
 			failure := errors.New("database unavailable")
 			if scenario == "database error" {
 				query.WillReturnError(failure)
 			} else {
-				rows := sqlmock.NewRows([]string{"id", "user_agent", "last_used_at"})
+				rows := sqlmock.NewRows([]string{"id", "client", "user_agent", "device_name", "last_used_at"})
 				if scenario == "sessions" {
-					rows.AddRow("session-1", "Chrome", lastUsed).AddRow("session-2", "", lastUsed)
-					want = []Session{{ID: "session-1", UserAgent: "Chrome", LastUsedAt: lastUsed}, {ID: "session-2", LastUsedAt: lastUsed}}
+					rows.AddRow("session-1", "web", "Chrome", "", lastUsed).AddRow("session-2", "cli", "", "sam-laptop", lastUsed)
+					want = []Session{{ID: "session-1", Client: "web", UserAgent: "Chrome", LastUsedAt: lastUsed}, {ID: "session-2", Client: "cli", DeviceName: "sam-laptop", LastUsedAt: lastUsed}}
 				}
 				query.WillReturnRows(rows)
 			}
@@ -64,7 +69,7 @@ func TestStoreList(t *testing.T) {
 }
 
 func TestStoreRevoke(t *testing.T) {
-	for _, scenario := range []string{"revoked", "not found", "database error"} {
+	for _, scenario := range []string{"revoked", "CLI revoked", "not found", "database error", "CLI database error"} {
 		t.Run(scenario, func(t *testing.T) {
 			store, mock := testStore(t)
 			failure := errors.New("database unavailable")
@@ -74,12 +79,21 @@ func TestStoreRevoke(t *testing.T) {
 			} else {
 				query.WillReturnRows(sqlmock.NewRows([]string{"revoke_user_session"}).AddRow(scenario == "revoked"))
 			}
+			deleteToken := `DELETE FROM public.cli_tokens WHERE id = $1 AND user_id = $2`
+			switch scenario {
+			case "CLI revoked":
+				mock.ExpectExec(deleteToken).WithArgs("session-1", "user-123").WillReturnResult(sqlmock.NewResult(0, 1))
+			case "not found":
+				mock.ExpectExec(deleteToken).WithArgs("session-1", "user-123").WillReturnResult(sqlmock.NewResult(0, 0))
+			case "CLI database error":
+				mock.ExpectExec(deleteToken).WithArgs("session-1", "user-123").WillReturnError(failure)
+			}
 			revoked, err := store.Revoke(context.Background(), "user-123", "session-1")
-			if scenario == "database error" {
+			if strings.HasSuffix(scenario, "database error") {
 				if !errors.Is(err, failure) || revoked {
 					t.Fatalf("revoked=%v err=%v", revoked, err)
 				}
-			} else if err != nil || revoked != (scenario == "revoked") {
+			} else if err != nil || revoked != strings.HasSuffix(scenario, "revoked") {
 				t.Fatalf("revoked=%v err=%v", revoked, err)
 			}
 		})

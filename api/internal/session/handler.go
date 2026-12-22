@@ -40,10 +40,14 @@ func List(sessions Sessions) gin.HandlerFunc {
 		}
 		response := make([]sessionResponse, 0, len(found))
 		for _, s := range found {
+			device := s.DeviceName
+			if s.Client == "web" {
+				device = deviceName(s.UserAgent)
+			}
 			response = append(response, sessionResponse{
 				ID:         s.ID,
-				Client:     "web", // Only web sessions exist today.
-				Device:     deviceName(s.UserAgent),
+				Client:     s.Client,
+				Device:     device,
 				LastUsedAt: s.LastUsedAt.UTC().Format(time.RFC3339Nano),
 				Current:    s.ID == c.GetString("session_id"),
 			})

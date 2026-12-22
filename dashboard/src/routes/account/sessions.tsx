@@ -12,7 +12,7 @@ import { openDialog } from '../../lib/dialog-controls'
 import { formatLastUsed } from '../../lib/session-last-used'
 import { sessionQueryOptions, type AccountSession } from '../../lib/session-queries'
 
-const clientLabels = { web: 'Web' }
+const clientLabels = { web: 'Web', cli: 'CLI' }
 
 function SessionsPage() {
   const { user, onSignedOut } = useCurrentUser()

@@ -323,6 +323,30 @@ test('Sessions lists API sessions newest first and marks the current one', async
   ])
 })
 
+test('Sessions lists CLI sessions and can revoke them', async () => {
+  let sessions = [apiSessions()[1], { id: 'cli-1', client: 'cli', device: 'sam-laptop', lastUsedAt: '2025-10-13T09:00:00Z', current: false }]
+  request.mockImplementation((_url: string, init: RequestInit = {}) => {
+    if (init.method !== 'DELETE') return Promise.resolve(Response.json(sessions))
+    sessions = sessions.slice(0, 1)
+    return Promise.resolve(new Response(null, { status: 204 }))
+  })
+  await renderSessions()
+  await search('cli')
+  expect(tableRows().map((row) => row.slice(0, 3))).toEqual([['CLI', 'sam-laptop', 'Oct 13, 2025']])
+  await act(() => container.querySelector<HTMLButtonElement>('tbody [popover] button')!.click())
+  expect(sessionsDialog().querySelector('p')?.textContent).toBe('sam-laptop will be signed out.')
+  await act(async () => button('Revoke', sessionsDialog()).click())
+  await settle()
+  expect(sessionRequests()).toContain('DELETE https://api.keysy.net/v0/me/sessions/cli-1')
+  expect(tableRows()).toEqual([['No sessions match “cli”']])
+})
+
+test('Sessions rejects an unknown client', async () => {
+  request.mockImplementation(() => Promise.resolve(Response.json([{ ...apiSessions()[0], client: 'other' }])))
+  await renderSessions()
+  expect(tableRows()).toEqual([['Could not load sessions. Refresh the page to try again.']])
+})
+
 test('the Last used header reverses the sessions', async () => {
   sessionsAPI()
   await renderSessions()

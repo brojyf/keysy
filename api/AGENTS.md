@@ -7,10 +7,10 @@ org list/create/delete, the org member and invitation lists, secret saves, and s
 `POST /v0/me/cancel-deletion` clears a pending account deletion; it returns 204 even when none is pending, and 401 when the account was purged.
 `PATCH /v0/me` updates the display name or agent auto-apply preference.
 `GET /v0/me/sessions` lists the current user's active web sessions from
-`auth.sessions` and marks the current one by the JWT `session_id`.
-`DELETE /v0/me/sessions/{sessionId}` deletes one of the user's other sessions.
+`auth.sessions` and CLI tokens from `public.cli_tokens`, and marks the current one by the JWT `session_id`.
+`DELETE /v0/me/sessions/{sessionId}` deletes one of the user's other sessions or CLI tokens.
 The current session returns 409; missing and other users' sessions return 404.
-Existing access tokens of a revoked session stay valid until they expire.
+Existing access tokens of a revoked web session stay valid until they expire.
 `GET /v0/orgs` lists the current user's active orgs, roles, and total member counts.
 `POST /v0/orgs` creates the org and its owner membership in one transaction.
 `PATCH /v0/orgs/{orgId}` updates `name` only for an active org owned by the user; other targets return 404.

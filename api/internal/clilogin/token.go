@@ -19,7 +19,7 @@ func (s Store) FindCLIToken(ctx context.Context, token string) (middleware.CLITo
 	result := db.Raw(`SELECT tokens.id, tokens.user_id, profiles.email, tokens.last_used_at < now() - interval '1 hour' AS stale
 		FROM public.cli_tokens AS tokens JOIN public.profiles AS profiles ON profiles.id = tokens.user_id
 		WHERE tokens.token_hash = ? AND tokens.last_used_at > now() - make_interval(days => ?) AND profiles.deleted_at IS NULL`,
-		hashToken(token), tokenIdleDays).Scan(&found)
+		hashToken(token), TokenIdleDays).Scan(&found)
 	if result.Error != nil || result.RowsAffected == 0 {
 		return middleware.CLIToken{}, false, result.Error
 	}

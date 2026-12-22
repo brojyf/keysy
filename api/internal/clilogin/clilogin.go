@@ -20,8 +20,8 @@ import (
 const (
 	// MaxFailedAttempts is how many wrong codes end a login. The database checks the same limit.
 	MaxFailedAttempts = 5
-	// tokenIdleDays matches the delete-idle-cli-tokens job and the web session limit.
-	tokenIdleDays = 30
+	// TokenIdleDays matches the delete-idle-cli-tokens job and the web session limit.
+	TokenIdleDays = 30
 	tokenPrefix   = "keysy_cli_"
 	// codeAlphabet has no vowels or digits, so a code spells no word and has no look-alikes (RFC 8628, section 6.1).
 	codeAlphabet = "BCDFGHJKLMNPQRSTVWXZ"

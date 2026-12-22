@@ -1,13 +1,13 @@
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiFetch } from './api-client'
 
-export type AccountSession = { id: string; client: 'web'; device: string; lastUsedAt: string; current: boolean }
+export type AccountSession = { id: string; client: 'web' | 'cli'; device: string; lastUsedAt: string; current: boolean }
 
 export function parseSessions(value: unknown): AccountSession[] {
   if (!Array.isArray(value)) throw new Error('Invalid sessions')
   return value.map((item: unknown) => {
     const session = (item ?? {}) as Record<string, unknown>
-    if (typeof session.id !== 'string' || !session.id || session.client !== 'web' || typeof session.device !== 'string'
+    if (typeof session.id !== 'string' || !session.id || (session.client !== 'web' && session.client !== 'cli') || typeof session.device !== 'string'
       || typeof session.lastUsedAt !== 'string' || Number.isNaN(Date.parse(session.lastUsedAt)) || typeof session.current !== 'boolean') throw new Error('Invalid session')
     return { id: session.id, client: session.client, device: session.device, lastUsedAt: session.lastUsedAt, current: session.current }
   })

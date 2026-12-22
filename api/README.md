@@ -61,14 +61,14 @@ Repeated requests and unavailable invitations return `404 INVITATION_NOT_FOUND`.
 The route rejects query strings and request bodies.
 
 `GET /v0/me/sessions` returns an array of `{id, client, device, lastUsedAt, current}`
-for the current user's unexpired sessions in `auth.sessions`, newest first.
-`client` is always `web`. `device` is `<Browser> on <OS>` from the user agent,
-or `Unknown device`. `lastUsedAt` is the last token refresh, or the sign-in time,
-in RFC 3339 UTC. `current` marks the session in the JWT `session_id` claim.
-`DELETE /v0/me/sessions/{sessionId}` accepts only a session UUID in the path and
-deletes that session and its refresh tokens; it returns `204`. The current session
+for the current user's unexpired sessions in `auth.sessions` and unexpired CLI tokens, newest first.
+For `web`, `device` is `<Browser> on <OS>` from the user agent, or `Unknown device`, and
+`lastUsedAt` is the last token refresh, or the sign-in time. For `cli`, `device` is the name that the CLI sent.
+`lastUsedAt` is in RFC 3339 UTC. `current` marks the session in the JWT `session_id` claim.
+`DELETE /v0/me/sessions/{sessionId}` accepts only a session or CLI token UUID in the path and
+deletes that session and its refresh tokens, or that CLI token; it returns `204`. The current session
 returns `409 CURRENT_SESSION`; missing and other users' sessions return
-`404 SESSION_NOT_FOUND`. Access tokens of a revoked session stay valid until they expire.
+`404 SESSION_NOT_FOUND`. Access tokens of a revoked web session stay valid until they expire.
 Both routes reject query strings and request bodies.
 
 `internal/clilogin` signs in the CLI. The CLI opens the dashboard with a PKCE S256 challenge. `POST /v0/cli/authorize` (web session) stores the
