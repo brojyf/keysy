@@ -4,7 +4,7 @@ begin;
 
 do $$
 declare
-  audit_event public.outbox;
+  email_event public.outbox;
 begin
   assert (select array_agg(attname::text order by attnum)
       = array['event_id', 'type', 'payload', 'created_at']
@@ -14,13 +14,19 @@ begin
     'The outbox must enable RLS';
 
   insert into public.outbox (type, payload)
-  values ('audit', '{"action": "joined"}')
-  returning * into audit_event;
-  assert audit_event.event_id is not null, 'The database must generate event_id';
-  assert audit_event.created_at is not null, 'The database must set created_at';
+  values ('email', '{"to": "ada@example.com", "template": {"id": "deletion-cancelled", "variables": {"DISPLAY_NAME": "Ada"}}}')
+  returning * into email_event;
+  assert email_event.event_id is not null, 'The database must generate event_id';
+  assert email_event.created_at is not null, 'The database must set created_at';
 
   insert into public.outbox (type, payload)
-  values ('email', '{"template": "invitation"}');
+  values ('email', '{"to": "grace@example.com", "template": {"id": "account-deleted", "variables": {"DISPLAY_NAME": "Grace"}}}');
+
+  begin
+    insert into public.outbox (type, payload) values ('audit', '{"action": "joined"}');
+    raise exception 'The audit type must fail';
+  exception when check_violation then null;
+  end;
 
   begin
     insert into public.outbox (type, payload) values ('webhook', '{}');
@@ -29,13 +35,13 @@ begin
   end;
 
   begin
-    insert into public.outbox (type) values ('audit');
+    insert into public.outbox (type) values ('email');
     raise exception 'A missing payload must fail';
   exception when not_null_violation then null;
   end;
 
   begin
-    insert into public.outbox (type, payload) values ('audit', '{"action": ');
+    insert into public.outbox (type, payload) values ('email', '{"to": ');
     raise exception 'Invalid JSON must fail';
   exception when invalid_text_representation then null;
   end;
@@ -70,13 +76,15 @@ grant select, insert, update, delete on public.outbox to outbox_test_api;
 
 set local role outbox_test_api;
 do $$
+declare
+  relay_payload constant jsonb := '{"to": "lin@example.com", "template": {"id": "account-deleted", "variables": {"DISPLAY_NAME": "Lin"}}}';
 begin
-  insert into public.outbox (type, payload) values ('audit', '{"action": "relay"}');
+  insert into public.outbox (type, payload) values ('email', relay_payload);
   assert (select count(*) = 1
-    from (select 1 from public.outbox where payload = '{"action": "relay"}' for update skip locked) locked),
+    from (select 1 from public.outbox where payload = relay_payload for update skip locked) locked),
     'The api role must lock outbox rows with FOR UPDATE SKIP LOCKED';
-  delete from public.outbox where payload = '{"action": "relay"}';
-  assert not exists (select from public.outbox where payload = '{"action": "relay"}'),
+  delete from public.outbox where payload = relay_payload;
+  assert not exists (select from public.outbox where payload = relay_payload),
     'The api role must delete published outbox rows';
 end;
 $$;
