@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -128,42 +129,24 @@ func TestStoreSaveAuditPostgres(t *testing.T) {
 			return rows
 		}
 		before := secrets()
-		lockCtx, cancelLock := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancelLock()
-		blocker := db.WithContext(lockCtx).Begin()
-		defer blocker.Rollback()
-		if err := blocker.Exec("LOCK TABLE public.audit_events IN EXCLUSIVE MODE").Error; err != nil {
+		if err := db.Exec("ALTER TABLE public.audit_events ADD CONSTRAINT reject_test_events CHECK (false) NOT VALID").Error; err != nil {
 			t.Fatal(err)
 		}
-		var blockerPID int
-		if err := blocker.Raw("SELECT pg_backend_pid()").Scan(&blockerPID).Error; err != nil {
-			t.Fatal(err)
-		}
-		saveCtx, cancelSave := context.WithCancel(lockCtx)
-		defer cancelSave()
-		done := make(chan error, 1)
-		go func() {
-			done <- (Store{DB: db, KMS: &fakeKMS{}}).Save(saveCtx, "req-1", adminID, orgID, SaveRequest{
-				Folder: "production/api", Changes: []Change{
-					{Key: "OLD_TOKEN", Delete: true},
-					{Key: "API_KEY", NewKey: "OPENAI_API_KEY"},
-					{Key: "DATABASE_URL", Value: value("new-db")},
-					{Key: "STRIPE_KEY", Value: value("sk")},
-				},
-			})
-		}()
-		waitForLockWaiter(t, db.WithContext(lockCtx), blockerPID)
-		cancelSave()
-		select {
-		case err := <-done:
-			if err == nil {
-				t.Fatal("save succeeded, want the audit insert error")
+		t.Cleanup(func() {
+			if err := db.Exec("ALTER TABLE public.audit_events DROP CONSTRAINT reject_test_events").Error; err != nil {
+				t.Error(err)
 			}
-		case <-lockCtx.Done():
-			t.Fatal("save did not return after cancellation")
-		}
-		if err := blocker.Rollback().Error; err != nil {
-			t.Fatal(err)
+		})
+		err := (Store{DB: db, KMS: &fakeKMS{}}).Save(ctx, "req-1", adminID, orgID, SaveRequest{
+			Folder: "production/api", Changes: []Change{
+				{Key: "OLD_TOKEN", Delete: true},
+				{Key: "API_KEY", NewKey: "OPENAI_API_KEY"},
+				{Key: "DATABASE_URL", Value: value("new-db")},
+				{Key: "STRIPE_KEY", Value: value("sk")},
+			},
+		})
+		if err == nil || !strings.Contains(err.Error(), "reject_test_events") {
+			t.Fatalf("save error = %v, want reject_test_events constraint violation", err)
 		}
 		if after := secrets(); !reflect.DeepEqual(after, before) {
 			t.Fatalf("secrets after save = %v, want %v", after, before)
@@ -172,22 +155,4 @@ func TestStoreSaveAuditPostgres(t *testing.T) {
 			t.Fatalf("events = %v", got)
 		}
 	})
-}
-
-func waitForLockWaiter(t *testing.T, db *gorm.DB, blockerPID int) {
-	t.Helper()
-	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
-		var waiting int
-		if err := db.Raw(`SELECT count(*) FROM pg_stat_activity
-			WHERE datname = current_database() AND wait_event_type = 'Lock'
-			AND ? = ANY(pg_blocking_pids(pid))`, blockerPID).Scan(&waiting).Error; err != nil {
-			t.Fatal(err)
-		}
-		if waiting > 0 {
-			return
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("save did not wait for the audit table lock")
-		}
-	}
 }

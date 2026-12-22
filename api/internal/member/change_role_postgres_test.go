@@ -3,6 +3,7 @@ package member
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -109,23 +110,17 @@ func TestStoreChangeRolePostgres(t *testing.T) {
 	// The audit insert runs after the role update, so a failed insert must roll the update back.
 	t.Run("audit insert failure keeps the role", func(t *testing.T) {
 		reset(t)
-		blocker := db.Begin()
-		if err := blocker.Exec("LOCK TABLE public.audit_events IN EXCLUSIVE MODE").Error; err != nil {
-			blocker.Rollback()
+		if err := db.Exec("ALTER TABLE public.audit_events ADD CONSTRAINT reject_test_events CHECK (false) NOT VALID").Error; err != nil {
 			t.Fatal(err)
 		}
-		changeCtx, cancelChange := context.WithCancel(ctx)
-		var changeErr error
-		done := make(chan struct{})
-		go func() { defer close(done); _, changeErr = store.ChangeRole(changeCtx, ownerID, orgID, devID, "admin") }()
-		waitForLockWaiters(t, db, blocker, 1)
-		cancelChange()
-		<-done
-		if err := blocker.Rollback().Error; err != nil {
-			t.Fatal(err)
-		}
-		if changeErr == nil {
-			t.Fatal("change succeeded, want the audit insert error")
+		t.Cleanup(func() {
+			if err := db.Exec("ALTER TABLE public.audit_events DROP CONSTRAINT reject_test_events").Error; err != nil {
+				t.Error(err)
+			}
+		})
+		_, err := store.ChangeRole(ctx, ownerID, orgID, devID, "admin")
+		if err == nil || !strings.Contains(err.Error(), "reject_test_events") {
+			t.Fatalf("change error = %v, want reject_test_events constraint violation", err)
 		}
 		if role := roleOf(t, orgID, devID); role != "developer" {
 			t.Fatalf("role %q", role)
