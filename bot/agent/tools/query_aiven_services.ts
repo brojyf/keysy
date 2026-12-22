@@ -18,7 +18,6 @@ export default defineTool({
   description: `Get the state and the host metrics of an Aiven service, such as CPU, disk, load, memory, and network.
 Services:
 - keysy-kafka: the Kafka cluster (2 nodes). keysy-api writes events to it, and keysy-notify reads them.
-- keysy-audit: the PostgreSQL database (1 node) that stores the audit log.
 
 Output:
 - checkedAt: the UTC time of the check.
@@ -30,7 +29,7 @@ Output:
 
 It does not show connections, locks, queries, or Kafka records.`,
   inputSchema: z.object({
-    service: z.enum(["keysy-kafka", "keysy-audit"]),
+    service: z.enum(["keysy-kafka"]),
     period: z.enum(["hour", "day", "week"]).describe("The time range of the metrics, ending now."),
   }),
   label: { start: ({ service }) => `Query Aiven ${service}` },
