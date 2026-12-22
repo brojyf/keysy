@@ -15,11 +15,11 @@
     "typecheck": "tsc"
   },
   "dependencies": {
-    "@ai-sdk/deepseek": "^3.0.95",
-    "@platformatic/kafka": "^2.21.0",
-    "@vercel/connect": ">=2.9.9",
-    "ai": "^7.1.2",
-    "eve": "^1.10.0",
+    "@ai-sdk/deepseek": "^3.0.99",
+    "@platformatic/kafka": "^2.22.0",
+    "@vercel/connect": ">=3.0.1",
+    "ai": "^7.1.4",
+    "eve": "^1.15.0",
     "zod": "4.6.7"
   },
   "overrides": {
@@ -27,7 +27,7 @@
   },
   "devDependencies": {
     "@types/bun": "1.4.5",
-    "@types/node": "24.x",
+    "@types/node": "26.x",
     "typescript": "7.0.2"
   },
   "engines": {
