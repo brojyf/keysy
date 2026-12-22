@@ -1,10 +1,8 @@
-import { createDeepSeek } from "@ai-sdk/deepseek";
+import { google } from "@ai-sdk/google";
 import { defineAgent } from "eve";
 
-const deepseek = createDeepSeek();
-
 export default defineAgent({
-  model: deepseek("deepseek-flash"),
+  model: google("gemini-helium"),
   reasoning: "high",
   defaultTools: false,
   // @platformatic/kafka loads mnemonist with a runtime require(), which the file tracer misses, so ship both unbundled.

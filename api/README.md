@@ -21,7 +21,7 @@ created in one transaction; accounts scheduled for deletion receive `403 ACCOUNT
 Only an owner of an active org can rename it. Success returns `200` with `{id, name}`; missing, deleted,
 and non-owner targets return `404 ORG_NOT_FOUND`.
 `DELETE /v0/orgs/{orgId}` accepts only an org UUID in the path. Only an owner of that org can delete it.
-It permanently deletes the org and its memberships, and returns `204` with no response body.
+It permanently deletes the org, its memberships, and its audit events. It returns `204` with no response body.
 User accounts and profiles remain. Missing, deleted, and non-owner targets return `404 ORG_NOT_FOUND`, including owner retries.
 `GET /v0/orgs/{orgId}/members` accepts only an org UUID in the path. Any member of an active org gets `200`
 with `[{userId, name, email, role, deleting}]`; `name` is the profile display name and `email` is the profile email.
@@ -35,7 +35,17 @@ the database's current time; otherwise it is `pending`. The order is not specifi
 Missing and deleted orgs, non-members, and callers with soft-deleted profiles return `404 ORG_NOT_FOUND`.
 Permanent resource cleanup is tracked in
 [issue #120](https://github.com/brojyf/keysy/issues/120).
-All org routes reject query strings; GET and DELETE also reject request bodies.
+The org routes above reject query strings. GET and DELETE also reject request bodies.
+
+`POST /v0/orgs/{orgId}/leave` lets an admin or developer leave the org.
+It locks the org row FOR KEY SHARE before the caller's member row.
+It deletes the membership and writes a `member_left` audit event in the same transaction.
+
+`GET /v0/orgs/{orgId}/audit-log` reads from `public.audit_events`.
+Owners and admins get up to 10 events per page, newest first. Developers receive an empty page.
+Non-members receive `404 ORG_NOT_FOUND`. If the audit query fails, the API returns `500 INTERNAL_ERROR`.
+The response includes `total`, `totalCapped`, and `nextCursor`. The count is capped at 100.
+Pass `nextCursor` as `after` to get the next page.
 
 `GET /v0/me/inbox` returns pending invitations for the current user, newest first.
 It returns an empty array while account deletion is pending. There is no pagination.
@@ -46,7 +56,7 @@ A different email receives `403 INVITATION_ACCOUNT_MISMATCH`; an unavailable inv
 The route rejects query strings and request bodies.
 
 `POST /v0/invitations/{invitationId}/accept` lets the matching invitee accept a pending invitation.
-It returns `200` with `{id, name, role, memberCount}`, the same as a `GET /v0/orgs` item, deletes the invitation, and queues a `member_joined` audit event for a new membership. The inviter is the actor and the invitee is the target.
+It returns `200` with `{id, name, role, memberCount}`, the same as a `GET /v0/orgs` item, deletes the invitation, and writes a `member_joined` audit event in the same transaction when it creates a membership. The inviter is the actor and the invitee is the target.
 Repeated requests and unavailable invitations return `404 INVITATION_NOT_FOUND`. Accounts scheduled for deletion receive `403 ACCOUNT_DELETING`.
 The route rejects query strings and request bodies.
 
@@ -66,7 +76,8 @@ Both routes reject query strings and request bodies.
 Copy `.env.example` to ignored `.env.local` for Air. Direct runs require exported
 variables. `PORT` defaults to 8081. `DATABASE_URL` must be a PostgreSQL URL with
 permission to SELECT and UPDATE `public.profiles`, plus SELECT, INSERT, UPDATE, and DELETE on
-`public.orgs`, `public.members`, `public.invitations`, and `public.outbox`, and EXECUTE on
+`public.orgs`, `public.members`, `public.invitations`, and `public.outbox`, plus SELECT and INSERT on
+`public.audit_events`. The role needs EXECUTE on
 `public.list_user_sessions(uuid)`, `public.revoke_user_session(uuid, uuid)`, and
 `public.revoke_all_user_sessions(uuid)`. Row locks (SELECT FOR UPDATE, FOR SHARE, and FOR KEY SHARE) require UPDATE on the locked table.
 These `SECURITY DEFINER` functions are the only access to `auth.sessions`. The backend role must bypass RLS because
@@ -81,6 +92,9 @@ methods.
 CORS allows only the `Content-Type` request header.
 `OAUTH_COOKIE_KEY` must decode from Base64 to 32 bytes and match auth's key.
 Never commit secrets.
+
+The API writes audit events to `public.audit_events` in the same transaction as the change.
+The outbox carries email payloads with `to` and a `template` object containing `id` and `variables`.
 
 Production uses `https://api.keysy.net` and `https://dashboard.keysy.net/`.
 The dashboard's `.env.production` sets `VITE_API_URL`.

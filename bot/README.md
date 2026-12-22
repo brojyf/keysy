@@ -25,7 +25,7 @@ To learn more about eve, explore these resources:
 
 ## Deploy on Vercel
 
-Set `DEEPSEEK_API_KEY` in the Vercel Production environment. The agent uses this key to call DeepSeek directly through the AI SDK.
+Set `GOOGLE_GENERATIVE_AI_API_KEY` in the Vercel Production environment. The agent uses this key to call the Gemini API directly through the AI SDK.
 
 Set `DISCORD_GUILD_ID` to the Discord server ID in the same environment. The bot accepts slash commands and interactive responses only from that server.
 
