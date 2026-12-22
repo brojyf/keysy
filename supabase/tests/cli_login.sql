@@ -26,55 +26,50 @@ $$;
 -- Login requests.
 do $$
 declare
+  user_1 constant uuid := '90000000-0000-0000-0000-000000000001';
   request public.cli_login_requests;
   invalid_challenge text;
   cleanup text;
 begin
-  insert into public.cli_login_requests (code_challenge) values (repeat('a', 43)) returning * into request;
-  assert request.user_id is null and request.code_hash is null, 'A new request must not be authorized';
+  insert into public.cli_login_requests (code_challenge, user_id, code_hash)
+    values (repeat('a', 43), user_1, sha256('code')) returning * into request;
   assert request.failed_attempts = 0, 'A new request must have no failed attempts';
   assert request.expires_at = now() + interval '10 minutes', 'A new request must expire in 10 minutes';
 
+  begin
+    insert into public.cli_login_requests (code_challenge, user_id, code_hash)
+      values (repeat('a', 43), user_1, sha256('other'));
+    raise exception 'A repeated challenge must fail';
+  exception when unique_violation then null;
+  end;
   foreach invalid_challenge in array array['', repeat('a', 42), repeat('a', 44), repeat('a', 42) || '='] loop
     begin
-      insert into public.cli_login_requests (code_challenge) values (invalid_challenge);
+      insert into public.cli_login_requests (code_challenge, user_id, code_hash)
+        values (invalid_challenge, user_1, sha256('code'));
       raise exception 'Challenge % must fail', quote_literal(invalid_challenge);
     exception when check_violation then null;
     end;
   end loop;
-
   begin
-    update public.cli_login_requests set code_hash = sha256('code') where id = request.id;
-    raise exception 'A code without a user must fail';
-  exception when check_violation then null;
-  end;
-  begin
-    update public.cli_login_requests set user_id = '90000000-0000-0000-0000-000000000001' where id = request.id;
-    raise exception 'A user without a code must fail';
-  exception when check_violation then null;
-  end;
-  begin
-    update public.cli_login_requests
-      set user_id = '90000000-0000-0000-0000-000000000001', code_hash = '\x01' where id = request.id;
+    insert into public.cli_login_requests (code_challenge, user_id, code_hash)
+      values (repeat('b', 43), user_1, '\x01');
     raise exception 'A code hash that is not 32 bytes must fail';
   exception when check_violation then null;
   end;
-  update public.cli_login_requests
-    set user_id = '90000000-0000-0000-0000-000000000001', code_hash = sha256('code'), failed_attempts = 5
-    where id = request.id;
+  update public.cli_login_requests set failed_attempts = 5 where code_challenge = request.code_challenge;
   begin
-    update public.cli_login_requests set failed_attempts = 6 where id = request.id;
+    update public.cli_login_requests set failed_attempts = 6 where code_challenge = request.code_challenge;
     raise exception 'A sixth failed attempt must fail';
   exception when check_violation then null;
   end;
 
-  insert into public.cli_login_requests (code_challenge, expires_at)
-    values (repeat('b', 43), now() - interval '1 second');
+  insert into public.cli_login_requests (code_challenge, user_id, code_hash, expires_at)
+    values (repeat('b', 43), user_1, sha256('code'), now() - interval '1 second');
   select command into strict cleanup from cron.job where jobname = 'delete-expired-cli-login-requests';
   execute cleanup;
   assert not exists (select from public.cli_login_requests where code_challenge = repeat('b', 43)),
     'The job must delete expired requests';
-  assert exists (select from public.cli_login_requests where id = request.id),
+  assert exists (select from public.cli_login_requests where code_challenge = request.code_challenge),
     'The job must keep current requests';
 end;
 $$;
@@ -147,7 +142,8 @@ $$;
 
 -- RLS must deny direct reads even when API roles have table privileges.
 insert into auth.users (id, email) values ('90000000-0000-0000-0000-000000000003', 'rls@example.com');
-insert into public.cli_login_requests (code_challenge) values (repeat('d', 43));
+insert into public.cli_login_requests (code_challenge, user_id, code_hash)
+  values (repeat('d', 43), '90000000-0000-0000-0000-000000000003', sha256('code'));
 insert into public.cli_tokens (user_id, token_hash, device_name)
   values ('90000000-0000-0000-0000-000000000003', sha256('rls'), 'laptop');
 grant select on public.cli_login_requests, public.cli_tokens to anon, authenticated;

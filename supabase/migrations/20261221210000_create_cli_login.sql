@@ -1,14 +1,11 @@
--- One row is one unfinished `keysy login`. The row is created when the CLI
--- starts, gets a user and a code when a signed-in user selects Authorize, and
--- is deleted when the CLI exchanges the pasted code, so each code works once.
+-- One row is one `keysy login` that a signed-in user authorized in the browser.
+-- It is deleted when the CLI exchanges the pasted code, so each code works once.
 create table public.cli_login_requests (
-  id uuid primary key default gen_random_uuid(),
-  -- PKCE S256 challenge. Only the CLI that started the login has the verifier.
-  code_challenge text not null,
-  -- The user who selected Authorize. Null until then.
-  user_id uuid references public.profiles (id) on delete cascade,
+  -- PKCE S256 challenge from the CLI. Only that CLI has the verifier.
+  code_challenge text primary key,
+  user_id uuid not null references public.profiles (id) on delete cascade,
   -- HMAC-SHA-256 of the pasted code. A plain hash of a short code can be guessed.
-  code_hash bytea,
+  code_hash bytea not null,
   -- The server rejects the request after 5 wrong codes.
   failed_attempts smallint not null default 0,
   expires_at timestamptz not null default now() + interval '10 minutes',
@@ -16,8 +13,6 @@ create table public.cli_login_requests (
     check (code_challenge ~ '^[A-Za-z0-9_-]{43}$'),
   constraint cli_login_requests_code_hash_valid
     check (length(code_hash) = 32),
-  constraint cli_login_requests_authorized_complete
-    check ((user_id is null) = (code_hash is null)),
   constraint cli_login_requests_failed_attempts_valid
     check (failed_attempts between 0 and 5)
 );
