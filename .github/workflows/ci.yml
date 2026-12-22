@@ -32,7 +32,6 @@ jobs:
       deploy: ${{ steps.filter.outputs.deploy }}
       bun: ${{ steps.filter.outputs.bun }}
       supabase: ${{ steps.filter.outputs.supabase }}
-      audit: ${{ steps.filter.outputs.audit }}
       notify: ${{ steps.filter.outputs.notify }}
       kms: ${{ steps.filter.outputs.kms }}
     steps:
@@ -72,7 +71,6 @@ jobs:
               - 'api/**'
               - 'auth/**'
               - 'notify/**'
-              - 'audit/**'
               - 'kms/**'
               - 'otel/**'
               - '.github/**'
@@ -87,9 +85,6 @@ jobs:
               - '.github/**'
             supabase:
               - 'supabase/**'
-              - '.github/**'
-            audit:
-              - 'audit/**'
               - '.github/**'
             notify:
               - 'notify/**'
@@ -374,49 +369,6 @@ jobs:
       - name: Apply migrations and run SQL tests
         run: bash .github/scripts/test-supabase-sql.sh
 
-  audit:
-    name: Audit
-    needs: changes
-    if: needs.changes.outputs.audit == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    services:
-      postgres:
-        image: postgres:18-alpine
-        env:
-          POSTGRES_HOST_AUTH_METHOD: trust
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s --health-timeout 5s --health-retries 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: audit/go.mod
-          cache-dependency-path: audit/go.sum
-      # Same goose version as the production job in deploy.yml.
-      - name: Apply migrations
-        env:
-          GOOSE_DRIVER: postgres
-          GOOSE_DBSTRING: postgres://postgres@localhost:5432/postgres?sslmode=disable
-          GOOSE_MIGRATION_DIR: audit/migrations
-        run: go run github.com/pressly/goose/v3/cmd/goose@v3.30.2 up
-      - name: Test
-        env:
-          AUDIT_TEST_DATABASE_URL: postgres://postgres@localhost:5432/postgres?sslmode=disable
-        working-directory: audit
-        run: go test -race ./...
-      - name: Vet
-        working-directory: audit
-        run: go vet ./...
-      - name: Build
-        working-directory: audit
-        run: go build ./...
-
   deploy:
     name: Deploy Config
     needs: changes
@@ -500,7 +452,7 @@ jobs:
   # A skipped required job counts as passed, so always() keeps this job running.
   ci-passed:
     name: CI Passed
-    needs: [changes, secrets, dependency-review, bun-audit, dashboard, bot, web, wiki, auth, api, notify, supabase, audit, deploy, cli, kms]
+    needs: [changes, secrets, dependency-review, bun-audit, dashboard, bot, web, wiki, auth, api, notify, supabase, deploy, cli, kms]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
