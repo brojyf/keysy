@@ -5,7 +5,6 @@ dist/
 .env.local
 /auth/tmp/
 /api/tmp/
-/audit/tmp/
 /.claude/
 
 # iCloud sync duplicates
