@@ -16,10 +16,10 @@
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.148",
-    "@platformatic/kafka": "^2.21.0",
-    "@vercel/connect": ">=2.9.9",
-    "ai": "^7.1.2",
-    "eve": "^1.10.0",
+    "@platformatic/kafka": "^2.22.0",
+    "@vercel/connect": ">=3.0.1",
+    "ai": "^7.1.17",
+    "eve": "^1.15.0",
     "zod": "4.6.7"
   },
   "overrides": {
