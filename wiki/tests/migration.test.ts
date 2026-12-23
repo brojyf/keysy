@@ -105,6 +105,12 @@ test('the former audit overview redirects to the database schema', async () => {
   expect(redirects).toContain('/audit/overview /database-schema 301');
 });
 
+test('the former audit Markdown page links to the database schema export', async () => {
+  const markdown = await Bun.file(new URL('audit/overview.md', output)).text();
+  const links = [...markdown.matchAll(/\]\(([^)]+)\)/g)].map(([, href]) => href);
+  expect(links).toEqual(['/database-schema.md']);
+});
+
 test('the former Notify Markdown page links to all four template exports', async () => {
   const markdown = await Bun.file(new URL('notify/email-preview.md', output)).text();
   const links = [...markdown.matchAll(/\]\(([^)]+)\)/g)].map(([, href]) => href);

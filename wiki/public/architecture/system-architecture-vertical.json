@@ -223,7 +223,7 @@
       "id": "api-write",
       "from": "api",
       "to": "supabase",
-      "label": "write + outbox",
+      "label": "r/w + audit + outbox",
       "variant": "emphasis",
       "fromSide": "bottom",
       "toSide": "top"

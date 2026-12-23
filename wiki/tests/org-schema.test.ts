@@ -57,3 +57,13 @@ test('architecture sources show email delivery without the audit service', async
     expect(source.connections.some((edge: { from: string; to: string }) => ['audit', 'auditdb'].includes(edge.from) || ['audit', 'auditdb'].includes(edge.to))).toBe(false);
   }
 });
+
+test('both architecture layouts show audit reads and writes between the API and Supabase', async () => {
+  for (const name of ['system-architecture', 'system-architecture-vertical']) {
+    const source = await Bun.file(new URL(`../public/architecture/${name}.json`, import.meta.url)).json();
+    const edge = source.connections.find((connection: { from: string; to: string }) => connection.from === 'api' && connection.to === 'supabase');
+    expect(edge.label).toBe('r/w + audit + outbox');
+    const html = await Bun.file(new URL(`../public/architecture/${name}.html`, import.meta.url)).text();
+    expect(html).toContain('data-edge-label="r/w + audit + outbox"');
+  }
+});
