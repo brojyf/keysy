@@ -160,7 +160,12 @@ func (h *Handler) callback(c *gin.Context) {
 		if errors.As(err, &rejection) {
 			slog.ErrorContext(ctx, "google code exchange failed", "status", rejection.Response.StatusCode, "code", rejection.ErrorCode)
 		} else if ctx.Err() != context.Canceled {
-			slog.ErrorContext(ctx, "google code exchange failed", "error", err)
+			cause := err
+			var requestError *url.Error
+			if errors.As(err, &requestError) {
+				cause = requestError.Err
+			}
+			slog.ErrorContext(ctx, "google code exchange failed", "error", cause)
 		}
 		if rejection != nil && rejection.Response.StatusCode >= 400 && rejection.Response.StatusCode < 500 && rejection.Response.StatusCode != 429 {
 			status = http.StatusBadRequest

@@ -65,16 +65,20 @@ func (h *Handler) requestSession(ctx context.Context, grantType string, grant ma
 	}
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
+		if grantType != "refresh_token" || response.StatusCode != http.StatusBadRequest {
+			slog.ErrorContext(ctx, "supabase session request failed", "grant_type", grantType, "status", response.StatusCode)
+		}
 		if response.StatusCode >= 400 && response.StatusCode < 500 && response.StatusCode != http.StatusConflict && response.StatusCode != http.StatusTooManyRequests {
 			return session{}, http.StatusBadRequest
 		}
-		slog.ErrorContext(ctx, "supabase session request failed", "grant_type", grantType, "status", response.StatusCode)
 		return session{}, http.StatusServiceUnavailable
 	}
 	var result session
 	payload, err := io.ReadAll(io.LimitReader(response.Body, (1<<20)+1))
 	if err != nil {
-		slog.ErrorContext(ctx, "supabase session request failed", "grant_type", grantType, "error", err)
+		if ctx.Err() != context.Canceled {
+			slog.ErrorContext(ctx, "supabase session request failed", "grant_type", grantType, "error", err)
+		}
 		return session{}, http.StatusBadGateway
 	}
 	if len(payload) > 1<<20 {

@@ -2,6 +2,7 @@ package login
 
 import (
 	"bytes"
+	"context"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -42,8 +43,12 @@ func TestUpstreamFailuresLogTheirCause(t *testing.T) {
 		{"google rejects the code", func(f *loginFixture) {
 			f.googleStatus, f.googleBody = 400, `{"error":"invalid_grant","error_description":"secret-provider-details"}`
 		}, callback, 400, []string{google, `"status":400`, `"code":"invalid_grant"`}},
+		{"google network error", func(f *loginFixture) { f.handler.oauth.Endpoint.TokenURL = "http://127.0.0.1:1" }, callback, 503, []string{google, "connection refused"}},
+		{"google sends invalid JSON", func(f *loginFixture) { f.googleBody = "google-access" }, callback, 503, []string{google, "cannot parse json"}},
 		{"google unavailable", func(f *loginFixture) { f.googleStatus = 503 }, callback, 503, []string{google, `"status":503`}},
 		{"google sends no ID token", func(f *loginFixture) { f.googleBody = `{"access_token":"google-access","token_type":"Bearer"}` }, callback, 502, []string{google, `"reason":"missing_id_token"`}},
+		{"supabase rejects the ID token", func(f *loginFixture) { f.supabaseStatus = 400 }, callback, 400, []string{supabase, `"grant_type":"id_token"`, `"status":400`}},
+		{"supabase rejects the key on refresh", func(f *loginFixture) { f.refreshStatus = 401 }, refresh, 401, []string{supabase, `"grant_type":"refresh_token"`, `"status":401`}},
 		{"supabase unavailable", func(f *loginFixture) { f.supabaseStatus = 503 }, callback, 503, []string{supabase, `"grant_type":"id_token"`, `"status":503`}},
 		{"supabase sends invalid JSON", func(f *loginFixture) { f.supabaseBody = `keysy-access` }, callback, 502, []string{supabase, `"reason":"invalid_json"`}},
 		{"supabase sends no refresh token", func(f *loginFixture) { f.supabaseBody = `{"access_token":"keysy-access"}` }, callback, 502, []string{supabase, `"reason":"missing_fields"`}},
@@ -73,7 +78,7 @@ func TestUpstreamFailuresLogTheirCause(t *testing.T) {
 					t.Errorf("logs miss %s: %s", want, logs.String())
 				}
 			}
-			for _, secret := range []string{"google-secret", "google-code", "google-id", "google-access", "keysy-access", "keysy-refresh", "secret-provider-details", "grant_type="} {
+			for _, secret := range []string{"google-secret", "google-code", "google-id", "google-access", "keysy-access", "keysy-refresh", "secret-provider-details", "grant_type=", "http://"} {
 				if strings.Contains(strings.ReplaceAll(logs.String(), accessCookieName, ""), secret) {
 					t.Errorf("logs contain %s: %s", secret, logs.String())
 				}
@@ -92,6 +97,33 @@ func TestExpiredSessionLogsNoError(t *testing.T) {
 	w := httptest.NewRecorder()
 	f.router.ServeHTTP(w, refreshRequest(f, "https://app.keysy.test", "keysy-refresh"))
 	if w.Code != http.StatusUnauthorized || logs.Len() != 0 {
+		t.Fatalf("status = %d, logs = %s", w.Code, logs.String())
+	}
+}
+
+type cancelingTransport struct{ cancel context.CancelFunc }
+
+func (transport cancelingTransport) RoundTrip(*http.Request) (*http.Response, error) {
+	return &http.Response{StatusCode: http.StatusOK, Body: cancelingBody{transport.cancel}, Header: make(http.Header)}, nil
+}
+
+type cancelingBody struct{ cancel context.CancelFunc }
+
+func (body cancelingBody) Read([]byte) (int, error) { body.cancel(); return 0, context.Canceled }
+func (body cancelingBody) Close() error             { return nil }
+
+func TestCanceledResponseBodyLogsNoError(t *testing.T) {
+	var logs bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+	f := newFixture(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	f.handler.httpClient = &http.Client{Transport: cancelingTransport{cancel}}
+	w := httptest.NewRecorder()
+	f.router.ServeHTTP(w, refreshRequest(f, "https://app.keysy.test", "keysy-refresh").WithContext(ctx))
+	if w.Code != http.StatusBadGateway || logs.Len() != 0 {
 		t.Fatalf("status = %d, logs = %s", w.Code, logs.String())
 	}
 }
