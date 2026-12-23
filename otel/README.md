@@ -1,6 +1,6 @@
 # OpenTelemetry Collector
 
-api, auth, and notify send OTLP/HTTP to this collector on port 4318. The collector
+api, auth, notify, and kms send OTLP/HTTP to this collector on port 4318. The collector
 forwards traces, metrics, and logs to Grafana Cloud.
 
 ## Configuration
@@ -24,6 +24,7 @@ docker run --rm --env-file .env.local -e OTLP_RECEIVER_ENDPOINT=0.0.0.0:4318 -p 
 
 Then set `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318` in
 `api/.env.local`, `auth/.env.local`, and `notify/.env.local`.
+For kms, export the same variable in the shell that runs it.
 
 ## Alerts
 
