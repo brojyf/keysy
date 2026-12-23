@@ -2,6 +2,7 @@ package inbox
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
 
 	"github.com/brojyf/keysy/api/internal/invitation"
@@ -30,6 +31,7 @@ func List(invitations Invitations) gin.HandlerFunc {
 			return
 		}
 		if err != nil {
+			slog.ErrorContext(c.Request.Context(), "inbox list failed", "error", err)
 			middleware.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "Your inbox could not be loaded. Try again later.")
 			return
 		}

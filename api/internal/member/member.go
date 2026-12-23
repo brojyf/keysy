@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 
 	"github.com/brojyf/keysy/api/internal/middleware"
@@ -30,6 +31,7 @@ func List(members Members) gin.HandlerFunc {
 			return
 		}
 		if err != nil {
+			slog.ErrorContext(c.Request.Context(), "members list failed", "error", err)
 			middleware.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "The members could not be loaded. Try again later.")
 			return
 		}
@@ -63,6 +65,7 @@ func Remove(members Members) gin.HandlerFunc {
 		case errors.Is(err, ErrMemberNotFound):
 			middleware.Error(c, http.StatusNotFound, "MEMBER_NOT_FOUND", "The member was not found.")
 		case err != nil:
+			slog.ErrorContext(c.Request.Context(), "member remove failed", "error", err)
 			middleware.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "The member could not be removed. Try again later.")
 		default:
 			c.Status(http.StatusNoContent)
@@ -107,6 +110,7 @@ func ChangeRole(members RoleChanger) gin.HandlerFunc {
 		case errors.Is(err, ErrMemberDeleting):
 			middleware.Error(c, http.StatusConflict, "MEMBER_DELETING", "This member's account is being deleted. You can only remove them.")
 		case err != nil:
+			slog.ErrorContext(c.Request.Context(), "member role change failed", "error", err)
 			middleware.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "The member's role could not be changed. Try again later.")
 		default:
 			c.JSON(http.StatusOK, changed)
@@ -132,6 +136,7 @@ func Leave(members Members) gin.HandlerFunc {
 		case errors.Is(err, ErrOwnerCannotLeave):
 			middleware.Error(c, http.StatusConflict, "ORG_OWNER", "Transfer the Owner role or delete the organization, then try again.")
 		case err != nil:
+			slog.ErrorContext(c.Request.Context(), "org leave failed", "error", err)
 			middleware.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "You could not leave the organization. Try again later.")
 		default:
 			c.Status(http.StatusNoContent)
@@ -180,6 +185,7 @@ func TransferOwnership(members OwnershipTransferrer) gin.HandlerFunc {
 		case errors.Is(err, ErrMemberDeleting):
 			middleware.Error(c, http.StatusConflict, "MEMBER_DELETING", "This member's account is being deleted. You can only remove them.")
 		case err != nil:
+			slog.ErrorContext(c.Request.Context(), "ownership transfer failed", "error", err)
 			middleware.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "The Owner role could not be transferred. Try again later.")
 		default:
 			c.Status(http.StatusNoContent)

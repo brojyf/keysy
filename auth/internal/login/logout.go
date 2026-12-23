@@ -3,6 +3,7 @@ package login
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -53,6 +54,7 @@ func (h *Handler) logout(c *gin.Context) {
 		status, err := h.revokeSession(ctx, accessToken)
 		rejected := status == http.StatusUnauthorized || status == http.StatusForbidden
 		if err != nil || (status != http.StatusNoContent && !rejected) {
+			logSignOutFailure(ctx, status, err)
 			unavailable()
 			return
 		}
@@ -81,12 +83,19 @@ func (h *Handler) logout(c *gin.Context) {
 
 	// Step 3: revoke the session with the new access token.
 	if status, err := h.revokeSession(ctx, refreshed.AccessToken); err != nil || status != http.StatusNoContent {
+		logSignOutFailure(ctx, status, err)
 		// The refresh rotated the tokens. Keep the new pair so the browser can try again.
-		h.setSessionCookies(c.Writer, refreshed)
+		h.setSessionCookies(ctx, c.Writer, refreshed)
 		unavailable()
 		return
 	}
 	signedOut()
+}
+
+func logSignOutFailure(ctx context.Context, status int, err error) {
+	if ctx.Err() != context.Canceled {
+		slog.ErrorContext(ctx, "supabase sign-out failed", "status", status, "error", errors.Unwrap(err))
+	}
 }
 
 // revokeSession ends the Supabase session of the access token and returns the upstream status.
