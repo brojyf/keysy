@@ -88,6 +88,7 @@ database, so packages run one at a time.
 Keep telemetry → recovery → requestid → log → timeout → CORS → session → handler order.
 Telemetry spans and metrics follow the same rule as logs: method, route template,
 status, and request ID only. Set no OpenTelemetry propagator.
+Log the cause of every 5xx response with `slog.ErrorContext(ctx, "<action> failed", "error", err)` where the handler answers.
 Never log raw paths, queries, headers, cookies, bodies, or JWT errors. Trust no
 incoming request ID or proxy. Authenticate only sealed access cookies with the
 same key and full-name AAD as auth. Verify JWTs locally with cached JWKS and

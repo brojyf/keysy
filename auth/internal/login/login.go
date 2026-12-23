@@ -11,6 +11,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"strings"
@@ -156,7 +157,12 @@ func (h *Handler) callback(c *gin.Context) {
 	if err != nil {
 		var rejection *oauth2.RetrieveError
 		status := http.StatusServiceUnavailable
-		if errors.As(err, &rejection) && rejection.Response.StatusCode >= 400 && rejection.Response.StatusCode < 500 && rejection.Response.StatusCode != 429 {
+		if errors.As(err, &rejection) {
+			slog.ErrorContext(ctx, "google code exchange failed", "status", rejection.Response.StatusCode, "code", rejection.ErrorCode)
+		} else if ctx.Err() != context.Canceled {
+			slog.ErrorContext(ctx, "google code exchange failed", "error", err)
+		}
+		if rejection != nil && rejection.Response.StatusCode >= 400 && rejection.Response.StatusCode < 500 && rejection.Response.StatusCode != 429 {
 			status = http.StatusBadRequest
 		}
 		respondError(c, status, "SIGN_IN_FAILED", "Google sign-in failed. Try again.")
@@ -164,6 +170,7 @@ func (h *Handler) callback(c *gin.Context) {
 	}
 	idToken, _ := googleToken.Extra("id_token").(string)
 	if idToken == "" {
+		slog.ErrorContext(ctx, "google code exchange failed", "reason", "missing_id_token")
 		respondError(c, http.StatusBadGateway, "INVALID_PROVIDER_RESPONSE", "Google did not complete sign-in. Try again.")
 		return
 	}
@@ -172,7 +179,7 @@ func (h *Handler) callback(c *gin.Context) {
 		respondError(c, status, "SIGN_IN_FAILED", "Sign-in failed. Try again.")
 		return
 	}
-	if !h.setSessionCookies(c.Writer, session) {
+	if !h.setSessionCookies(ctx, c.Writer, session) {
 		respondError(c, http.StatusBadGateway, "INVALID_PROVIDER_RESPONSE", "Sign-in could not be completed. Try again.")
 		return
 	}
@@ -180,13 +187,14 @@ func (h *Handler) callback(c *gin.Context) {
 }
 
 // setSessionCookies sets both token cookies, or none if either is invalid.
-func (h *Handler) setSessionCookies(w http.ResponseWriter, session session) bool {
+func (h *Handler) setSessionCookies(ctx context.Context, w http.ResponseWriter, session session) bool {
 	cookies := []*http.Cookie{
 		h.newTokenCookie(accessCookieName, session.AccessToken, session.ExpiresIn),
 		h.newTokenCookie(refreshCookieName, session.RefreshToken, int(refreshCookieLifetime.Seconds())),
 	}
 	for _, cookie := range cookies {
 		if cookie.Valid() != nil || len(cookie.String()) > 4096 {
+			slog.ErrorContext(ctx, "session cookie rejected", "cookie", cookie.Name, "length", len(cookie.String()))
 			return false
 		}
 	}

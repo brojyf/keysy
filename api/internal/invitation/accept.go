@@ -3,6 +3,7 @@ package invitation
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 
 	"github.com/brojyf/keysy/api/internal/auditlog"
@@ -102,6 +103,7 @@ func Accept(invitations Accepter) gin.HandlerFunc {
 		case errors.Is(err, ErrInvitationNotFound):
 			middleware.Error(c, http.StatusNotFound, "INVITATION_NOT_FOUND", "The invitation was not found.")
 		case err != nil:
+			slog.ErrorContext(c.Request.Context(), "invitation accept failed", "error", err)
 			middleware.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "The invitation could not be accepted. Try again later.")
 		default:
 			c.JSON(http.StatusOK, membership)
