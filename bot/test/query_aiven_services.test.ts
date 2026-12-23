@@ -16,18 +16,18 @@ afterEach(() => {
 
 const serviceBody = {
   service: {
-    service_name: "keysy-audit",
-    service_type: "pg",
+    service_name: "keysy-kafka",
+    service_type: "kafka",
     plan: "free-1-1gb",
     state: "RUNNING",
-    node_states: [{ name: "keysy-audit-1", role: "master", state: "running", availability_zone: "sfo3" }],
-    maintenance: { dow: "monday", time: "02:38:22", enabled: true, updates: [{ description: "Upgrade PostgreSQL", start_at: "2026-12-07T02:38:22Z" }] },
-    service_uri: "postgres://avnadmin:secret@host:1/defaultdb",
+    node_states: [{ name: "keysy-kafka-1", role: "master", state: "running", availability_zone: "sfo3" }],
+    maintenance: { dow: "monday", time: "02:38:22", enabled: true, updates: [{ description: "Upgrade Kafka", start_at: "2026-12-07T02:38:22Z" }] },
+    service_uri: "kafka://avnadmin:secret@host:1",
     users: [{ username: "avnadmin", password: "secret" }],
   },
 };
 
-const node = "keysy-audit-1 (master)";
+const node = "keysy-kafka-1 (master)";
 const metricsBody = {
   metrics: {
     mem_usage: {
@@ -58,28 +58,28 @@ test("returns the state and a summary of each metric per node, without credentia
   );
   globalThis.fetch = fetchMock as unknown as typeof fetch;
 
-  const output = (await execute({ service: "keysy-audit", period: "hour" }, ctx)) as Record<string, unknown>;
+  const output = (await execute({ service: "keysy-kafka", period: "hour" }, ctx)) as Record<string, unknown>;
 
   const [serviceCall, metricsCall] = fetchMock.mock.calls;
-  expect(String(serviceCall![0])).toBe("https://api.aiven.io/v1/project/keysy/service/keysy-audit");
+  expect(String(serviceCall![0])).toBe("https://api.aiven.io/v1/project/keysy/service/keysy-kafka");
   expect(new Headers(serviceCall![1]?.headers).get("Authorization")).toBe("aivenv1 aiven_token");
-  expect(String(metricsCall![0])).toBe("https://api.aiven.io/v1/project/keysy/service/keysy-audit/metrics");
+  expect(String(metricsCall![0])).toBe("https://api.aiven.io/v1/project/keysy/service/keysy-kafka/metrics");
   expect(metricsCall![1]?.method).toBe("POST");
   expect(metricsCall![1]?.body).toBe(JSON.stringify({ period: "hour" }));
 
   const { checkedAt, ...rest } = output;
   expect(checkedAt).toEqual(expect.any(String));
   expect(rest).toEqual({
-    service: "keysy-audit",
-    type: "pg",
+    service: "keysy-kafka",
+    type: "kafka",
     plan: "free-1-1gb",
     state: "RUNNING",
-    nodes: [{ name: "keysy-audit-1", role: "master", state: "running" }],
+    nodes: [{ name: "keysy-kafka-1", role: "master", state: "running" }],
     maintenance: {
       enabled: true,
       day: "monday",
       timeUtc: "02:38:22",
-      pendingUpdates: [{ description: "Upgrade PostgreSQL", startAt: "2026-12-07T02:38:22Z" }],
+      pendingUpdates: [{ description: "Upgrade Kafka", startAt: "2026-12-07T02:38:22Z" }],
     },
     metrics: {
       mem_usage: {
@@ -105,7 +105,7 @@ test("keeps the service state when the metrics request fails", async () => {
       ? Response.json({ message: "Service unavailable" }, { status: 503 })
       : Response.json({ service: { ...serviceBody.service, state: "POWEROFF" } })) as unknown as typeof fetch;
 
-  const output = (await execute({ service: "keysy-audit", period: "hour" }, ctx)) as Record<string, unknown>;
+  const output = (await execute({ service: "keysy-kafka", period: "hour" }, ctx)) as Record<string, unknown>;
 
   expect(output.state).toBe("POWEROFF");
   expect(output.metrics).toBeNull();
