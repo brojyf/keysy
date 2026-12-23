@@ -76,8 +76,9 @@ rotation, rewrap, and the move are planned in issue #404.
   per batch and the request body size.
 - Never log a KEK, a DEK, a wrapped DEK, or an AAD.
 - Logs go to stdout as JSON and, when `OTEL_EXPORTER_OTLP_ENDPOINT` is set, to
-  the OpenTelemetry Collector over OTLP/HTTP as service `keysy-kms`. On
-  SIGTERM, `kms` stops HTTP within 6 s and sends buffered logs within 9 s,
+  the OpenTelemetry Collector over OTLP/HTTP as service `keysy-kms`, with traces
+  and metrics. Spans carry only the method, route, status, and request ID. On
+  SIGTERM, `kms` stops HTTP within 6 s and sends buffered telemetry within 9 s,
   before s6 stops the collector.
 
 ## Environment

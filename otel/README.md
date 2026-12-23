@@ -1,6 +1,6 @@
 # OpenTelemetry Collector
 
-api, auth, and notify send OTLP/HTTP to this collector on port 4318. The collector
+api, auth, notify, and kms send OTLP/HTTP to this collector on port 4318. The collector
 forwards traces, metrics, and logs to Grafana Cloud.
 
 ## Configuration
