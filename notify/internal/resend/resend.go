@@ -68,10 +68,6 @@ func (c Client) Send(ctx context.Context, idempotencyKey string, email Email) er
 	return &Error{Status: response.StatusCode, Name: failure.Name}
 }
 
-// Retryable reports whether sending the same request again may succeed:
-// network errors, 5xx, the per-second rate limit, the daily quota, which resets at midnight UTC,
-// and a concurrent request with the same key.
-// The monthly quota and other 4xx fail again until someone changes the account or the request.
 func Retryable(err error) bool {
 	var failure *Error
 	if !errors.As(err, &failure) {
