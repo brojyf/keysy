@@ -85,8 +85,7 @@ export default function InvitationList() {
       if (response.status === 429 && body?.error?.code === 'INVITATION_LIMIT_REACHED' && typeof body.error.message === 'string') {
         message = body.error.message
       }
-    } catch {
-    }
+    } catch {}
     if (mounted.current) setFailures((current) => [...current, { message, requestId, retry: () => void renew(email, role) }])
   }
 
@@ -112,8 +111,7 @@ export default function InvitationList() {
       if (response.status < 500 && typeof body?.error?.message === 'string') message = body.error.message
       if (response.status < 500 && code !== 'INVITATION_LIMIT_REACHED') retry = null
       else requestId = response.headers.get('X-Request-ID') || null
-    } catch {
-    }
+    } catch {}
     if (mounted.current) setFailures((current) => [...current, { message, requestId, retry }])
   }
 

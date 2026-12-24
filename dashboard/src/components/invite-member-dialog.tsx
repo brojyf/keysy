@@ -102,7 +102,7 @@ export default function InviteMemberDialog({ ref, owner }: { ref: Ref<HTMLDialog
             <input
               id={emailId}
               className="account-name"
-              // https://bugs.webkit.org/show_bug.cgi?id=176112
+              // https://developer.apple.com/documentation/safari-developer-tools/autofill
               type="text"
               inputMode="email"
               autoComplete="off"

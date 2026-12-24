@@ -5,9 +5,9 @@ export function readInvitationLink() {
 }
 
 export function writeInvitationLink(id: string) {
-  try { window.sessionStorage.setItem(key, id) } catch { }
+  try { window.sessionStorage.setItem(key, id) } catch {}
 }
 
 export function removeInvitationLink() {
-  try { window.sessionStorage.removeItem(key) } catch { }
+  try { window.sessionStorage.removeItem(key) } catch {}
 }

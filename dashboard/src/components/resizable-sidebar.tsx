@@ -20,8 +20,7 @@ function readWidth() {
 function saveWidth(width: number) {
   try {
     localStorage.setItem(storageKey, String(width))
-  } catch {
-  }
+  } catch {}
 }
 
 export default function ResizableSidebar({ children }: { children: ReactNode }) {

@@ -33,7 +33,7 @@ export function setTheme(theme: Theme) {
     const domain = hostname === 'keysy.net' || hostname.endsWith('.keysy.net') ? '; Domain=keysy.net' : ''
     const secure = protocol === 'https:' ? '; Secure' : ''
     document.cookie = `keysy-theme=${theme === 'system' ? '' : theme}; Path=/; SameSite=Lax; Max-Age=${theme === 'system' ? 0 : 31536000}${domain}${secure}`
-  } catch { }
+  } catch {}
   selected = theme
   listeners.forEach((listener) => listener())
   transition?.skipTransition()

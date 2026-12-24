@@ -14,8 +14,7 @@ export function rememberOrganization(userID: string, organizationID: string, org
     const available = new Set(organizations.map((organization) => organization.id))
     const ids = [organizationID, ...readRecentOrganizationIDs(userID)].filter((id) => available.has(id))
     localStorage.setItem(`keysy-recent-orgs:${userID}`, JSON.stringify([...new Set(ids)].slice(0, 3)))
-  } catch {
-  }
+  } catch {}
 }
 
 export function recentOrganizations(organizations: Organization[], recentIDs: string[]): Organization[] {

@@ -55,8 +55,7 @@ export default function InvitationLinkDialog() {
         if (!current.signal.aborted) setResult(invitation)
         return
       }
-    } catch {
-    }
+    } catch {}
     if (!current.signal.aborted) {
       setFailure({ message: serverFailureMessage, requestId: response.headers.get('X-Request-ID') })
       setResult('load-failed')
