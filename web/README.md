@@ -32,7 +32,8 @@ bun run preview  # Preview the production build
 
 ## Structure
 
-- `src/pages/index.astro`: responsive landing page.
+- `src/pages/index.astro`: noindex placeholder home page until launch.
+- `src/pages/_landing.astro`: responsive landing page, hidden until launch. Astro builds no route for `_` files.
 - `src/pages/policy.astro`, `src/pages/terms.astro`: explicit, noindex legal placeholders.
 - `src/layouts/Page.astro`: shared document, navigation, and footer.
 - `src/components/`: content sections, SDK tabs, and illustrative product previews.
@@ -86,3 +87,13 @@ behavior require a separate browser review.
 `astro check` currently does not support TypeScript 7.0. The `check` command
 checks `.ts` and `.tsx` files with TypeScript 7.0.2; `.astro` templates are
 compiled by `build` but do not receive full semantic type checking.
+
+## Restore the landing page
+
+Do these steps together at launch:
+
+1. Move `src/pages/_landing.astro` to `src/pages/index.astro`.
+2. In `src/components/SiteChrome.tsx`, change three footer items from `ComingSoon` to links:
+   Dashboard to `/#dashboard`, CLI to `/#workflow`, and SDKs to `/#sdks`.
+3. In `tests/site.test.ts`, remove `.skip` from the landing tests and delete the
+   "the home page is a noindex placeholder" test.

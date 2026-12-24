@@ -63,7 +63,6 @@ function AuditLogContent() {
                 {result?.events.map((event) => <AuditLogRow key={`${params}:${page}:${event.id}`} event={event} now={new Date()} />)}
                 {query.isError && (
                   <tr><td className="account-table-empty" colSpan={5} role="alert">
-                    {/* Figma Audit log › Page error: retry the same page, so the search and page number stay. */}
                     <span className="audit-log-error">
                       Could not load the audit log.
                       <IconButton shape="square" aria-label="Retry" disabled={query.isFetching} onClick={() => void query.refetch()}><RefreshCw size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden /></IconButton>
@@ -76,7 +75,6 @@ function AuditLogContent() {
           </div>
         )}
       </div>
-      {/* A failed later page keeps the footer so Previous still works; it has no page label. */}
       {(page > 0 || (result && nextCursor !== null)) && (
         <div className="audit-log-pagination">
           <IconButton shape="square" aria-label="Previous page" disabled={page === 0} onClick={() => setStack((current) => current.slice(0, -1))}><ChevronLeft size={16} strokeWidth={2} absoluteStrokeWidth aria-hidden /></IconButton>

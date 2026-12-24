@@ -28,7 +28,6 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	// Fail at startup on a bad KEK, not on the first request.
 	keyring, err := kek.New(c.KEK)
 	if err != nil {
 		log.Fatal(err)

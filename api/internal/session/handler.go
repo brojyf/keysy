@@ -44,7 +44,7 @@ func List(sessions Sessions) gin.HandlerFunc {
 		for _, s := range found {
 			response = append(response, sessionResponse{
 				ID:         s.ID,
-				Client:     "web", // Only web sessions exist today.
+				Client:     "web",
 				Device:     deviceName(s.UserAgent),
 				LastUsedAt: s.LastUsedAt.UTC().Format(time.RFC3339Nano),
 				Current:    s.ID == c.GetString("session_id"),

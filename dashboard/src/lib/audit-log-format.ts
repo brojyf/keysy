@@ -11,7 +11,6 @@ const actionLabels: Record<string, string> = {
   owner_transferred: 'Transferred Owner role',
 }
 
-// Figma Audit log: relative within a day, then a short date; the year shows only for other years.
 export function formatEventTime(occurredAt: string, now: Date) {
   const time = new Date(occurredAt)
   const elapsed = now.getTime() - time.getTime()
@@ -25,7 +24,6 @@ export function formatEventTime(occurredAt: string, now: Date) {
   return time.toLocaleDateString('en-US', sameYear ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' })
 }
 
-// Figma Audit log › Time tooltip: the full local time and its zone.
 export function formatEventTimestamp(occurredAt: string) {
   return new Date(occurredAt).toLocaleString('en-US', {
     month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit', timeZoneName: 'short',

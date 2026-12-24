@@ -2,7 +2,6 @@ import { expect, mock, test } from 'bun:test';
 import { runInNewContext } from 'node:vm';
 
 const script = await Bun.file(new URL('../node_modules/sourcey/dist/client/tabs.js', import.meta.url)).text();
-// Values the stylesheet's --keysy-indicator-* tokens resolve to.
 const indicatorMotion = { '--keysy-indicator-duration': ' 360ms', '--keysy-indicator-easing': ' cubic-bezier(0.4, 0, 0.2, 1)' };
 
 function loadTabs({ reducedMotion = false, supported = true, motionTokens = indicatorMotion } = {}) {

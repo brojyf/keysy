@@ -97,7 +97,6 @@ func assertDashboardCORS(t *testing.T, w *httptest.ResponseRecorder, origin stri
 	}
 }
 
-// The dashboard shows X-Request-ID on server errors, so it must be readable cross-origin.
 func assertExposesRequestID(t *testing.T, w *httptest.ResponseRecorder) {
 	t.Helper()
 	if got := w.Header().Values("Access-Control-Expose-Headers"); len(got) != 1 || got[0] != "X-Request-ID" {

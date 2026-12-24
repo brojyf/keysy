@@ -2,7 +2,6 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { formatLastUsed } from '../src/lib/session-last-used.ts'
 
-// Local time, so calendar-day rules hold in any test time zone.
 const now = new Date(2026, 10, 8, 15, 30)
 const ago = (milliseconds: number) => new Date(now.getTime() - milliseconds).toISOString()
 const at = (year: number, month: number, day: number, hours: number) => new Date(year, month, day, hours).toISOString()

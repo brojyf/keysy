@@ -23,7 +23,6 @@ func TestTimeout(t *testing.T) {
 			}
 			<-c.Request.Context().Done()
 		})
-		// An earlier parent deadline exercises the fixed timeout without a 10s wait.
 		ctx, cancel := context.WithTimeout(context.Background(), time.Millisecond)
 		defer cancel()
 		req := httptest.NewRequest("GET", "/slow", nil).WithContext(ctx)
@@ -62,7 +61,6 @@ func TestTimeoutClientCanceled(t *testing.T) {
 	cancel()
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, httptest.NewRequest("GET", "/slow", nil).WithContext(ctx))
-	// Logs and metrics must not report a canceled request as 200.
 	if w.Code != 499 || w.Body.Len() != 0 {
 		t.Fatalf("%d %s", w.Code, w.Body.String())
 	}
@@ -78,7 +76,6 @@ func TestTimeoutKeepsHandlerStatus(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			r := gin.New()
 			r.Use(Timeout())
-			// c.Status sets the code without writing, so Written() stays false after a committed 204.
 			r.DELETE("/member", func(c *gin.Context) { c.Status(204) })
 			w := httptest.NewRecorder()
 			r.ServeHTTP(w, httptest.NewRequest("DELETE", "/member", nil).WithContext(ctx))

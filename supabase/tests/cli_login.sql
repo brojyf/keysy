@@ -1,5 +1,3 @@
--- Run as a superuser against a disposable database after applying migrations.
--- All fixtures and assertions are rolled back.
 begin;
 
 insert into auth.users (id, email) values
@@ -23,7 +21,6 @@ begin
 end;
 $$;
 
--- Login requests.
 do $$
 declare
   user_1 constant uuid := '90000000-0000-0000-0000-000000000001';
@@ -74,7 +71,6 @@ begin
 end;
 $$;
 
--- Tokens.
 do $$
 declare
   invalid_name text;
@@ -117,7 +113,6 @@ begin
 end;
 $$;
 
--- Account deletion revokes the user's CLI access and keeps other users' tokens.
 select public.revoke_all_user_sessions('90000000-0000-0000-0000-000000000001');
 do $$
 begin
@@ -140,7 +135,6 @@ begin
 end;
 $$;
 
--- RLS must deny direct reads even when API roles have table privileges.
 insert into auth.users (id, email) values ('90000000-0000-0000-0000-000000000003', 'rls@example.com');
 insert into public.cli_login_requests (code_challenge, user_id, code_hash)
   values (repeat('d', 43), '90000000-0000-0000-0000-000000000003', sha256('code'));

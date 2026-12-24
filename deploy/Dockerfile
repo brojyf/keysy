@@ -1,6 +1,4 @@
 # syntax=docker/dockerfile:1
-# One image runs nginx, api, auth, notify, kms, and the OTel collector under s6.
-# Build with the repository root as the context.
 
 FROM golang:1.27.3 AS api-build
 WORKDIR /src/api
@@ -41,9 +39,8 @@ COPY --from=auth-build /out/auth /usr/local/bin/keysy-auth
 COPY --from=notify-build /out/notify /usr/local/bin/keysy-notify
 COPY --from=kms-build /out/kms /usr/local/bin/keysy-kms
 COPY deploy/nginx.conf /etc/nginx/nginx.conf
-# s6-supervise writes its state into each service directory.
 COPY --chown=node:node deploy/s6 /etc/s6
 USER node
 EXPOSE 8000
-# Fly's init stays pid 1, so this uses plain s6-svscan; s6-overlay refuses to run unless it is pid 1.
+# https://github.com/just-containers/s6-overlay/issues/634
 CMD ["s6-svscan", "/etc/s6"]

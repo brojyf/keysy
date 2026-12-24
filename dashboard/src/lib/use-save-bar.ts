@@ -3,7 +3,6 @@ import { exitAnimationFinished } from './exit-animation'
 
 type SaveState = 'idle' | 'saving' | 'saved' | 'leaving'
 
-/** Mount, success, and exit lifecycle for a one-field floating save bar. */
 export function useSaveBar(changed: boolean) {
   const [saveState, setSaveState] = useState<SaveState>('idle')
   const saving = saveState === 'saving'

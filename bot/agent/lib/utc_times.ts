@@ -1,8 +1,6 @@
 type Sample = [string | number, ...unknown[]];
 type Series = { values?: Sample[]; value?: Sample };
 
-// The model cannot convert unix timestamps reliably, so tools return ISO UTC times.
-// Loki log lines (streams) carry nanosecond strings; Loki and Prometheus metric samples carry seconds.
 export function withUtcTimes(resultType: string, result: unknown) {
   const toUtc = (time: string | number) =>
     new Date(resultType === "streams" ? Number(BigInt(time) / 1_000_000n) : Number(time) * 1000).toISOString();

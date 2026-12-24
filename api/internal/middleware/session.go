@@ -36,7 +36,6 @@ func OpenCookie(key []byte, value string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	// Auth seals with the full name as AAD, including on HTTP localhost.
 	token, err := aead.Open(nil, nil, sealed, []byte(accessCookieName))
 	return string(token), err
 }
@@ -61,12 +60,10 @@ func Session(key []byte, localHTTP bool, issuer string, keyfunc func(context.Con
 		claims := &sessionClaims{}
 		parsed, err := jwt.ParseWithClaims(token, claims, keyfunc(c.Request.Context()), jwt.WithValidMethods([]string{"ES256"}), jwt.WithIssuer(issuer), jwt.WithAudience("authenticated"), jwt.WithExpirationRequired())
 		if err != nil && c.Request.Context().Err() != nil {
-			// A JWKS refresh hit the request deadline; Timeout writes the 503.
 			c.Abort()
 			return
 		}
 		if errors.Is(err, jwt.ErrTokenUnverifiable) && (!keysAvailable() || errors.Is(err, jwks.ErrUnavailable)) {
-			// A failed or rate-limited JWKS lookup does not mean the session is invalid.
 			Error(c, http.StatusServiceUnavailable, "KEYS_UNAVAILABLE", "Your session cannot be verified right now. Try again later.")
 			return
 		}

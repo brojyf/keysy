@@ -59,6 +59,8 @@ rotation, rewrap, and the move are planned in issue #404.
   request fails as a whole; an item that does not open fails alone, and the
   other items still succeed. The response never says why an item failed.
 - Values are standard base64. Limits are constants in `internal/deks`.
+  `MaxItems` must be at least `MaxChanges` in `api/internal/secret`, or large
+  saves fail.
 - Review each endpoint's design with the user before you implement it.
 
 ## Cryptography

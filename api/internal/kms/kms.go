@@ -1,5 +1,3 @@
-// Package kms calls the kms service, which wraps DEKs with the KEK.
-// api generates every DEK; kms never sees a secret value.
 package kms
 
 import (
@@ -15,30 +13,24 @@ import (
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 )
 
-// WrappedDEKSize is the 12-byte nonce, 32-byte DEK, and 16-byte GCM tag.
 const WrappedDEKSize = 60
 
-// DEKSize is the size of an AES-256 key.
 const DEKSize = 32
 
-// WrapItem is one DEK to wrap. AAD is org_id + "/" + secret id.
 type WrapItem struct {
 	DEK []byte `json:"dek"`
 	AAD string `json:"aad"`
 }
 
 type Client struct {
-	URL  string
-	Key  string
-	HTTP *http.Client
-	// Timeout is derived from the request context, so the upstream deadline still applies. Zero means 5 s.
+	URL     string
+	Key     string
+	HTTP    *http.Client
 	Timeout time.Duration
 }
 
-// noRedirects never follows a redirect: Go would send X-Internal-Key to the redirect target.
 var noRedirects = &http.Client{Transport: otelhttp.NewTransport(http.DefaultTransport), CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 
-// Wrap sends all items in one request and returns the wrapped DEKs in the same order.
 func (c Client) Wrap(ctx context.Context, requestID string, items []WrapItem) ([][]byte, error) {
 	response, cancel, err := c.post(ctx, requestID, "/v0/wrap", struct {
 		Items []WrapItem `json:"items"`
@@ -76,7 +68,6 @@ func (c Client) Wrap(ctx context.Context, requestID string, items []WrapItem) ([
 	return wrapped, nil
 }
 
-// post keeps the timeout active until the caller finishes reading the response.
 func (c Client) post(ctx context.Context, requestID, path string, body any) (*http.Response, context.CancelFunc, error) {
 	payload, err := json.Marshal(body)
 	if err != nil {

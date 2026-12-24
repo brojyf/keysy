@@ -59,6 +59,8 @@ services.
   - `POST /v0/auth/logout` revokes only the current Supabase session
     (`scope=local`) and clears all auth cookies. Without a valid access
     cookie, it refreshes first so it can still revoke the session.
+    `logoutTimeout` covers up to three upstream calls and must stay below the
+    20 s server write timeout.
   - Credentialed CORS is allowed only for logout and refresh, and only from the
     exact origin of `WEB_APP_URL`.
 

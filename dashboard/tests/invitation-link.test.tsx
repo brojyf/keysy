@@ -144,7 +144,6 @@ test('a fast retry failure keeps the load failure dialog open', async () => {
     .mockImplementationOnce(() => Promise.reject(new TypeError('Network error')))
   await render()
   const failureDialog = container.querySelector('dialog')!
-  // Browsers fire close in a later task; happy-dom fires it inside close().
   failureDialog.close = () => {
     failureDialog.removeAttribute('open')
     setTimeout(() => failureDialog.dispatchEvent(new browser.Event('close')))
@@ -181,7 +180,6 @@ test('sign out cannot be dismissed while pending', async () => {
     expect(button('Cancel').disabled).toBe(true)
     expect(browser.sessionStorage.getItem(key)).toBe('invite-1')
   } finally {
-    // A pending logout keeps shared session state that blocks refreshes in later tests.
     await settle(() => finishLogout(new Response(null, { status: 500 })))
   }
 })

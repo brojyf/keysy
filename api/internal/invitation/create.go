@@ -18,8 +18,6 @@ var (
 	ErrLimitReached     = errors.New("invitation limit reached")
 )
 
-// The Owner invites Admins and Developers. Admins invite only Developers.
-// The upsert in Create repeats this rule for renewals: Admins cannot renew an Admin invitation.
 func canInvite(callerRole, role string) bool {
 	return callerRole == "owner" || callerRole == "admin" && role == "developer"
 }
@@ -32,11 +30,6 @@ type invitationEmail struct {
 	} `json:"template"`
 }
 
-// Create invites email to the org, or renews its expired invitation, and queues the invitation email.
-// Its only explicit lock is FOR KEY SHARE on the org row, taken first: org deletion waits for the invite,
-// so the two never lock the org and invitation rows in opposite orders. The unique (org_id, email) key and
-// the conditional window update make concurrent requests wait for each other, and READ COMMITTED gives each
-// statement a new snapshot.
 func (s Store) Create(ctx context.Context, callerID, orgID, email, role string) (Invitation, error) {
 	var created Invitation
 	err := s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -56,8 +49,6 @@ func (s Store) Create(ctx context.Context, callerID, orgID, email, role string) 
 			return ErrForbidden
 		}
 
-		// A new email inserts a row. An expired invitation is renewed in place with the same ID,
-		// unless an Admin tries to renew an Admin invitation. A pending invitation is left unchanged.
 		var row struct {
 			ID        string
 			StartedAt time.Time
@@ -72,7 +63,6 @@ func (s Store) Create(ctx context.Context, callerID, orgID, email, role string) 
 			return err
 		}
 		if row.ID == "" {
-			// ON CONFLICT locked the existing row, so this read sees the row that blocked the write.
 			var expired bool
 			if err := tx.Raw(`SELECT started_at + make_interval(hours => ?) <= now() FROM public.invitations
 				WHERE org_id = ? AND email = ?`, expiryHours, orgID, email).Scan(&expired).Error; err != nil {
@@ -84,8 +74,6 @@ func (s Store) Create(ctx context.Context, callerID, orgID, email, role string) 
 			return ErrInvitationExists
 		}
 
-		// Checked after the upsert: if the invitee is accepting an invitation right now, the upsert
-		// waits for that commit, and this statement then sees the new member.
 		var member bool
 		if err := tx.Raw(`SELECT EXISTS (SELECT 1 FROM public.members AS members
 			JOIN public.profiles AS profiles ON profiles.id = members.user_id
@@ -109,8 +97,6 @@ func (s Store) Create(ctx context.Context, callerID, orgID, email, role string) 
 	return created, err
 }
 
-// useWindowSend counts one email in the org's 24-hour window, or returns ErrLimitReached.
-// Callers run it after every other check, so rejected requests do not use the window.
 func (s Store) useWindowSend(tx *gorm.DB, orgID string) error {
 	result := tx.Exec(`UPDATE public.orgs SET
 		invitation_window_started_at = CASE WHEN invitation_window_started_at IS NULL
@@ -129,7 +115,6 @@ func (s Store) useWindowSend(tx *gorm.DB, orgID string) error {
 	return nil
 }
 
-// queueInvitationEmail writes the invitation email to the outbox. expiresAt must be UTC.
 func (s Store) queueInvitationEmail(tx *gorm.DB, to, orgName, inviterName, invitationID string, expiresAt time.Time) error {
 	message := invitationEmail{To: to}
 	message.Template.ID = "invitation"

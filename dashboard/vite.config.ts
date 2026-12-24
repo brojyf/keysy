@@ -19,7 +19,6 @@ export function validateServiceURLs(command: string, env: Record<string, string 
   }
 }
 
-// Starts the session check while the JavaScript downloads. Uses the same URL rule as apiFetch('/v0/me').
 export function sessionPreload(env: Record<string, string | undefined>): Plugin {
   const href = new URL('/v0/me', resolveAPIURL(env.VITE_API_URL)).href
   return {

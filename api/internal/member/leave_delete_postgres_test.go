@@ -50,7 +50,6 @@ func TestLeaveWaitsForOrgDeletionPostgres(t *testing.T) {
 		default:
 		}
 	}
-	// NOWAIT proves Leave has not locked the member before waiting for the org.
 	if err := blocker.Exec("SELECT 1 FROM public.members WHERE org_id = ? AND user_id = ? FOR UPDATE NOWAIT", orgID, devID).Error; err != nil {
 		t.Fatalf("member row is locked: %v", err)
 	}

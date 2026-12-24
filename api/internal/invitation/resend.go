@@ -13,11 +13,6 @@ var (
 	ErrResendTooSoon     = errors.New("invitation sent less than 24 hours ago")
 )
 
-// Resend emails a pending invitation again. The 7-day period, the role, and invited_by_email stay the same;
-// only last_sent_at changes. Expired invitations are renewed through Create instead.
-// Like Create, it locks the org row with FOR KEY SHARE first, so it never deadlocks with org deletion.
-// It then locks the invitation row, so a concurrent resend or role change finishes first
-// and every check reads the same, current row. Only one email is queued.
 func (s Store) Resend(ctx context.Context, callerID, orgID, invitationID string) error {
 	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var caller struct{ Role, DisplayName, OrgName string }

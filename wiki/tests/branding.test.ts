@@ -107,7 +107,6 @@ test('search section headings use bold primary text in both themes', () => {
 });
 
 test('search and drawer menus use the design raised layer color in both themes', () => {
-  // Sourcey's dark search dialog rule also uses #sourcey, so only that selector needs a dark override.
   expect(stylesheet).toMatch(/#sourcey \.search-dialog-inner,\s*#sourcey \.drawer-dropdown-list,\s*#sourcey \.drawer-dropdown-trigger\[aria-expanded='true'\],\s*\.dark #sourcey \.search-dialog-inner\s*\{\s*background: var\(--keysy-raised\);/);
 });
 
@@ -119,7 +118,6 @@ test('both logo variants share an outlined Geist SemiBold wordmark without font 
   const variants = await Promise.all(['light', 'dark'].map(async (mode) => {
     const svg = await Bun.file(new URL(`logo/${mode}.svg`, docs)).text();
     expect(svg).toContain('<desc>Keysy logo with a Geist SemiBold wordmark.</desc>');
-    // Same mark as design/logo/logo.svg: the wordmark is tracked −4%, so it runs wider than 234.
     expect(svg).toContain('width="241.14" height="85" viewBox="0 0 241.14 85"');
     expect(svg).not.toMatch(/<text\b|<image\b|<foreignObject\b|@font-face|font-family=/);
     const paths = [...svg.matchAll(/<path\b[^>]*\bd="([^"]+)"/g)].map((match) => match[1]);

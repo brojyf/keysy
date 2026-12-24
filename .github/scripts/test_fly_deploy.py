@@ -304,7 +304,6 @@ class DeployCheckTestCase(unittest.TestCase):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         path = Path(directory.name)
-        # Use real curl against a local fixture. Remove retry delays from tests.
         wrapper = path / "curl"
         wrapper.write_text('''#!/usr/bin/env python3
 import os
@@ -387,7 +386,6 @@ class DashboardAssetCheckTests(DeployCheckTestCase):
         self.asset_status = 404
         self.assertNotEqual(self.run_step().returncode, 0)
 
-    # Workers SPA fallback answers a missing asset with 200 and the HTML shell.
     def test_html_fallback_for_an_asset_fails(self):
         self.asset_type = "text/html; charset=utf-8"
         result = self.run_step()
@@ -395,7 +393,6 @@ class DashboardAssetCheckTests(DeployCheckTestCase):
         self.assertIn("/assets/app.css", result.stdout + result.stderr)
         self.assertEqual(len([path for path, _ in self.requests if path.startswith("/assets/")]), 12)
 
-    # An edge can still serve the previous version for a few seconds after deploy.
     def test_asset_check_retries_until_the_new_version_propagates(self):
         self.stale_asset_responses = 2
         result = self.run_step()

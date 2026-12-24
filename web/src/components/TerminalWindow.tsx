@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { DesignAsset } from "./DesignAsset";
 
-// The dark terminal shared by the hero preview and the workflow section.
 export function TerminalWindow({
   className,
   folder,

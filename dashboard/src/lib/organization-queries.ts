@@ -35,7 +35,6 @@ export function useOrganizationMutations(userID: string, sessionSignal: AbortSig
   const currentOrganizations = () => queryClient.getQueryData<Organization[]>(queryKey) ?? []
 
   function refreshOrganizations() {
-    // Invalidation replaces an older GET; its callers wait for the replacement too.
     return queryClient.invalidateQueries(filters, { throwOnError: true })
   }
 
@@ -82,7 +81,6 @@ export function useOrganizationMutations(userID: string, sessionSignal: AbortSig
     networkMode: 'always',
   })
 
-  // Deleting and leaving both remove the org from the user's list, so they share reconciliation.
   const remove = useMutation({
     mutationKey: [...queryKey, 'delete'],
     mutationFn: async ({ organizationID, leave }: { organizationID: string; leave: boolean }) => {
