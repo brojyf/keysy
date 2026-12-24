@@ -4,11 +4,8 @@ import "testing"
 
 func TestLoad(t *testing.T) {
 	settings := map[string]string{
-		"KAFKA_BROKERS":         "kafka-a.test:12345, kafka-b.test:12345,",
-		"NOTIFY_KAFKA_USERNAME": "keysy-notify",
-		"NOTIFY_KAFKA_PASSWORD": "secret",
-		"KAFKA_CA_FILE":         "/etc/keysy/aiven-ca.pem",
-		"RESEND_API_KEY":        "re_test",
+		"NOTIFY_DATABASE_URL": "postgres://keysy_notify:secret@localhost:5432/postgres",
+		"RESEND_API_KEY":      "re_test",
 	}
 	for name, value := range settings {
 		t.Setenv(name, value)
@@ -17,7 +14,7 @@ func TestLoad(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(c.KafkaBrokers) != 2 || c.KafkaBrokers[1] != "kafka-b.test:12345" || c.KafkaUsername != "keysy-notify" || c.KafkaPassword != "secret" || c.KafkaCAFile != "/etc/keysy/aiven-ca.pem" || c.ResendAPIKey != "re_test" {
+	if c.DatabaseURL != settings["NOTIFY_DATABASE_URL"] || c.ResendAPIKey != "re_test" {
 		t.Fatalf("unexpected config: %+v", c)
 	}
 	for name := range settings {
