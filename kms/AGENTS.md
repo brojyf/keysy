@@ -27,7 +27,7 @@ On the `keysy` machine (first):
 In the second Fly account (target):
 
 - Run `kms` as its own Fly app. Store the KEK only as a Fly secret of that app.
-  Never give `kms` database, Kafka, or Supabase credentials.
+  Never give `kms` database or Supabase credentials.
 - Use a separate deploy credential for the second account. The main
   repository's Fly token must not be able to deploy `kms`.
 - Fly private networks do not connect across accounts, so `api` calls `kms`
@@ -76,8 +76,9 @@ rotation, rewrap, and the move are planned in issue #404.
   per batch and the request body size.
 - Never log a KEK, a DEK, a wrapped DEK, or an AAD.
 - Logs go to stdout as JSON and, when `OTEL_EXPORTER_OTLP_ENDPOINT` is set, to
-  the OpenTelemetry Collector over OTLP/HTTP as service `keysy-kms`. On
-  SIGTERM, `kms` stops HTTP within 6 s and sends buffered logs within 9 s,
+  the OpenTelemetry Collector over OTLP/HTTP as service `keysy-kms`, with traces
+  and metrics. Spans carry only the method, route, status, and request ID. On
+  SIGTERM, `kms` stops HTTP within 6 s and sends buffered telemetry within 9 s,
   before s6 stops the collector.
 
 ## Environment

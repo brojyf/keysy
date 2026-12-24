@@ -3,6 +3,7 @@ package me
 import (
 	"bytes"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"strings"
 
@@ -54,6 +55,7 @@ func Patch(profiles Profiles) gin.HandlerFunc {
 			return
 		}
 		if err != nil {
+			slog.ErrorContext(c.Request.Context(), "profile update failed", "error", err)
 			middleware.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "Your profile could not be updated. Try again later.")
 			return
 		}
@@ -65,6 +67,7 @@ func Patch(profiles Profiles) gin.HandlerFunc {
 			return
 		}
 		if err != nil {
+			slog.ErrorContext(c.Request.Context(), "profile read failed", "error", err)
 			middleware.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "Your profile could not be loaded. Try again later.")
 			return
 		}

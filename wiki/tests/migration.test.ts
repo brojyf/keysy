@@ -23,7 +23,6 @@ const routes = [
   ['auth', 'Keysy Auth API'],
   ['notify/overview', 'Introduction'],
   ...emailTemplates.map(([alias, title]) => [`notify/templates/${alias}`, title]),
-  ['audit/overview', 'Introduction'],
   ['kms/overview', 'Introduction'],
   ['cli/overview', 'Introduction'],
   ['cli/endpoints', 'Endpoint overview'],
@@ -41,7 +40,7 @@ async function matches(html: string, selector: string) {
 }
 
 test('navigation gives each service a section and includes references under Overview', async () => {
-  expect(config.navigation.tabs.map((tab) => tab.tab)).toEqual(['Overview', 'API', 'Auth', 'Notify', 'Audit', 'KMS', 'CLI', 'Dashboard']);
+  expect(config.navigation.tabs.map((tab) => tab.tab)).toEqual(['Overview', 'API', 'Auth', 'Notify', 'KMS', 'CLI', 'Dashboard']);
   expect(config.prettyUrls).toBe('strip');
   const html = await Bun.file(new URL('index.html', output)).text();
   expect((await matches(html, '#sidebar nav[aria-label="Overview"] a')).map(({ href }) => href)).toEqual([
@@ -101,6 +100,17 @@ test('Notify redirects its former endpoints and email preview pages', async () =
   expect(redirects).toContain('/notify/email-preview /notify/templates/invitation 301');
 });
 
+test('the former audit overview redirects to the database schema', async () => {
+  const redirects = await Bun.file(new URL('_redirects', output)).text();
+  expect(redirects).toContain('/audit/overview /database-schema 301');
+});
+
+test('the former audit Markdown page links to the database schema export', async () => {
+  const markdown = await Bun.file(new URL('audit/overview.md', output)).text();
+  const links = [...markdown.matchAll(/\]\(([^)]+)\)/g)].map(([, href]) => href);
+  expect(links).toEqual(['/database-schema.md']);
+});
+
 test('the former Notify Markdown page links to all four template exports', async () => {
   const markdown = await Bun.file(new URL('notify/email-preview.md', output)).text();
   const links = [...markdown.matchAll(/\]\(([^)]+)\)/g)].map(([, href]) => href);
@@ -121,6 +131,7 @@ test('only documentation pages and declared HTML assets are published', async ()
   expect(files.filter((file) => !referencePage.test(file)).sort()).toEqual([
     ...routes.map(([route]) => `${route}.html`),
     'architecture/system-architecture.html', 'architecture/system-architecture-vertical.html', '404.html',
+    'audit/overview/index.html',
     'notify/endpoints/index.html', 'notify/email-preview/index.html',
     ...emailTemplates.map(([alias]) => `notify/email-templates/${alias}.html`),
   ].sort());
@@ -236,7 +247,7 @@ for (const [route, title] of routes) {
     expect(canonical?.href).toBe(publicUrl);
     expect(document?.lang).toBe('en');
     expect(await matches(html, 'link[rel="alternate"][hreflang]')).toHaveLength(0);
-    expect(await matches(html, '.sourcey-section-tabs > a')).toHaveLength(8);
+    expect(await matches(html, '.sourcey-section-tabs > a')).toHaveLength(7);
     const [activeTab] = await matches(html, '.sourcey-section-tabs > a[aria-current="page"]');
     const activeTabHref = ['api', 'auth'].includes(route!) ? `/${route}` : route!.includes('/') ? `/${route!.split('/')[0]}/overview` : '/';
     expect(activeTab?.href).toBe(activeTabHref);
@@ -251,8 +262,8 @@ for (const [route, title] of routes) {
     expect(await matches(html, '#theme-toggle svg g')).toHaveLength(1);
     if (!['api', 'auth'].includes(route!)) {
       expect(await matches(html, '#content-area > header .h-5')).toHaveLength(1);
-      // The Audit and KMS tabs have one page each, so they have no previous or next page.
-      if (!['audit/overview', 'kms/overview'].includes(route!)) {
+      // The KMS tab has one page, so it has no previous or next page.
+      if (route !== 'kms/overview') {
         const [pagination] = await matches(html, '#content-area > nav');
         expect(pagination?.['aria-label']).toBe('Previous and next page');
         expect(stylesheet).toContain(`#sourcey #content-area > nav[aria-label='${pagination!['aria-label']}']`);
@@ -386,12 +397,9 @@ test('API and Auth sidebars show their general pages and list every endpoint by 
   }
 });
 
-test('API and Audit sidebars link to the database schema pages', async () => {
+test('the API sidebar links to the database schema page', async () => {
   const api = await Bun.file(new URL('api.html', output)).text();
   expect(await matches(api, '#sidebar nav[aria-label="API"] a[href="/database-schema"]')).toHaveLength(1);
-
-  const audit = await Bun.file(new URL('audit/overview.html', output)).text();
-  expect(await matches(audit, '#sidebar nav[aria-label="Audit"] a[href="/database-schema#audit-database"]')).toHaveLength(1);
 });
 
 test('the API sidebar groups member endpoints under People', async () => {

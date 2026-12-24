@@ -8,8 +8,7 @@ kill_timeout = "15s"
 
 # Secrets (fly secrets set): DATABASE_URL, OAUTH_COOKIE_KEY, SUPABASE_PUBLISHABLE_KEY,
 # GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GRAFANA_CLOUD_OTLP_ENDPOINT, GRAFANA_CLOUD_OTLP_AUTH,
-# KAFKA_BROKERS, KAFKA_USERNAME, KAFKA_PASSWORD, NOTIFY_KAFKA_USERNAME,
-# NOTIFY_KAFKA_PASSWORD, RESEND_API_KEY, KEK, KMS_INTERNAL_KEY.
+# NOTIFY_DATABASE_URL, RESEND_API_KEY, KEK, KMS_INTERNAL_KEY.
 [env]
   AUTH_URL = "https://auth.keysy.net"
   KMS_URL = "http://127.0.0.1:8083"
@@ -17,7 +16,6 @@ kill_timeout = "15s"
   COOKIE_DOMAIN = "keysy.net"
   SUPABASE_URL = "https://fwlaxjslfaqarfxiuskd.supabase.co"
   OTEL_EXPORTER_OTLP_ENDPOINT = "http://127.0.0.1:4318"
-  KAFKA_CA_FILE = "/etc/keysy/aiven-ca.pem"
 
 [http_service]
   internal_port = 8000

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sourced by test-supabase-sql.sh and test-api-postgres.sh. It starts a
+# Sourced by the test-*.sh scripts in this directory. It starts a
 # disposable Supabase Postgres container, applies every migration, and adds
 # the auth.sessions stub. The container is removed when the caller exits.
 
