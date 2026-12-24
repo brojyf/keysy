@@ -47,13 +47,15 @@ test('the ERD section shows only the diagram', () => {
   expect(schema.slice(schema.indexOf('## ERD'))).toBe('## ERD\n\n<ThemedImage src="/architecture/erd.svg" darkSrc="/architecture/erd-dark.svg" alt="Entity relationship diagram" />\n');
 });
 
-test('architecture sources show notify polling the outbox without Kafka or the audit service', async () => {
-  for (const name of ['system-architecture.json', 'system-architecture-vertical.json']) {
-    const source = await Bun.file(new URL(`../public/architecture/${name}`, import.meta.url)).json();
+test('both architecture layouts show notify polling the outbox without Kafka or the audit service', async () => {
+  for (const name of ['system-architecture', 'system-architecture-vertical']) {
+    const source = await Bun.file(new URL(`../public/architecture/${name}.json`, import.meta.url)).json();
     const removed = ['audit', 'auditdb', 'relay', 'kafka'];
     expect(source.components.some((node: { id: string }) => removed.includes(node.id))).toBe(false);
     expect(source.connections.some((edge: { from: string; to: string }) => removed.includes(edge.from) || removed.includes(edge.to))).toBe(false);
     expect(source.connections).toContainEqual(expect.objectContaining({ from: 'supabase', to: 'notify', label: 'poll outbox' }));
+    const html = await Bun.file(new URL(`../public/architecture/${name}.html`, import.meta.url)).text();
+    expect(html).toContain('data-edge-from="supabase" data-edge-to="notify"');
   }
 });
 

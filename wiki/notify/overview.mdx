@@ -12,3 +12,4 @@ Resend keeps an idempotency key for 24 hours.
 `notify` retries temporary failures until the request is 24 hours old, so a retry never runs without that protection.
 When a failure is permanent or the request is too old, `notify` logs "notify email failed" and keeps the row in `public.outbox` with `failed_at` and `failure_reason`.
 Failed rows are never deleted automatically.
+A manual replay of a failed row can send a second email when the result of an earlier attempt is unknown, because Resend may no longer keep the idempotency key.
