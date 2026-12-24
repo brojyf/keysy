@@ -8,7 +8,6 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// Scripts depend on these exit codes. Do not change them. README.md lists them.
 const (
 	exitOK          = 0
 	exitError       = 1
@@ -16,7 +15,6 @@ const (
 	exitNotSignedIn = 4
 )
 
-// usageError is a mistake in the command line, such as an unknown flag.
 type usageError struct {
 	err     error
 	command string
@@ -25,7 +23,6 @@ type usageError struct {
 func (e usageError) Error() string { return e.err.Error() }
 func (e usageError) Unwrap() error { return e.err }
 
-// usageArgs reports an argument mistake as a usageError.
 func usageArgs(check cobra.PositionalArgs) cobra.PositionalArgs {
 	return func(cmd *cobra.Command, args []string) error {
 		if err := check(cmd, args); err != nil {

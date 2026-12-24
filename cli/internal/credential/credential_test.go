@@ -54,7 +54,6 @@ func wantNoFile(t *testing.T, s Store) {
 	}
 }
 
-// Both places must behave the same for the caller.
 func TestStore(t *testing.T) {
 	for _, inFile := range []bool{false, true} {
 		name := "system store"
