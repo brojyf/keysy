@@ -7,9 +7,9 @@ declare
   email_event public.outbox;
 begin
   assert (select array_agg(attname::text order by attnum)
-      = array['event_id', 'type', 'payload', 'created_at']
+      = array['event_id', 'type', 'payload', 'created_at', 'attempts', 'next_attempt_at', 'failed_at', 'failure_reason']
     from pg_attribute where attrelid = 'public.outbox'::regclass and attnum > 0 and not attisdropped),
-    'The outbox must contain only event_id, type, payload, and created_at';
+    'The outbox must contain only the event and its delivery state';
   assert (select relrowsecurity from pg_class where oid = 'public.outbox'::regclass),
     'The outbox must enable RLS';
 
@@ -18,6 +18,27 @@ begin
   returning * into email_event;
   assert email_event.event_id is not null, 'The database must generate event_id';
   assert email_event.created_at is not null, 'The database must set created_at';
+  assert email_event.attempts = 0, 'A new email must have no attempts';
+  assert email_event.next_attempt_at <= clock_timestamp(), 'A new email must be due at once';
+  assert email_event.failed_at is null and email_event.failure_reason is null, 'A new email must not be failed';
+
+  update public.outbox set failed_at = clock_timestamp(), failure_reason = 'validation_error'
+  where event_id = email_event.event_id;
+
+  begin
+    update public.outbox set failure_reason = null where event_id = email_event.event_id;
+    raise exception 'A failed email without a reason must fail';
+  exception when check_violation then null;
+  end;
+
+  begin
+    update public.outbox set failed_at = null where event_id = email_event.event_id;
+    raise exception 'A reason without a failure time must fail';
+  exception when check_violation then null;
+  end;
+
+  update public.outbox set failed_at = null, failure_reason = null
+  where event_id = email_event.event_id;
 
   begin
     insert into public.outbox (type, payload) values ('audit', '{"action": "joined"}');
