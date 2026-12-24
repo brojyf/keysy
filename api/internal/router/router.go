@@ -30,6 +30,11 @@ type Deps struct {
 	Session   gin.HandlerFunc
 }
 
+var cliRoutes = map[string]bool{
+	"GET /v0/me":   true,
+	"GET /v0/orgs": true,
+}
+
 // New builds the engine.
 func New(d Deps) *gin.Engine {
 	router := gin.New()
@@ -56,7 +61,7 @@ func New(d Deps) *gin.Engine {
 	secrets := secret.Store{DB: d.DB, KMS: d.KMS}
 
 	// CORS answers every preflight, so routes need no OPTIONS handler.
-	v0 := router.Group("/v0", d.Session)
+	v0 := router.Group("/v0", d.Session, middleware.AllowCLI(cliRoutes))
 	v0.GET("/me", me.Get(profiles))
 	v0.PATCH("/me", me.Patch(profiles))
 	v0.DELETE("/me", me.Delete(profiles))

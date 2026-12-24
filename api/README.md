@@ -100,12 +100,13 @@ Production uses `https://api.keysy.net` and `https://dashboard.keysy.net/`.
 The dashboard's `.env.production` sets `VITE_API_URL`.
 Local development uses `http://localhost:8081` and `http://localhost:5173/`.
 
-The API reads only the sealed `__Secure-keysy-access` cookie, or `keysy-access`
+The dashboard sends the sealed `__Secure-keysy-access` cookie, or `keysy-access`
 when `WEB_APP_URL` is HTTP localhost. Both use `__Secure-keysy-access` as AES-GCM
 AAD. JWT verification uses cached Supabase JWKS at
 `${SUPABASE_URL}/auth/v1/.well-known/jwks.json`, requires ES256, the Supabase
-`/auth/v1` issuer, `authenticated` audience, expiration, and a `session_id` claim. Bearer tokens are
-not accepted. Responses use `Cache-Control: no-store`.
+`/auth/v1` issuer, `authenticated` audience, expiration, and a `session_id` claim. The CLI
+sends a token sealed with the AAD `keysy-cli-access` in the `Authorization: Bearer` header, and can call
+only the routes in `cliRoutes`. A raw Supabase token is not accepted. Responses use `Cache-Control: no-store`.
 
 ## Run and verify
 

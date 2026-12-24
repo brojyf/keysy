@@ -25,6 +25,7 @@ paths:
       tags: [Account]
       security:
         - accessCookie: []
+        - cliToken: []
       operationId: getMe
       summary: Get the signed-in user
       description: Returns the signed-in user's profile.
@@ -284,6 +285,7 @@ paths:
       tags: [Orgs]
       security:
         - accessCookie: []
+        - cliToken: []
       operationId: listOrgs
       summary: List the signed-in user's orgs
       description: Returns all orgs the signed-in user belongs to. Accounts scheduled for deletion get an empty array. Sorted by name. There is no pagination.
@@ -1749,6 +1751,10 @@ components:
       in: cookie
       name: __Secure-keysy-access
       description: The encrypted access token cookie. On local HTTP its name is `keysy-access`.
+    cliToken:
+      type: http
+      scheme: bearer
+      description: The encrypted access token from CLI sign-in. Endpoints that do not list it return 403 CLI_FORBIDDEN to the CLI.
   parameters:
     OrgId:
       name: orgId

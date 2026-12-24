@@ -76,13 +76,13 @@ func TestSessionJWKS(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, local := range []bool{false, true} {
-		for _, scenario := range []string{"valid", "expired", "missing-exp", "wrong-alg", "wrong-iss", "wrong-aud", "missing-sub", "missing-session", "bad-avatar", "relative-avatar", "no-host-avatar", "missing-cookie", "duplicate", "bad-seal", "bearer", "wrong-signature"} {
+		for _, scenario := range []string{"valid", "expired", "missing-exp", "wrong-alg", "wrong-iss", "wrong-aud", "missing-sub", "missing-session", "bad-avatar", "relative-avatar", "no-host-avatar", "missing-cookie", "duplicate", "bad-seal", "bearer", "cli", "cli-expired", "cli-cookie-seal", "cli-wrong-scheme", "cli-duplicate", "cli-seal-in-cookie", "bad-bearer-with-cookie", "wrong-signature"} {
 			t.Run(scenario+map[bool]string{true: "/local", false: "/prod"}[local], func(t *testing.T) {
 				claims := jwt.MapClaims{"sub": "user-123", "session_id": "session-123", "email": "user@example.test", "iss": server.URL + "/auth/v1", "aud": "authenticated", "exp": time.Now().Add(time.Hour).Unix(), "user_metadata": map[string]any{"avatar_url": "https://google.test/photo"}}
 				method := jwt.SigningMethodES256
 				var signingKey any = private
 				switch scenario {
-				case "expired":
+				case "expired", "cli-expired":
 					claims["exp"] = time.Now().Add(-time.Hour).Unix()
 				case "missing-exp":
 					delete(claims, "exp")
@@ -123,6 +123,9 @@ func TestSessionJWKS(t *testing.T) {
 					name = "keysy-access"
 				}
 				value := sealedCookie(t, signed, accessCookieName)
+				if scenario == "cli-seal-in-cookie" {
+					value = sealedCookie(t, signed, cliAccessName)
+				}
 				if scenario == "bad-seal" {
 					value = "invalid"
 				}
@@ -132,7 +135,7 @@ func TestSessionJWKS(t *testing.T) {
 					c.JSON(200, gin.H{"id": c.GetString("user_id"), "email": c.GetString("email"), "avatar": c.GetString("avatar_url"), "session": c.GetString("session_id")})
 				})
 				req := httptest.NewRequest("GET", "/v0/me", nil)
-				if scenario != "missing-cookie" && scenario != "bearer" {
+				if scenario != "missing-cookie" && scenario != "bearer" && (!strings.HasPrefix(scenario, "cli") || scenario == "cli-seal-in-cookie") {
 					req.AddCookie(&http.Cookie{Name: name, Value: value})
 				}
 				if scenario == "duplicate" {
@@ -141,9 +144,22 @@ func TestSessionJWKS(t *testing.T) {
 				if scenario == "bearer" {
 					req.Header.Set("Authorization", "Bearer "+signed)
 				}
+				cliToken := sealedCookie(t, signed, cliAccessName)
+				switch scenario {
+				case "cli", "cli-expired":
+					req.Header.Set("Authorization", "Bearer "+cliToken)
+				case "cli-cookie-seal":
+					req.Header.Set("Authorization", "Bearer "+sealedCookie(t, signed, accessCookieName))
+				case "cli-wrong-scheme":
+					req.Header.Set("Authorization", "Basic "+cliToken)
+				case "cli-duplicate":
+					req.Header["Authorization"] = []string{"Bearer " + cliToken, "Bearer " + cliToken}
+				case "bad-bearer-with-cookie":
+					req.Header.Set("Authorization", "Bearer invalid")
+				}
 				w := httptest.NewRecorder()
 				r.ServeHTTP(w, req)
-				valid := scenario == "valid" || strings.Contains(scenario, "avatar")
+				valid := scenario == "valid" || scenario == "cli" || strings.Contains(scenario, "avatar")
 				if valid {
 					if w.Code != 200 {
 						t.Fatalf("status %d", w.Code)
@@ -153,7 +169,8 @@ func TestSessionJWKS(t *testing.T) {
 					if body["id"] != "user-123" || body["email"] != "user@example.test" || body["session"] != "session-123" {
 						t.Fatal(body)
 					}
-					if scenario == "valid" && body["avatar"] != "https://google.test/photo" || scenario != "valid" && body["avatar"] != "" {
+					hasAvatar := scenario == "valid" || scenario == "cli"
+					if hasAvatar && body["avatar"] != "https://google.test/photo" || !hasAvatar && body["avatar"] != "" {
 						t.Fatal(body)
 					}
 				} else if w.Code != 401 || !strings.Contains(w.Body.String(), `"code":"UNAUTHENTICATED"`) || !strings.Contains(w.Body.String(), `"message":"Your session is invalid or has expired. Sign in again."`) || strings.Contains(w.Body.String(), signed) {

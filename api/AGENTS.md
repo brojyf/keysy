@@ -85,7 +85,8 @@ Telemetry spans and metrics follow the same rule as logs: method, route template
 status, and request ID only. Set no OpenTelemetry propagator.
 Log the cause of every 5xx response with `slog.ErrorContext(ctx, "<action> failed", "error", err)` where the handler answers.
 Never log raw paths, queries, headers, cookies, bodies, or JWT errors. Trust no
-incoming request ID or proxy. Authenticate only sealed access cookies with the
-same key and full-name AAD as auth. Verify JWTs locally with cached JWKS and
+incoming request ID or proxy. Authenticate only sealed access cookies and
+sealed CLI bearer tokens, with the same key and AADs as auth. The CLI can call only the
+routes in `cliRoutes` (`internal/router`); every new route is closed to it by default. Verify JWTs locally with cached JWKS and
 strict ES256, issuer, audience, and expiration checks. Sensitive responses use
 no-store. Use request contexts for GORM queries. Do not add session refresh logic.

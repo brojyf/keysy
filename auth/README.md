@@ -14,6 +14,10 @@ Supabase JWKS for local JWT verification.
 | `OPTIONS /v0/auth/logout` | Validate the dashboard origin and requested method for CORS preflight. |
 | `POST /v0/auth/refresh` | Exchange the refresh cookie with Supabase and set new access and refresh cookies. |
 | `OPTIONS /v0/auth/refresh` | Validate the dashboard origin and requested method for CORS preflight. |
+| `GET /v0/auth/cli` | Start a CLI sign-in. The callback then shows a code to paste in the terminal. |
+| `POST /v0/auth/cli/token` | Exchange the pasted code and the CLI's PKCE verifier for sealed tokens. |
+| `POST /v0/auth/cli/refresh` | Exchange a sealed refresh token for new sealed tokens. |
+| `POST /v0/auth/cli/logout` | Revoke the Supabase session of a sealed access token. |
 
 The logout and refresh routes allow credentialed CORS requests only from the
 exact origin of `WEB_APP_URL`. Responses include `Access-Control-Allow-Origin`,
