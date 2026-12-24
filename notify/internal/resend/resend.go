@@ -69,8 +69,9 @@ func (c Client) Send(ctx context.Context, idempotencyKey string, email Email) er
 }
 
 // Retryable reports whether sending the same request again may succeed:
-// network errors, 5xx, the per-second rate limit, and a concurrent request with the same key.
-// Quota errors and other 4xx fail again until someone changes the account or the request.
+// network errors, 5xx, the per-second rate limit, the daily quota, which resets at midnight UTC,
+// and a concurrent request with the same key.
+// The monthly quota and other 4xx fail again until someone changes the account or the request.
 func Retryable(err error) bool {
 	var failure *Error
 	if !errors.As(err, &failure) {
@@ -80,7 +81,7 @@ func Retryable(err error) bool {
 	case failure.Status >= 500:
 		return true
 	case failure.Status == http.StatusTooManyRequests:
-		return failure.Name == "rate_limit_exceeded"
+		return failure.Name == "rate_limit_exceeded" || failure.Name == "daily_quota_exceeded"
 	case failure.Status == http.StatusConflict:
 		return failure.Name == "concurrent_idempotent_requests"
 	}

@@ -49,7 +49,7 @@ func TestSendErrors(t *testing.T) {
 		{503, `{"statusCode":503,"name":"service_unavailable"}`, true, "service_unavailable"},
 		{502, `bad gateway`, true, "http_502"},
 		{429, `{"statusCode":429,"name":"rate_limit_exceeded"}`, true, "rate_limit_exceeded"},
-		{429, `{"statusCode":429,"name":"daily_quota_exceeded"}`, false, "daily_quota_exceeded"},
+		{429, `{"statusCode":429,"name":"daily_quota_exceeded"}`, true, "daily_quota_exceeded"},
 		{429, `{"statusCode":429,"name":"monthly_quota_exceeded"}`, false, "monthly_quota_exceeded"},
 		{409, `{"statusCode":409,"name":"concurrent_idempotent_requests"}`, true, "concurrent_idempotent_requests"},
 		{409, `{"statusCode":409,"name":"invalid_idempotent_request"}`, false, "invalid_idempotent_request"},

@@ -27,7 +27,7 @@ On the `keysy` machine (first):
 In the second Fly account (target):
 
 - Run `kms` as its own Fly app. Store the KEK only as a Fly secret of that app.
-  Never give `kms` database, Kafka, or Supabase credentials.
+  Never give `kms` database or Supabase credentials.
 - Use a separate deploy credential for the second account. The main
   repository's Fly token must not be able to deploy `kms`.
 - Fly private networks do not connect across accounts, so `api` calls `kms`
