@@ -4,10 +4,11 @@ description: "Keysy's email delivery service."
 ---
 
 `notify/` is the Go service that sends Keysy emails.
-It reads email requests from the `keysy.email` Kafka topic.
+It reads email requests from the `public.outbox` table, and deletes each request after Resend accepts the email.
 Each request names a Resend template and supplies its variables.
 The template sets the sender and the subject.
-`notify` sends each email to Resend with the event ID as the idempotency key, so a resent event does not send a second email.
+`notify` sends each email to Resend with the event ID as the idempotency key, so a retry does not send a second email.
 Resend keeps an idempotency key for 24 hours.
-`notify` drops a message older than 24 hours before it calls Resend and logs it as expired, so the email is never sent.
-It retries temporary failures a few times, then drops the message and logs "notify email dropped".
+`notify` retries temporary failures until the request is 24 hours old, so a retry never runs without that protection.
+When a failure is permanent or the request is too old, `notify` logs "notify email failed" and keeps the row in `public.outbox` with `failed_at` and `failure_reason`.
+Failed rows are never deleted automatically.

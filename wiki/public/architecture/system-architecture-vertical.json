@@ -93,20 +93,6 @@
       ]
     },
     {
-      "id": "relay",
-      "type": "backend",
-      "label": "Outbox Relay",
-      "sublabel": "polling goroutine in api",
-      "pos": [
-        240,
-        460
-      ],
-      "size": [
-        140,
-        60
-      ]
-    },
-    {
       "id": "redis",
       "type": "database",
       "label": "Dragonfly",
@@ -149,27 +135,13 @@
       ]
     },
     {
-      "id": "kafka",
-      "type": "messagebus",
-      "label": "Kafka",
-      "sublabel": "email",
-      "pos": [
-        240,
-        600
-      ],
-      "size": [
-        140,
-        60
-      ]
-    },
-    {
       "id": "notify",
       "type": "backend",
       "label": "notify",
-      "sublabel": "Kafka consumer",
+      "sublabel": "email worker",
       "pos": [
         240,
-        740
+        460
       ],
       "size": [
         140,
@@ -183,7 +155,7 @@
       "sublabel": "email API",
       "pos": [
         240,
-        880
+        600
       ],
       "size": [
         140,
@@ -264,24 +236,8 @@
     {
       "id": "read-outbox",
       "from": "supabase",
-      "to": "relay",
-      "label": "poll outbox"
-    },
-    {
-      "id": "publish-event",
-      "from": "relay",
-      "to": "kafka",
-      "label": "publish",
-      "variant": "emphasis"
-    },
-    {
-      "id": "consume-notify",
-      "from": "kafka",
       "to": "notify",
-      "label": "consume",
-      "variant": "dashed",
-      "fromSide": "bottom",
-      "toSide": "top"
+      "label": "poll outbox"
     },
     {
       "id": "send-email",
