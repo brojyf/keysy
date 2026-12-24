@@ -3,6 +3,7 @@ package member
 import (
 	"context"
 
+	"github.com/brojyf/keysy/api/internal/auditlog"
 	"gorm.io/gorm"
 )
 
@@ -56,9 +57,8 @@ func (s Store) TransferOwnership(ctx context.Context, callerID, orgID, targetID 
 		if err := tx.Exec("UPDATE public.members SET role = 'owner' WHERE org_id = ? AND user_id = ?", orgID, targetID).Error; err != nil {
 			return err
 		}
-		return tx.Exec(`INSERT INTO public.outbox (type, payload) VALUES ('audit', jsonb_build_object(
-			'org_id', CAST(? AS text), 'action', 'owner_transferred', 'actor_email', CAST(? AS text),
-			'target', CAST(? AS text), 'details', jsonb_build_object()))`,
-			orgID, callerEmail, targetEmail).Error
+		return auditlog.Record(tx, auditlog.Event{
+			OrgID: orgID, Action: "owner_transferred", ActorEmail: callerEmail, Target: targetEmail,
+		})
 	})
 }

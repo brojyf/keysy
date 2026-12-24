@@ -69,8 +69,6 @@ func main() {
 		DB:        db,
 		Logger:    requestLogger,
 		WebAppURL: c.WebAppURL,
-		AuditURL:  c.AuditURL,
-		AuditKey:  c.AuditInternalKey,
 		KMS:       kms.Client{URL: c.KMSURL, Key: c.KMSInternalKey},
 		Session:   middleware.Session(c.CookieKey, c.LocalHTTP, c.SupabaseURL+"/auth/v1", keys.KeyfuncCtx, keys.Available),
 	})

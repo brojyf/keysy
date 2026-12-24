@@ -19,14 +19,14 @@ Members scheduled for deletion are listed with `deleting: true`. The order is no
 and callers scheduled for deletion, return 404.
 `DELETE /v0/orgs/{orgId}/members/{userId}` lets owners remove admins and developers and admins remove developers.
 Members scheduled for deletion can be removed. Self, owner, and other disallowed targets return 403;
-non-member targets return 404 MEMBER_NOT_FOUND. One transaction locks both member rows in user_id order, then deletes. A successful removal queues a `member_removed` audit event.
+non-member targets return 404 MEMBER_NOT_FOUND. One transaction locks the org row FOR KEY SHARE, then both member rows in user_id order. It deletes the member and writes a `member_removed` audit event.
 `PATCH /v0/orgs/{orgId}/members/{userId}` lets the owner change admins and developers between `admin` and `developer`.
 Non-owner callers and the owner target return 403 MEMBER_ROLE_FORBIDDEN; targets scheduled for deletion return 409 MEMBER_DELETING;
-the same role returns the member unchanged. A role change queues a `member_role_changed` audit event; the same role queues nothing. One transaction locks the target's profile FOR SHARE, the org row, then both member rows in user_id order.
+the same role returns the member unchanged. A role change writes a `member_role_changed` audit event. The same role writes no event. One transaction locks the target's profile FOR SHARE, the org row, then both member rows in user_id order.
 `POST /v0/orgs/{orgId}/leave` lets admins and developers leave; owners get 409 ORG_OWNER. Missing orgs, non-members, callers scheduled for deletion, and repeat requests return 404 ORG_NOT_FOUND.
-One transaction locks the caller's member row and deletes it without locking the org. A successful leave queues a `member_left` audit event.
+One transaction locks the org row FOR KEY SHARE before locking the caller's member row. It deletes the member and writes a `member_left` audit event.
 `POST /v0/orgs/{orgId}/transfer-ownership` with `{"userId"}` lets the owner make another member the owner and become an admin; it returns 204.
-A successful transfer queues an `owner_transferred` audit event.
+A successful transfer writes an `owner_transferred` audit event.
 Non-owner callers and the caller as target return 403 OWNER_TRANSFER_FORBIDDEN; targets scheduled for deletion return 409 MEMBER_DELETING.
 It takes the role change locks, then demotes the caller before promoting the target, because `members_one_owner_per_org` is checked per statement.
 Owner transfer, role changes, and scope changes must reject members scheduled for deletion: in the write transaction,
@@ -36,21 +36,22 @@ account deletion.
 Each item contains id, email, role, and status. Seven days after started_at, status becomes expired.
 The order is not specified. No invitations returns an empty array. Missing and deleted orgs,
 non-members, and callers with soft-deleted profiles return 404.
-`DELETE /v0/orgs/{orgId}` permanently deletes an org and its memberships only for an owner. A successful deletion queues an `org_deleted` audit event.
+Accepting an invitation writes a `member_joined` audit event in the same transaction when it creates a membership.
+`DELETE /v0/orgs/{orgId}` lets an owner permanently delete an org. The delete cascades to memberships and audit events.
 User accounts and profiles remain. Missing, deleted, and non-owner targets return 404.
 `PATCH /v0/orgs/{orgId}/secrets` saves one folder: `{"folder", "changes": [{"key", "newKey"?, "value"?, "delete"?}]}`, at most 1000 changes and 1 MiB.
 Only owners and admins can save; developers get 403 SECRETS_FORBIDDEN until services exist. One transaction locks the org row FOR NO KEY UPDATE,
 which serializes saves per org without blocking member changes (FOR KEY SHARE), then the caller's member row FOR KEY SHARE. It applies deletes,
 then renames, then values. A secret keeps its ID across renames and value changes. Each value gets a new DEK (AES-256-GCM, AAD = `org_id/secret_id`),
 and one `POST /v0/wrap` call to kms wraps all DEKs inside the transaction. A rename alone does not call kms. Never log values, DEKs, or wrapped DEKs.
-A save that changes something queues one `secrets_updated` audit event with the folder and the `added`, `changed`, `renamed`, and `deleted` key names, never values.
+A save that changes something writes one `secrets_updated` audit event with the folder and the `added`, `changed`, `renamed`, and `deleted` key names, never values.
 `GET /v0/orgs/{orgId}/secrets/value` returns one plaintext value to owners and admins using the folder and key query parameters.
 One SELECT reads the caller role and secret row without a transaction or locks. One `POST /v0/unwrap` item uses AAD `org_id/secret_id`.
 Developers get 403 SECRETS_FORBIDDEN; missing membership gets 404 ORG_NOT_FOUND and a missing secret gets 404 SECRET_NOT_FOUND.
 KMS failures return 503 SECRETS_UNAVAILABLE, forwarding Retry-After on 429. OPEN_FAILED or GCM open failure returns 500 and logs only the secret ID.
 Never log values, keys, folder paths, DEKs, or wrapped DEKs. Reads are not audited yet.
 `DATABASE_URL` needs SELECT and UPDATE on `public.profiles`, plus SELECT and
-INSERT on `public.orgs` and `public.members`, UPDATE and DELETE on `public.orgs` and `public.members`, SELECT on `public.invitations`, SELECT and INSERT on `public.folders`, SELECT, INSERT, UPDATE, and DELETE on `public.secrets`, and
+INSERT on `public.orgs` and `public.members`, UPDATE and DELETE on `public.orgs` and `public.members`, SELECT on `public.invitations`, SELECT and INSERT on `public.folders`, SELECT, INSERT, UPDATE, and DELETE on `public.secrets`, SELECT and INSERT on `public.audit_events`, and
 EXECUTE on `public.list_user_sessions(uuid)` and
 `public.revoke_user_session(uuid, uuid)` and `public.revoke_all_user_sessions(uuid)`.
 The outbox relay needs SELECT, UPDATE, and DELETE on `public.outbox`; FOR UPDATE requires UPDATE.
@@ -60,12 +61,13 @@ PATCH, and DELETE with only the `Content-Type` request header. Use English for
 all repository content. Keep `../openapi/api.yaml` in sync with implemented routes.
 
 `KMS_URL` and `KMS_INTERNAL_KEY` are required; `api` calls kms with a 5 s timeout from the request context, sends the key in `X-Internal-Key` and the request ID in `X-Request-ID`, and never follows redirects. A kms failure returns 503 SECRETS_UNAVAILABLE.
-`AUDIT_URL` is required and points to the internal audit HTTP service. `AUDIT_INTERNAL_KEY` is required; `api` sends it to `audit` in `X-Internal-Key`.
-`GET /v0/orgs/{orgId}/audit-log` returns audit events to owners and admins; developers receive an empty page.
-Each event has an actor, an action, and a nullable `target` (who or what the action was done to); the target is not repeated in `details`.
-Outbox payloads carry `target` as a top-level string and omit it when there is none: `member_removed`, `member_role_changed`, `owner_transferred`, and `member_joined` use the member's email, `secrets_updated` uses the folder path.
-For `member_joined` the actor is the inviter. `mapDetails` keeps a fixed set of keys per action.
+`GET /v0/orgs/{orgId}/audit-log` reads `public.audit_events` for owners and admins. Developers receive an empty page.
+Missing orgs and non-members receive 404. A failed audit query returns 500 INTERNAL_ERROR. Never log audit filters.
+Writers insert events in the business transaction. Each event has an actor email, action, nullable target, and a JSON object for details.
+`member_removed`, `member_role_changed`, `owner_transferred`, and `member_joined` use the member's email as the target.
+`secrets_updated` uses the folder path. For `member_joined` the actor is the inviter. `mapDetails` keeps a fixed set of keys per action.
 
+The outbox carries email payloads with `to` and a `template` object containing `id` and `variables`.
 The outbox relay (`internal/outbox`) runs only when `KAFKA_BROKERS` is set; then `KAFKA_USERNAME`,
 `KAFKA_PASSWORD`, and `KAFKA_CA_FILE` are required. It connects with TLS and SASL/SCRAM-SHA-512 and trusts the Aiven
 project CA in `KAFKA_CA_FILE` (`../deploy/aiven-ca.pem`, copied into the image at `/etc/keysy/aiven-ca.pem`).
@@ -86,6 +88,7 @@ database, so packages run one at a time.
 Keep telemetry → recovery → requestid → log → timeout → CORS → session → handler order.
 Telemetry spans and metrics follow the same rule as logs: method, route template,
 status, and request ID only. Set no OpenTelemetry propagator.
+Log the cause of every 5xx response with `slog.ErrorContext(ctx, "<action> failed", "error", err)` where the handler answers.
 Never log raw paths, queries, headers, cookies, bodies, or JWT errors. Trust no
 incoming request ID or proxy. Authenticate only sealed access cookies with the
 same key and full-name AAD as auth. Verify JWTs locally with cached JWKS and

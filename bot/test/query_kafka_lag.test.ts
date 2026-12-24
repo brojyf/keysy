@@ -5,9 +5,9 @@ type Committed = { partitionIndex: number; committedOffset: bigint }[];
 
 const adminOptions: unknown[] = [];
 const closed: boolean[] = [];
-let committed: Record<string, Committed> = { notify: [], audit: [] };
-let earliest: Record<string, bigint[]> = { "keysy.email": [0n, 0n], "keysy.audit": [0n] };
-const endOffsets: Record<string, bigint[]> = { "keysy.email": [8n, 5n], "keysy.audit": [12n] };
+let committed: Record<string, Committed> = { notify: [] };
+let earliest: Record<string, bigint[]> = { "keysy.email": [0n, 0n] };
+const endOffsets: Record<string, bigint[]> = { "keysy.email": [8n, 5n] };
 let failGroup: string | undefined;
 // Simulates notify committing between two Kafka reads.
 let afterEndOffsetsRead: (() => void) | undefined;
@@ -31,7 +31,7 @@ mock.module("@platformatic/kafka", () => ({
     async listConsumerGroupOffsets(options: { groups: string[] }) {
       const groupId = options.groups[0];
       if (groupId === failGroup) throw new Error("Kafka call failed");
-      const name = groupId === "notify" ? "keysy.email" : "keysy.audit";
+      const name = "keysy.email";
       await Promise.resolve();
       return [{ groupId, topics: [{ name, partitions: committed[groupId] }] }];
     }
@@ -47,20 +47,19 @@ const execute = queryKafkaLag.execute as (input: object) => Promise<unknown>;
 afterEach(() => {
   adminOptions.length = 0;
   closed.length = 0;
-  committed = { notify: [], audit: [] };
-  earliest = { "keysy.email": [0n, 0n], "keysy.audit": [0n] };
+  committed = { notify: [] };
+  earliest = { "keysy.email": [0n, 0n] };
   failGroup = undefined;
   afterEndOffsetsRead = undefined;
   delete process.env.KAFKA_PASSWORD;
 });
 
-test("returns the lag of both consumers over SASL and the Aiven CA, and closes the client", async () => {
+test("returns the lag of the notify consumer over SASL and the Aiven CA, and closes the client", async () => {
   process.env.KAFKA_PASSWORD = "kafka_password";
   committed.notify = [
     { partitionIndex: 0, committedOffset: 8n },
     { partitionIndex: 1, committedOffset: 2n },
   ];
-  committed.audit = [{ partitionIndex: 0, committedOffset: 10n }];
 
   const output = await execute({});
 
@@ -82,11 +81,6 @@ test("returns the lag of both consumers over SASL and the Aiven CA, and closes t
           { partition: 1, earliestOffset: 0, committedOffset: 2, endOffset: 5, lag: 3 },
         ],
         totalLag: 3,
-      },
-      {
-        group: "audit", topic: "keysy.audit",
-        partitions: [{ partition: 0, earliestOffset: 0, committedOffset: 10, endOffset: 12, lag: 2 }],
-        totalLag: 2,
       },
     ],
   });
@@ -152,21 +146,15 @@ test("counts the lag from the earliest offset when records before it were delete
   });
 });
 
-test("keeps the notify lag and reports the audit error when only the audit query fails", async () => {
+test("reports an error when the notify query fails", async () => {
   process.env.KAFKA_PASSWORD = "kafka_password";
-  committed.notify = [
-    { partitionIndex: 0, committedOffset: 8n },
-    { partitionIndex: 1, committedOffset: 2n },
-  ];
-  failGroup = "audit";
+  failGroup = "notify";
 
   const output = await execute({}) as { consumers: unknown[] };
 
   expect(output.consumers).toEqual([
-    expect.objectContaining({ group: "notify", topic: "keysy.email", totalLag: 3 }),
-    { group: "audit", topic: "keysy.audit", error: "Kafka call failed" },
+    { group: "notify", topic: "keysy.email", error: "Kafka call failed" },
   ]);
-  expect(adminOptions).toHaveLength(1);
   expect(closed).toEqual([true]);
 });
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/brojyf/keysy/api/internal/auditlog"
 	"gorm.io/gorm"
 )
 
@@ -90,17 +91,20 @@ func (s Store) Remove(ctx context.Context, callerID, orgID, targetID string) err
 		if err := tx.Exec("DELETE FROM public.members WHERE org_id = ? AND user_id = ?", orgID, targetID).Error; err != nil {
 			return err
 		}
-		return tx.Exec(`INSERT INTO public.outbox (type, payload) VALUES ('audit', jsonb_build_object(
-			'org_id', CAST(? AS text), 'action', 'member_removed', 'actor_email', CAST(? AS text),
-			'target', CAST(? AS text), 'details', jsonb_build_object('role', CAST(? AS text))))`,
-			orgID, callerEmail, targetEmail, targetRole).Error
+		return auditlog.Record(tx, auditlog.Event{
+			OrgID: orgID, Action: "member_removed", ActorEmail: callerEmail,
+			Target: targetEmail, Details: map[string]string{"role": targetRole},
+		})
 	})
 }
 
 func (s Store) Leave(ctx context.Context, callerID, orgID string) error {
 	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		// Lock the org before the member so deletion cannot deadlock with leave.
+		if err := tx.Exec("SELECT 1 FROM public.orgs WHERE id = ? FOR KEY SHARE", orgID).Error; err != nil {
+			return err
+		}
 		var member struct{ Role, Email string }
-		// Lock only this member row, so org deletion and member removal cannot deadlock with leave.
 		// A committed owner transfer is seen when this lock is acquired.
 		if err := tx.Raw(`SELECT members.role, profiles.email FROM public.members AS members
 			JOIN public.profiles AS profiles ON profiles.id = members.user_id AND profiles.deleted_at IS NULL
@@ -116,9 +120,9 @@ func (s Store) Leave(ctx context.Context, callerID, orgID string) error {
 		if err := tx.Exec("DELETE FROM public.members WHERE org_id = ? AND user_id = ?", orgID, callerID).Error; err != nil {
 			return err
 		}
-		return tx.Exec(`INSERT INTO public.outbox (type, payload) VALUES ('audit', jsonb_build_object(
-			'org_id', CAST(? AS text), 'action', 'member_left', 'actor_email', CAST(? AS text),
-			'details', jsonb_build_object('role', CAST(? AS text))))`,
-			orgID, member.Email, member.Role).Error
+		return auditlog.Record(tx, auditlog.Event{
+			OrgID: orgID, Action: "member_left", ActorEmail: member.Email,
+			Details: map[string]string{"role": member.Role},
+		})
 	})
 }

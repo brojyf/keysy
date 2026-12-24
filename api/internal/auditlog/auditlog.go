@@ -3,33 +3,23 @@ package auditlog
 import (
 	"context"
 	"encoding/json"
-	"errors"
-	"fmt"
-	"io"
 	"log/slog"
-	"net/http"
 	"net/url"
-	"time"
 
 	"github.com/brojyf/keysy/api/internal/middleware"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 )
 
-type Roles interface {
+type logStore interface {
 	Role(context.Context, string, string) (string, error)
-}
-type Handler struct {
-	Roles    Roles
-	AuditURL string
-	AuditKey string
-	Logger   *slog.Logger
-	Client   *http.Client
-	Timeout  time.Duration
+	ListEvents(context.Context, uuid.UUID, filters) (page, error)
 }
 
-// auditClient never follows a redirect: Go would send X-Internal-Key to the redirect target.
-var auditClient = &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+type Handler struct {
+	Store  logStore
+	Logger *slog.Logger
+}
 
 type event struct {
 	ID         string                     `json:"id"`
@@ -58,7 +48,7 @@ func (h Handler) List(c *gin.Context) {
 		middleware.Error(c, 400, "INVALID_REQUEST", "Use only the actor, action, q, from, to, and after parameters.")
 		return
 	}
-	values, message := validate(values)
+	filters, message := validate(values)
 	if message != "" {
 		middleware.Error(c, 400, "INVALID_REQUEST", message)
 		return
@@ -72,7 +62,7 @@ func (h Handler) List(c *gin.Context) {
 	if logger == nil {
 		logger = slog.Default()
 	}
-	role, err := h.Roles.Role(ctx, c.GetString("user_id"), org.String())
+	role, err := h.Store.Role(ctx, c.GetString("user_id"), org.String())
 	if ctx.Err() != nil {
 		return
 	}
@@ -93,68 +83,19 @@ func (h Handler) List(c *gin.Context) {
 		middleware.Error(c, 404, "ORG_NOT_FOUND", "The organization was not found.")
 		return
 	}
-	result, err := h.fetch(ctx, org.String(), values)
+	result, err := h.Store.ListEvents(ctx, org, filters)
 	if ctx.Err() != nil {
 		return
 	}
 	if err != nil {
-		var urlErr *url.Error
-		for errors.As(err, &urlErr) {
-			err = urlErr.Err
-		}
-		logger.ErrorContext(ctx, "audit service request failed", "error", err)
-		middleware.Error(c, 503, "AUDIT_UNAVAILABLE", "The audit log is unavailable right now. Try again later.")
+		logger.ErrorContext(ctx, "audit log query failed", "error", err)
+		middleware.Error(c, 500, "INTERNAL_ERROR", "The audit log could not be loaded. Try again later.")
 		return
-	}
-	if result.Events == nil {
-		result.Events = []event{}
 	}
 	for i := range result.Events {
 		result.Events[i].Details = mapDetails(result.Events[i].Action, result.Events[i].Details)
 	}
 	c.JSON(200, result)
-}
-
-// fetch calls audit. Never log the URL: its query contains email addresses.
-func (h Handler) fetch(ctx context.Context, orgID string, values url.Values) (page, error) {
-	timeout := h.Timeout
-	if timeout == 0 {
-		timeout = 5 * time.Second
-	}
-	ctx, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
-	endpoint, err := url.Parse(h.AuditURL)
-	if err != nil {
-		return page{}, err
-	}
-	endpoint.Path = "/v0/orgs/" + orgID + "/events"
-	endpoint.RawQuery = values.Encode()
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint.String(), nil)
-	if err != nil {
-		return page{}, err
-	}
-	request.Header.Set("X-Internal-Key", h.AuditKey)
-	client := h.Client
-	if client == nil {
-		client = auditClient
-	}
-	response, err := client.Do(request)
-	if err != nil {
-		return page{}, err
-	}
-	defer response.Body.Close()
-	if response.StatusCode != http.StatusOK {
-		return page{}, fmt.Errorf("audit returned status %d", response.StatusCode)
-	}
-	var result page
-	decoder := json.NewDecoder(response.Body)
-	if err := decoder.Decode(&result); err != nil {
-		return page{}, err
-	}
-	if decoder.Decode(&struct{}{}) != io.EOF {
-		return page{}, errors.New("audit returned trailing data")
-	}
-	return result, nil
 }
 
 func mapDetails(action string, raw map[string]json.RawMessage) map[string]json.RawMessage {

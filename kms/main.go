@@ -15,9 +15,11 @@ import (
 	"github.com/brojyf/keysy/kms/internal/deks"
 	"github.com/brojyf/keysy/kms/internal/health"
 	"github.com/brojyf/keysy/kms/internal/kek"
+	"github.com/brojyf/keysy/kms/internal/middleware"
 	"github.com/brojyf/keysy/kms/internal/telemetry"
 	"github.com/gin-gonic/gin"
 	"go.opentelemetry.io/contrib/bridges/otelslog"
+	"go.opentelemetry.io/otel"
 	"golang.org/x/time/rate"
 )
 
@@ -46,6 +48,7 @@ func main() {
 	gin.SetMode(gin.ReleaseMode)
 	router := gin.New()
 	router.GET("/health", health.Get)
+	router.Use(middleware.Telemetry(otel.GetTracerProvider(), otel.GetMeterProvider()), middleware.Recovery(logger))
 	handler := deks.Handler{
 		Keyring: keyring,
 		Limiter: rate.NewLimiter(deks.UnwrapRate, deks.UnwrapBurst),
@@ -69,8 +72,6 @@ func main() {
 		}
 	}()
 	<-ctx.Done()
-	// s6 stops the collector 10 s after SIGTERM, so finish within 9 s:
-	// stop HTTP within 6 s, close what is left, then send the buffered logs.
 	deadline, cancel := context.WithTimeout(context.Background(), 9*time.Second)
 	defer cancel()
 	stopCtx, stopCancel := context.WithTimeout(deadline, 6*time.Second)

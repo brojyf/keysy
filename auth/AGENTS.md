@@ -76,6 +76,8 @@ Keep these unless the user approves a design change:
 - Do not put tokens, authorization codes, or upstream error text in response
   bodies or logs. Sensitive responses use `no-store` and `no-referrer`.
   The HTTP client does not follow upstream redirects.
+- Log the cause of every 5xx response with `slog.ErrorContext`: the upstream
+  status, a fixed reason, or the network error. Unwrap `url.Error` first, because it holds the URL.
 - All replicas share one `OAUTH_COOKIE_KEY`. Changing it invalidates all
   existing cookies.
 - Only auth reads the refresh cookie. The API never refreshes sessions; the

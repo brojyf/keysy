@@ -5,22 +5,22 @@ import (
 	"encoding/json"
 	"errors"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
 	"gorm.io/gorm"
 )
 
-// queuedEvents returns the payloads in the outbox and empties it.
-func queuedEvents(t *testing.T, db *gorm.DB) []map[string]any {
+func auditEvents(t *testing.T, db *gorm.DB) []map[string]any {
 	t.Helper()
-	var payloads []string
-	if err := db.Raw("DELETE FROM public.outbox WHERE type = 'audit' RETURNING payload::text").Scan(&payloads).Error; err != nil {
+	var rows []string
+	if err := db.Raw(`SELECT (to_jsonb(audit_events) - 'id' - 'occurred_at')::text FROM public.audit_events`).Scan(&rows).Error; err != nil {
 		t.Fatal(err)
 	}
-	events := make([]map[string]any, len(payloads))
-	for i, payload := range payloads {
-		if err := json.Unmarshal([]byte(payload), &events[i]); err != nil {
+	events := make([]map[string]any, len(rows))
+	for i, row := range rows {
+		if err := json.Unmarshal([]byte(row), &events[i]); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -45,7 +45,9 @@ func TestStoreSaveAuditPostgres(t *testing.T) {
 			Change{Key: "DB_URL", Value: value("old-url")}, Change{Key: "OLD_TOKEN", Value: value("old-token")}); err != nil {
 			t.Fatal(err)
 		}
-		queuedEvents(t, db)
+		if err := db.Exec("DELETE FROM public.audit_events").Error; err != nil {
+			t.Fatal(err)
+		}
 	}
 	event := func(t *testing.T, details string) map[string]any {
 		t.Helper()
@@ -79,14 +81,14 @@ func TestStoreSaveAuditPostgres(t *testing.T) {
 			if err := save(&fakeKMS{}, "production/api", tc.changes...); err != nil {
 				t.Fatal(err)
 			}
-			got := queuedEvents(t, db)
+			got := auditEvents(t, db)
 			if want := []map[string]any{event(t, tc.details)}; !reflect.DeepEqual(got, want) {
 				t.Fatalf("events = %v, want %v", got, want)
 			}
 		})
 	}
 
-	t.Run("a save that changes nothing queues nothing", func(t *testing.T) {
+	t.Run("a save that changes nothing writes no event", func(t *testing.T) {
 		start(t)
 		if err := save(&fakeKMS{}, "production/api", Change{Key: "MISSING", Delete: true}); err != nil {
 			t.Fatal(err)
@@ -94,22 +96,22 @@ func TestStoreSaveAuditPostgres(t *testing.T) {
 		if err := save(&fakeKMS{}, "nowhere", Change{Key: "API_KEY", Delete: true}); err != nil {
 			t.Fatal(err)
 		}
-		if got := queuedEvents(t, db); len(got) != 0 {
+		if got := auditEvents(t, db); len(got) != 0 {
 			t.Fatalf("events = %v", got)
 		}
 	})
 
-	t.Run("a failed save queues nothing", func(t *testing.T) {
+	t.Run("a failed save writes no event", func(t *testing.T) {
 		start(t)
 		if err := save(&fakeKMS{err: errors.New("timeout")}, "production/api", Change{Key: "NEW", Value: value("v")}); !errors.Is(err, ErrKMSUnavailable) {
 			t.Fatalf("err = %v", err)
 		}
-		if got := queuedEvents(t, db); len(got) != 0 {
+		if got := auditEvents(t, db); len(got) != 0 {
 			t.Fatalf("events = %v", got)
 		}
 	})
 
-	t.Run("outbox insert failure rolls back the save", func(t *testing.T) {
+	t.Run("audit insert failure rolls back the save", func(t *testing.T) {
 		start(t)
 		type secretRow struct {
 			ID, Folder, Key        string
@@ -127,66 +129,30 @@ func TestStoreSaveAuditPostgres(t *testing.T) {
 			return rows
 		}
 		before := secrets()
-		lockCtx, cancelLock := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancelLock()
-		blocker := db.WithContext(lockCtx).Begin()
-		defer blocker.Rollback()
-		if err := blocker.Exec("LOCK TABLE public.outbox IN EXCLUSIVE MODE").Error; err != nil {
+		if err := db.Exec("ALTER TABLE public.audit_events ADD CONSTRAINT reject_test_events CHECK (false) NOT VALID").Error; err != nil {
 			t.Fatal(err)
 		}
-		var blockerPID int
-		if err := blocker.Raw("SELECT pg_backend_pid()").Scan(&blockerPID).Error; err != nil {
-			t.Fatal(err)
-		}
-		saveCtx, cancelSave := context.WithCancel(lockCtx)
-		defer cancelSave()
-		done := make(chan error, 1)
-		go func() {
-			done <- (Store{DB: db, KMS: &fakeKMS{}}).Save(saveCtx, "req-1", adminID, orgID, SaveRequest{
-				Folder: "production/api", Changes: []Change{
-					{Key: "OLD_TOKEN", Delete: true},
-					{Key: "API_KEY", NewKey: "OPENAI_API_KEY"},
-					{Key: "DATABASE_URL", Value: value("new-db")},
-					{Key: "STRIPE_KEY", Value: value("sk")},
-				},
-			})
-		}()
-		waitForLockWaiter(t, db.WithContext(lockCtx), blockerPID)
-		cancelSave()
-		select {
-		case err := <-done:
-			if err == nil {
-				t.Fatal("save succeeded, want the outbox insert error")
+		t.Cleanup(func() {
+			if err := db.Exec("ALTER TABLE public.audit_events DROP CONSTRAINT reject_test_events").Error; err != nil {
+				t.Error(err)
 			}
-		case <-lockCtx.Done():
-			t.Fatal("save did not return after cancellation")
-		}
-		if err := blocker.Rollback().Error; err != nil {
-			t.Fatal(err)
+		})
+		err := (Store{DB: db, KMS: &fakeKMS{}}).Save(ctx, "req-1", adminID, orgID, SaveRequest{
+			Folder: "production/api", Changes: []Change{
+				{Key: "OLD_TOKEN", Delete: true},
+				{Key: "API_KEY", NewKey: "OPENAI_API_KEY"},
+				{Key: "DATABASE_URL", Value: value("new-db")},
+				{Key: "STRIPE_KEY", Value: value("sk")},
+			},
+		})
+		if err == nil || !strings.Contains(err.Error(), "reject_test_events") {
+			t.Fatalf("save error = %v, want reject_test_events constraint violation", err)
 		}
 		if after := secrets(); !reflect.DeepEqual(after, before) {
 			t.Fatalf("secrets after save = %v, want %v", after, before)
 		}
-		if got := queuedEvents(t, db); len(got) != 0 {
+		if got := auditEvents(t, db); len(got) != 0 {
 			t.Fatalf("events = %v", got)
 		}
 	})
-}
-
-func waitForLockWaiter(t *testing.T, db *gorm.DB, blockerPID int) {
-	t.Helper()
-	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
-		var waiting int
-		if err := db.Raw(`SELECT count(*) FROM pg_stat_activity
-			WHERE datname = current_database() AND wait_event_type = 'Lock'
-			AND ? = ANY(pg_blocking_pids(pid))`, blockerPID).Scan(&waiting).Error; err != nil {
-			t.Fatal(err)
-		}
-		if waiting > 0 {
-			return
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("save did not wait for the outbox lock")
-		}
-	}
 }

@@ -537,7 +537,7 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
-          $ref: '#/components/responses/AuditUnavailable'
+          $ref: '#/components/responses/ServiceUnavailable'
   /v0/orgs/{orgId}/members:
     parameters:
       - $ref: '#/components/parameters/OrgId'
@@ -2253,21 +2253,6 @@ components:
             $ref: '#/components/schemas/Error'
     InternalError:
       description: INTERNAL_ERROR.
-      headers:
-        X-Request-ID:
-          $ref: '#/components/headers/RequestID'
-        Cache-Control:
-          $ref: '#/components/headers/NoStore'
-        Access-Control-Allow-Origin:
-          $ref: '#/components/headers/AllowOrigin'
-        Access-Control-Allow-Credentials:
-          $ref: '#/components/headers/AllowCredentials'
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/Error'
-    AuditUnavailable:
-      description: AUDIT_UNAVAILABLE, KEYS_UNAVAILABLE, or REQUEST_TIMEOUT.
       headers:
         X-Request-ID:
           $ref: '#/components/headers/RequestID'
