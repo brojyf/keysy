@@ -38,6 +38,7 @@ export default defineConfig({
   publicDir: './public',
   prettyUrls: 'strip',
   redirects: {
+    '/audit/overview': '/database-schema',
     '/notify/endpoints': '/notify/overview',
     '/notify/email-preview': '/notify/templates/invitation',
   },
@@ -92,15 +93,6 @@ export default defineConfig({
               pages: ['templates/invitation', 'templates/deletion-scheduled', 'templates/deletion-cancelled', 'templates/account-deleted'],
             },
           ],
-        }),
-      },
-      {
-        tab: 'Audit',
-        slug: 'audit',
-        source: markdown({
-          root: './audit',
-          slugs: 'file',
-          groups: [{ group: 'General', pages: ['overview', { href: '/database-schema#audit-database', label: 'Database schema' }] }],
         }),
       },
       {
