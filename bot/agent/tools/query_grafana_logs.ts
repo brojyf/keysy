@@ -32,7 +32,9 @@ Examples:
 - All logs of one request ID: {service_name=~"keysy-api|keysy-auth"} | request_id="68263ecb-0582-4645-bdc4-b3f37b5eb873"
 - 5xx responses of the api: {service_name="keysy-api"} | status=~"5.."
 - 5xx count per route in the last hour, with instant: true: sum by (route) (count_over_time({service_name="keysy-api"} | status=~"5.." [1h]))
-- Dropped emails: {service_name="keysy-notify"} | severity_text="ERROR"
+- Failed emails, which are not tried again: {service_name="keysy-notify"} |= "notify email failed"
+- Delayed emails, which are tried again: {service_name="keysy-notify"} |= "notify email delayed"
+- Outbox errors, when keysy-notify cannot use its database: {service_name="keysy-notify"} |= "notify outbox failed"
 
 On a query error, read the message, fix the LogQL, and call the tool again.`,
   inputSchema: z.object({

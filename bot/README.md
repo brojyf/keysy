@@ -37,10 +37,6 @@ The `query_supabase_metrics` tool also uses this token. It needs a Grafana Cloud
 
 Set `CLOUDFLARE_TOKEN` to a Cloudflare API token that has only the `Account Analytics: Read` and `Zone Analytics: Read` permissions, scoped to the Keysy account and the `keysy.net` zone. The `query_cloudflare_analytics` tool uses it to read HTTP request analytics and Web Analytics page loads through the GraphQL Analytics API.
 
-Set `KAFKA_PASSWORD` to the password of the `keysy-bot` user on the `keysy-kafka` Aiven service. Its only permissions are the Kafka-native ACLs Describe on the `keysy.email` topic and Describe on the `notify` group, so it can read offsets but not records. The `query_kafka_lag` tool uses it to read the consumer lag of keysy-notify.
-
-Set `AIVEN_TOKEN` to a token of the `keysy-bot` Aiven application user, which has only the `project:services:read` and `service:metrics:read` permissions on the `keysy` project. The `query_aiven_services` tool uses it to read the state and metrics of `keysy-kafka`.
-
 Set `SUPABASE_BOT_TOKEN` to a fine-grained Supabase access token scoped to the `keysy` project. Set only the Logs capability to Read only. The `query_supabase_logs` tool uses it to read the Postgres logs.
 
 Deploy your agent to [Vercel](https://vercel.com) from the project root:
