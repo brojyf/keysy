@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="880" height="1530" viewBox="0 0 880 1530">
+<svg xmlns="http://www.w3.org/2000/svg" width="984" height="634" viewBox="0 0 984 634">
 <style>
 text{font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif;fill:#1b1c1e}
 .card{fill:#ffffff;stroke:#e3e4e6;stroke-width:1.5}
@@ -13,220 +13,221 @@ text{font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-se
 .link{fill:none;stroke:#64666b;stroke-width:1.5}
 .legend{font-size:13px;fill:#64666b}
 </style>
-<path class="link" d="M340 104.0 H384 Q390 104.0 390 110.0 V408.0 Q390 414.0 384 414.0 H340"/>
-<path class="link" d="M390 192.0 H440"/>
-<path class="link" d="M340 374.0 H440"/>
-<rect class="card" x="440" y="172" width="150" height="40" rx="8"/>
-<text class="ref" x="515.0" y="197.0" text-anchor="middle">auth.users.id</text>
-<rect class="card" x="40" y="40" width="300" height="244" rx="8"/>
-<g class="icon"><rect x="56" y="54.0" width="16" height="16" rx="2"/><path d="M56 59.0 H72 M61 59.0 V70.0"/></g>
-<text class="table" x="82" y="68.0">profiles</text>
-<line class="divider" x1="40" y1="84" x2="340" y2="84"/>
-<g class="icon"><circle cx="64" cy="101.0" r="3.5"/><path d="M61.5 103.5 L55 110.0 M57 108.0 L59 110.0"/></g>
-<rect class="diamond" x="75.5" y="99.5" width="9" height="9" rx="1.5" transform="rotate(45 80 104.0)"/>
-<text class="column" x="98" y="109.0">id</text>
-<text class="type" x="324" y="108.0" text-anchor="end">uuid</text>
-<line class="divider" x1="40" y1="124" x2="340" y2="124"/>
-<rect class="diamond" x="75.5" y="139.5" width="9" height="9" rx="1.5" transform="rotate(45 80 144.0)"/>
-<text class="column" x="98" y="149.0">display_name</text>
-<text class="type" x="324" y="148.0" text-anchor="end">varchar</text>
-<line class="divider" x1="40" y1="164" x2="340" y2="164"/>
-<rect class="diamond" x="75.5" y="179.5" width="9" height="9" rx="1.5" transform="rotate(45 80 184.0)"/>
-<text class="column" x="98" y="189.0">agent_auto_apply</text>
-<text class="type" x="324" y="188.0" text-anchor="end">bool</text>
-<line class="divider" x1="40" y1="204" x2="340" y2="204"/>
-<rect class="diamond hollow" x="75.5" y="219.5" width="9" height="9" rx="1.5" transform="rotate(45 80 224.0)"/>
-<text class="column" x="98" y="229.0">deleted_at</text>
-<text class="type" x="324" y="228.0" text-anchor="end">timestamptz</text>
-<line class="divider" x1="40" y1="244" x2="340" y2="244"/>
-<rect class="diamond" x="75.5" y="259.5" width="9" height="9" rx="1.5" transform="rotate(45 80 264.0)"/>
-<text class="column" x="98" y="269.0">email</text>
-<text class="type" x="324" y="268.0" text-anchor="end">text</text>
-<rect class="card" x="40" y="310" width="300" height="164" rx="8"/>
-<g class="icon"><rect x="56" y="324.0" width="16" height="16" rx="2"/><path d="M56 329.0 H72 M61 329.0 V340.0"/></g>
-<text class="table" x="82" y="338.0">members</text>
-<line class="divider" x1="40" y1="354" x2="340" y2="354"/>
-<g class="icon"><circle cx="64" cy="371.0" r="3.5"/><path d="M61.5 373.5 L55 380.0 M57 378.0 L59 380.0"/></g>
-<rect class="diamond" x="75.5" y="369.5" width="9" height="9" rx="1.5" transform="rotate(45 80 374.0)"/>
-<text class="column" x="98" y="379.0">org_id</text>
-<text class="type" x="324" y="378.0" text-anchor="end">uuid</text>
-<line class="divider" x1="40" y1="394" x2="340" y2="394"/>
-<g class="icon"><circle cx="64" cy="411.0" r="3.5"/><path d="M61.5 413.5 L55 420.0 M57 418.0 L59 420.0"/></g>
-<rect class="diamond" x="75.5" y="409.5" width="9" height="9" rx="1.5" transform="rotate(45 80 414.0)"/>
-<text class="column" x="98" y="419.0">user_id</text>
-<text class="type" x="324" y="418.0" text-anchor="end">uuid</text>
-<line class="divider" x1="40" y1="434" x2="340" y2="434"/>
-<rect class="diamond" x="75.5" y="449.5" width="9" height="9" rx="1.5" transform="rotate(45 80 454.0)"/>
-<text class="column" x="98" y="459.0">role</text>
-<text class="type" x="324" y="458.0" text-anchor="end">text</text>
-<rect class="card" x="440" y="310" width="400" height="204" rx="8"/>
-<g class="icon"><rect x="456" y="324.0" width="16" height="16" rx="2"/><path d="M456 329.0 H472 M461 329.0 V340.0"/></g>
-<text class="table" x="482" y="338.0">orgs</text>
-<line class="divider" x1="440" y1="354" x2="840" y2="354"/>
-<g class="icon"><circle cx="464" cy="371.0" r="3.5"/><path d="M461.5 373.5 L455 380.0 M457 378.0 L459 380.0"/></g>
-<rect class="diamond" x="475.5" y="369.5" width="9" height="9" rx="1.5" transform="rotate(45 480 374.0)"/>
-<text class="column" x="498" y="379.0">id</text>
-<text class="type" x="824" y="378.0" text-anchor="end">uuid</text>
-<line class="divider" x1="440" y1="394" x2="840" y2="394"/>
-<rect class="diamond" x="475.5" y="409.5" width="9" height="9" rx="1.5" transform="rotate(45 480 414.0)"/>
-<text class="column" x="498" y="419.0">name</text>
-<text class="type" x="824" y="418.0" text-anchor="end">varchar</text>
-<line class="divider" x1="440" y1="434" x2="840" y2="434"/>
-<rect class="diamond hollow" x="475.5" y="449.5" width="9" height="9" rx="1.5" transform="rotate(45 480 454.0)"/>
-<text class="column" x="498" y="459.0">invitation_window_started_at</text>
-<text class="type" x="824" y="458.0" text-anchor="end">timestamptz</text>
-<line class="divider" x1="440" y1="474" x2="840" y2="474"/>
-<rect class="diamond" x="475.5" y="489.5" width="9" height="9" rx="1.5" transform="rotate(45 480 494.0)"/>
-<text class="column" x="498" y="499.0">invitation_window_sends</text>
-<text class="type" x="824" y="498.0" text-anchor="end">int4</text>
-<path class="link" d="M340 604.0 H404 Q410 604.0 410 598.0 V374.0"/>
-<rect class="card" x="40" y="500" width="300" height="324" rx="8"/>
-<g class="icon"><rect x="56" y="514.0" width="16" height="16" rx="2"/><path d="M56 519.0 H72 M61 519.0 V530.0"/></g>
-<text class="table" x="82" y="528.0">invitations</text>
-<line class="divider" x1="40" y1="544" x2="340" y2="544"/>
-<g class="icon"><circle cx="64" cy="561.0" r="3.5"/><path d="M61.5 563.5 L55 570.0 M57 568.0 L59 570.0"/></g>
-<rect class="diamond" x="75.5" y="559.5" width="9" height="9" rx="1.5" transform="rotate(45 80 564.0)"/>
-<text class="column" x="98" y="569.0">id</text>
-<text class="type" x="324" y="568.0" text-anchor="end">uuid</text>
-<line class="divider" x1="40" y1="584" x2="340" y2="584"/>
-<rect class="diamond" x="75.5" y="599.5" width="9" height="9" rx="1.5" transform="rotate(45 80 604.0)"/>
-<text class="column" x="98" y="609.0">org_id</text>
-<text class="type" x="324" y="608.0" text-anchor="end">uuid</text>
-<line class="divider" x1="40" y1="624" x2="340" y2="624"/>
-<rect class="diamond" x="75.5" y="639.5" width="9" height="9" rx="1.5" transform="rotate(45 80 644.0)"/>
-<text class="column" x="98" y="649.0">email</text>
-<text class="type" x="324" y="648.0" text-anchor="end">text</text>
-<line class="divider" x1="40" y1="664" x2="340" y2="664"/>
-<rect class="diamond" x="75.5" y="679.5" width="9" height="9" rx="1.5" transform="rotate(45 80 684.0)"/>
-<text class="column" x="98" y="689.0">role</text>
-<text class="type" x="324" y="688.0" text-anchor="end">text</text>
-<line class="divider" x1="40" y1="704" x2="340" y2="704"/>
-<rect class="diamond" x="75.5" y="719.5" width="9" height="9" rx="1.5" transform="rotate(45 80 724.0)"/>
-<text class="column" x="98" y="729.0">started_at</text>
-<text class="type" x="324" y="728.0" text-anchor="end">timestamptz</text>
-<line class="divider" x1="40" y1="744" x2="340" y2="744"/>
-<rect class="diamond" x="75.5" y="759.5" width="9" height="9" rx="1.5" transform="rotate(45 80 764.0)"/>
-<text class="column" x="98" y="769.0">last_sent_at</text>
-<text class="type" x="324" y="768.0" text-anchor="end">timestamptz</text>
-<line class="divider" x1="40" y1="784" x2="340" y2="784"/>
-<rect class="diamond" x="75.5" y="799.5" width="9" height="9" rx="1.5" transform="rotate(45 80 804.0)"/>
-<text class="column" x="98" y="809.0">invited_by_email</text>
-<text class="type" x="324" y="808.0" text-anchor="end">text</text>
-<rect class="card" x="440" y="540" width="400" height="364" rx="8"/>
-<g class="icon"><rect x="456" y="554.0" width="16" height="16" rx="2"/><path d="M456 559.0 H472 M461 559.0 V570.0"/></g>
-<text class="table" x="482" y="568.0">outbox</text>
-<line class="divider" x1="440" y1="584" x2="840" y2="584"/>
-<g class="icon"><circle cx="464" cy="601.0" r="3.5"/><path d="M461.5 603.5 L455 610.0 M457 608.0 L459 610.0"/></g>
-<rect class="diamond" x="475.5" y="599.5" width="9" height="9" rx="1.5" transform="rotate(45 480 604.0)"/>
-<text class="column" x="498" y="609.0">event_id</text>
-<text class="type" x="824" y="608.0" text-anchor="end">uuid</text>
-<line class="divider" x1="440" y1="624" x2="840" y2="624"/>
-<rect class="diamond" x="475.5" y="639.5" width="9" height="9" rx="1.5" transform="rotate(45 480 644.0)"/>
-<text class="column" x="498" y="649.0">type</text>
-<text class="type" x="824" y="648.0" text-anchor="end">text</text>
-<line class="divider" x1="440" y1="664" x2="840" y2="664"/>
-<rect class="diamond" x="475.5" y="679.5" width="9" height="9" rx="1.5" transform="rotate(45 480 684.0)"/>
-<text class="column" x="498" y="689.0">payload</text>
-<text class="type" x="824" y="688.0" text-anchor="end">jsonb</text>
-<line class="divider" x1="440" y1="704" x2="840" y2="704"/>
-<rect class="diamond" x="475.5" y="719.5" width="9" height="9" rx="1.5" transform="rotate(45 480 724.0)"/>
-<text class="column" x="498" y="729.0">created_at</text>
-<text class="type" x="824" y="728.0" text-anchor="end">timestamptz</text>
-<line class="divider" x1="440" y1="744" x2="840" y2="744"/>
-<rect class="diamond" x="475.5" y="759.5" width="9" height="9" rx="1.5" transform="rotate(45 480 764.0)"/>
-<text class="column" x="498" y="769.0">attempts</text>
-<text class="type" x="824" y="768.0" text-anchor="end">int4</text>
-<line class="divider" x1="440" y1="784" x2="840" y2="784"/>
-<rect class="diamond" x="475.5" y="799.5" width="9" height="9" rx="1.5" transform="rotate(45 480 804.0)"/>
-<text class="column" x="498" y="809.0">next_attempt_at</text>
-<text class="type" x="824" y="808.0" text-anchor="end">timestamptz</text>
-<line class="divider" x1="440" y1="824" x2="840" y2="824"/>
-<rect class="diamond hollow" x="475.5" y="839.5" width="9" height="9" rx="1.5" transform="rotate(45 480 844.0)"/>
-<text class="column" x="498" y="849.0">failed_at</text>
-<text class="type" x="824" y="848.0" text-anchor="end">timestamptz</text>
-<line class="divider" x1="440" y1="864" x2="840" y2="864"/>
-<rect class="diamond hollow" x="475.5" y="879.5" width="9" height="9" rx="1.5" transform="rotate(45 480 884.0)"/>
-<text class="column" x="498" y="889.0">failure_reason</text>
-<text class="type" x="824" y="888.0" text-anchor="end">text</text>
-<path class="link" d="M340 1034.0 H384 Q390 1034.0 390 1028.0 V1000.0 Q390 994.0 396 994.0 H440"/>
-<path class="link" d="M840 1034.0 H864 Q870 1034.0 870 1028.0 V380.0 Q870 374.0 864 374.0 H840"/>
-<rect class="card" x="40" y="930" width="300" height="244" rx="8"/>
-<g class="icon"><rect x="56" y="944.0" width="16" height="16" rx="2"/><path d="M56 949.0 H72 M61 949.0 V960.0"/></g>
-<text class="table" x="82" y="958.0">secrets</text>
-<line class="divider" x1="40" y1="974" x2="340" y2="974"/>
-<g class="icon"><circle cx="64" cy="991.0" r="3.5"/><path d="M61.5 993.5 L55 1000.0 M57 998.0 L59 1000.0"/></g>
-<rect class="diamond" x="75.5" y="989.5" width="9" height="9" rx="1.5" transform="rotate(45 80 994.0)"/>
-<text class="column" x="98" y="999.0">id</text>
-<text class="type" x="324" y="998.0" text-anchor="end">uuid</text>
-<line class="divider" x1="40" y1="1014" x2="340" y2="1014"/>
-<rect class="diamond" x="75.5" y="1029.5" width="9" height="9" rx="1.5" transform="rotate(45 80 1034.0)"/>
-<text class="column" x="98" y="1039.0">folder_id</text>
-<text class="type" x="324" y="1038.0" text-anchor="end">uuid</text>
-<line class="divider" x1="40" y1="1054" x2="340" y2="1054"/>
-<rect class="diamond" x="75.5" y="1069.5" width="9" height="9" rx="1.5" transform="rotate(45 80 1074.0)"/>
-<text class="column" x="98" y="1079.0">key</text>
-<text class="type" x="324" y="1078.0" text-anchor="end">text</text>
-<line class="divider" x1="40" y1="1094" x2="340" y2="1094"/>
-<rect class="diamond" x="75.5" y="1109.5" width="9" height="9" rx="1.5" transform="rotate(45 80 1114.0)"/>
-<text class="column" x="98" y="1119.0">value_ciphertext</text>
-<text class="type" x="324" y="1118.0" text-anchor="end">bytea</text>
-<line class="divider" x1="40" y1="1134" x2="340" y2="1134"/>
-<rect class="diamond" x="75.5" y="1149.5" width="9" height="9" rx="1.5" transform="rotate(45 80 1154.0)"/>
-<text class="column" x="98" y="1159.0">wrapped_dek</text>
-<text class="type" x="324" y="1158.0" text-anchor="end">bytea</text>
-<rect class="card" x="440" y="930" width="400" height="164" rx="8"/>
-<g class="icon"><rect x="456" y="944.0" width="16" height="16" rx="2"/><path d="M456 949.0 H472 M461 949.0 V960.0"/></g>
-<text class="table" x="482" y="958.0">folders</text>
-<line class="divider" x1="440" y1="974" x2="840" y2="974"/>
-<g class="icon"><circle cx="464" cy="991.0" r="3.5"/><path d="M461.5 993.5 L455 1000.0 M457 998.0 L459 1000.0"/></g>
-<rect class="diamond" x="475.5" y="989.5" width="9" height="9" rx="1.5" transform="rotate(45 480 994.0)"/>
-<text class="column" x="498" y="999.0">id</text>
-<text class="type" x="824" y="998.0" text-anchor="end">uuid</text>
-<line class="divider" x1="440" y1="1014" x2="840" y2="1014"/>
-<rect class="diamond" x="475.5" y="1029.5" width="9" height="9" rx="1.5" transform="rotate(45 480 1034.0)"/>
-<text class="column" x="498" y="1039.0">org_id</text>
-<text class="type" x="824" y="1038.0" text-anchor="end">uuid</text>
-<line class="divider" x1="440" y1="1054" x2="840" y2="1054"/>
-<rect class="diamond" x="475.5" y="1069.5" width="9" height="9" rx="1.5" transform="rotate(45 480 1074.0)"/>
-<text class="column" x="498" y="1079.0">path</text>
-<text class="type" x="824" y="1078.0" text-anchor="end">text</text>
-<path class="link" d="M840 1224.0 H864 Q870 1224.0 870 1218.0 V1028.0"/>
-<rect class="card" x="440" y="1120" width="400" height="324" rx="8"/>
-<g class="icon"><rect x="456" y="1134.0" width="16" height="16" rx="2"/><path d="M456 1139.0 H472 M461 1139.0 V1150.0"/></g>
-<text class="table" x="482" y="1148.0">audit_events</text>
-<line class="divider" x1="440" y1="1164" x2="840" y2="1164"/>
-<g class="icon"><circle cx="464" cy="1181.0" r="3.5"/><path d="M461.5 1183.5 L455 1190.0 M457 1188.0 L459 1190.0"/></g>
-<rect class="diamond" x="475.5" y="1179.5" width="9" height="9" rx="1.5" transform="rotate(45 480 1184.0)"/>
-<text class="column" x="498" y="1189.0">id</text>
-<text class="type" x="824" y="1188.0" text-anchor="end">uuid</text>
-<line class="divider" x1="440" y1="1204" x2="840" y2="1204"/>
-<rect class="diamond" x="475.5" y="1219.5" width="9" height="9" rx="1.5" transform="rotate(45 480 1224.0)"/>
-<text class="column" x="498" y="1229.0">org_id</text>
-<text class="type" x="824" y="1228.0" text-anchor="end">uuid</text>
-<line class="divider" x1="440" y1="1244" x2="840" y2="1244"/>
-<rect class="diamond" x="475.5" y="1259.5" width="9" height="9" rx="1.5" transform="rotate(45 480 1264.0)"/>
-<text class="column" x="498" y="1269.0">occurred_at</text>
-<text class="type" x="824" y="1268.0" text-anchor="end">timestamptz</text>
-<line class="divider" x1="440" y1="1284" x2="840" y2="1284"/>
-<rect class="diamond" x="475.5" y="1299.5" width="9" height="9" rx="1.5" transform="rotate(45 480 1304.0)"/>
-<text class="column" x="498" y="1309.0">action</text>
-<text class="type" x="824" y="1308.0" text-anchor="end">text</text>
-<line class="divider" x1="440" y1="1324" x2="840" y2="1324"/>
-<rect class="diamond" x="475.5" y="1339.5" width="9" height="9" rx="1.5" transform="rotate(45 480 1344.0)"/>
-<text class="column" x="498" y="1349.0">actor_email</text>
-<text class="type" x="824" y="1348.0" text-anchor="end">text</text>
-<line class="divider" x1="440" y1="1364" x2="840" y2="1364"/>
-<rect class="diamond hollow" x="475.5" y="1379.5" width="9" height="9" rx="1.5" transform="rotate(45 480 1384.0)"/>
-<text class="column" x="498" y="1389.0">target</text>
-<text class="type" x="824" y="1388.0" text-anchor="end">text</text>
-<line class="divider" x1="440" y1="1404" x2="840" y2="1404"/>
-<rect class="diamond" x="475.5" y="1419.5" width="9" height="9" rx="1.5" transform="rotate(45 480 1424.0)"/>
-<text class="column" x="498" y="1429.0">details</text>
-<text class="type" x="824" y="1428.0" text-anchor="end">jsonb</text>
-<g class="icon"><circle cx="52" cy="1487" r="3.5"/><path d="M49.5 1489.5 L43 1496 M45 1494 L47 1496"/></g>
-<text class="legend" x="62" y="1495">Primary key</text>
-<rect class="diamond" x="163.5" y="1485.5" width="9" height="9" rx="1.5" transform="rotate(45 168 1490)"/>
-<text class="legend" x="182" y="1495">Non-nullable</text>
-<rect class="diamond hollow" x="293.5" y="1485.5" width="9" height="9" rx="1.5" transform="rotate(45 298 1490)"/>
-<text class="legend" x="312" y="1495">Nullable</text>
+
+<path class="link" d="M257 314 H271 Q277 314 277 308 V57 Q277 51 283 51 H297"/>
+<path class="link" d="M257 79 H277"/>
+<path class="link" d="M257 342 H271 Q277 342 277 348 V465"/>
+<path class="link" d="M257 465 H297"/>
+<path class="link" d="M667 51 H681 Q687 51 687 57 V431 Q687 437 693 437 H727"/>
+<path class="link" d="M687 286 H727"/>
+<path class="link" d="M727 79 H713 Q707 79 707 85 V252 Q707 258 713 258 H727"/>
+<rect class="card" x="297" y="449" width="150" height="32" rx="8"/>
+<text class="ref" x="372" y="470" text-anchor="middle">auth.users.id</text>
+<rect class="card" x="1" y="1" width="256" height="232" rx="8"/>
+<g class="icon"><rect x="17" y="11" width="16" height="16" rx="2"/><path d="M17 16 H33 M22 16 V27"/></g>
+<text class="table" x="43" y="25">invitations</text>
+<line class="divider" x1="1" y1="37" x2="257" y2="37"/>
+<g class="icon"><circle cx="25" cy="48" r="3.5"/><path d="M22.5 50.5 L16 57 M18 55 L20 57"/></g>
+<rect class="diamond" x="36.5" y="46.5" width="9" height="9" rx="1.5" transform="rotate(45 41 51)"/>
+<text class="column" x="59" y="56">id</text>
+<text class="type" x="241" y="55" text-anchor="end">uuid</text>
+<line class="divider" x1="1" y1="65" x2="257" y2="65"/>
+<rect class="diamond" x="36.5" y="74.5" width="9" height="9" rx="1.5" transform="rotate(45 41 79)"/>
+<text class="column" x="59" y="84">org_id</text>
+<text class="type" x="241" y="83" text-anchor="end">uuid</text>
+<line class="divider" x1="1" y1="93" x2="257" y2="93"/>
+<rect class="diamond" x="36.5" y="102.5" width="9" height="9" rx="1.5" transform="rotate(45 41 107)"/>
+<text class="column" x="59" y="112">email</text>
+<text class="type" x="241" y="111" text-anchor="end">text</text>
+<line class="divider" x1="1" y1="121" x2="257" y2="121"/>
+<rect class="diamond" x="36.5" y="130.5" width="9" height="9" rx="1.5" transform="rotate(45 41 135)"/>
+<text class="column" x="59" y="140">role</text>
+<text class="type" x="241" y="139" text-anchor="end">text</text>
+<line class="divider" x1="1" y1="149" x2="257" y2="149"/>
+<rect class="diamond" x="36.5" y="158.5" width="9" height="9" rx="1.5" transform="rotate(45 41 163)"/>
+<text class="column" x="59" y="168">started_at</text>
+<text class="type" x="241" y="167" text-anchor="end">timestamptz</text>
+<line class="divider" x1="1" y1="177" x2="257" y2="177"/>
+<rect class="diamond" x="36.5" y="186.5" width="9" height="9" rx="1.5" transform="rotate(45 41 191)"/>
+<text class="column" x="59" y="196">last_sent_at</text>
+<text class="type" x="241" y="195" text-anchor="end">timestamptz</text>
+<line class="divider" x1="1" y1="205" x2="257" y2="205"/>
+<rect class="diamond" x="36.5" y="214.5" width="9" height="9" rx="1.5" transform="rotate(45 41 219)"/>
+<text class="column" x="59" y="224">invited_by_email</text>
+<text class="type" x="241" y="223" text-anchor="end">text</text>
+<rect class="card" x="1" y="264" width="256" height="120" rx="8"/>
+<g class="icon"><rect x="17" y="274" width="16" height="16" rx="2"/><path d="M17 279 H33 M22 279 V290"/></g>
+<text class="table" x="43" y="288">members</text>
+<line class="divider" x1="1" y1="300" x2="257" y2="300"/>
+<g class="icon"><circle cx="25" cy="311" r="3.5"/><path d="M22.5 313.5 L16 320 M18 318 L20 320"/></g>
+<rect class="diamond" x="36.5" y="309.5" width="9" height="9" rx="1.5" transform="rotate(45 41 314)"/>
+<text class="column" x="59" y="319">org_id</text>
+<text class="type" x="241" y="318" text-anchor="end">uuid</text>
+<line class="divider" x1="1" y1="328" x2="257" y2="328"/>
+<g class="icon"><circle cx="25" cy="339" r="3.5"/><path d="M22.5 341.5 L16 348 M18 346 L20 348"/></g>
+<rect class="diamond" x="36.5" y="337.5" width="9" height="9" rx="1.5" transform="rotate(45 41 342)"/>
+<text class="column" x="59" y="347">user_id</text>
+<text class="type" x="241" y="346" text-anchor="end">uuid</text>
+<line class="divider" x1="1" y1="356" x2="257" y2="356"/>
+<rect class="diamond" x="36.5" y="365.5" width="9" height="9" rx="1.5" transform="rotate(45 41 370)"/>
+<text class="column" x="59" y="375">role</text>
+<text class="type" x="241" y="374" text-anchor="end">text</text>
+<rect class="card" x="1" y="415" width="256" height="176" rx="8"/>
+<g class="icon"><rect x="17" y="425" width="16" height="16" rx="2"/><path d="M17 430 H33 M22 430 V441"/></g>
+<text class="table" x="43" y="439">profiles</text>
+<line class="divider" x1="1" y1="451" x2="257" y2="451"/>
+<g class="icon"><circle cx="25" cy="462" r="3.5"/><path d="M22.5 464.5 L16 471 M18 469 L20 471"/></g>
+<rect class="diamond" x="36.5" y="460.5" width="9" height="9" rx="1.5" transform="rotate(45 41 465)"/>
+<text class="column" x="59" y="470">id</text>
+<text class="type" x="241" y="469" text-anchor="end">uuid</text>
+<line class="divider" x1="1" y1="479" x2="257" y2="479"/>
+<rect class="diamond" x="36.5" y="488.5" width="9" height="9" rx="1.5" transform="rotate(45 41 493)"/>
+<text class="column" x="59" y="498">display_name</text>
+<text class="type" x="241" y="497" text-anchor="end">varchar</text>
+<line class="divider" x1="1" y1="507" x2="257" y2="507"/>
+<rect class="diamond" x="36.5" y="516.5" width="9" height="9" rx="1.5" transform="rotate(45 41 521)"/>
+<text class="column" x="59" y="526">agent_auto_apply</text>
+<text class="type" x="241" y="525" text-anchor="end">bool</text>
+<line class="divider" x1="1" y1="535" x2="257" y2="535"/>
+<rect class="diamond hollow" x="36.5" y="544.5" width="9" height="9" rx="1.5" transform="rotate(45 41 549)"/>
+<text class="column" x="59" y="554">deleted_at</text>
+<text class="type" x="241" y="553" text-anchor="end">timestamptz</text>
+<line class="divider" x1="1" y1="563" x2="257" y2="563"/>
+<rect class="diamond" x="36.5" y="572.5" width="9" height="9" rx="1.5" transform="rotate(45 41 577)"/>
+<text class="column" x="59" y="582">email</text>
+<text class="type" x="241" y="581" text-anchor="end">text</text>
+<rect class="card" x="727" y="1" width="256" height="176" rx="8"/>
+<g class="icon"><rect x="743" y="11" width="16" height="16" rx="2"/><path d="M743 16 H759 M748 16 V27"/></g>
+<text class="table" x="769" y="25">secrets</text>
+<line class="divider" x1="727" y1="37" x2="983" y2="37"/>
+<g class="icon"><circle cx="751" cy="48" r="3.5"/><path d="M748.5 50.5 L742 57 M744 55 L746 57"/></g>
+<rect class="diamond" x="762.5" y="46.5" width="9" height="9" rx="1.5" transform="rotate(45 767 51)"/>
+<text class="column" x="785" y="56">id</text>
+<text class="type" x="967" y="55" text-anchor="end">uuid</text>
+<line class="divider" x1="727" y1="65" x2="983" y2="65"/>
+<rect class="diamond" x="762.5" y="74.5" width="9" height="9" rx="1.5" transform="rotate(45 767 79)"/>
+<text class="column" x="785" y="84">folder_id</text>
+<text class="type" x="967" y="83" text-anchor="end">uuid</text>
+<line class="divider" x1="727" y1="93" x2="983" y2="93"/>
+<rect class="diamond" x="762.5" y="102.5" width="9" height="9" rx="1.5" transform="rotate(45 767 107)"/>
+<text class="column" x="785" y="112">key</text>
+<text class="type" x="967" y="111" text-anchor="end">text</text>
+<line class="divider" x1="727" y1="121" x2="983" y2="121"/>
+<rect class="diamond" x="762.5" y="130.5" width="9" height="9" rx="1.5" transform="rotate(45 767 135)"/>
+<text class="column" x="785" y="140">value_ciphertext</text>
+<text class="type" x="967" y="139" text-anchor="end">bytea</text>
+<line class="divider" x1="727" y1="149" x2="983" y2="149"/>
+<rect class="diamond" x="762.5" y="158.5" width="9" height="9" rx="1.5" transform="rotate(45 767 163)"/>
+<text class="column" x="785" y="168">wrapped_dek</text>
+<text class="type" x="967" y="167" text-anchor="end">bytea</text>
+<rect class="card" x="727" y="208" width="256" height="120" rx="8"/>
+<g class="icon"><rect x="743" y="218" width="16" height="16" rx="2"/><path d="M743 223 H759 M748 223 V234"/></g>
+<text class="table" x="769" y="232">folders</text>
+<line class="divider" x1="727" y1="244" x2="983" y2="244"/>
+<g class="icon"><circle cx="751" cy="255" r="3.5"/><path d="M748.5 257.5 L742 264 M744 262 L746 264"/></g>
+<rect class="diamond" x="762.5" y="253.5" width="9" height="9" rx="1.5" transform="rotate(45 767 258)"/>
+<text class="column" x="785" y="263">id</text>
+<text class="type" x="967" y="262" text-anchor="end">uuid</text>
+<line class="divider" x1="727" y1="272" x2="983" y2="272"/>
+<rect class="diamond" x="762.5" y="281.5" width="9" height="9" rx="1.5" transform="rotate(45 767 286)"/>
+<text class="column" x="785" y="291">org_id</text>
+<text class="type" x="967" y="290" text-anchor="end">uuid</text>
+<line class="divider" x1="727" y1="300" x2="983" y2="300"/>
+<rect class="diamond" x="762.5" y="309.5" width="9" height="9" rx="1.5" transform="rotate(45 767 314)"/>
+<text class="column" x="785" y="319">path</text>
+<text class="type" x="967" y="318" text-anchor="end">text</text>
+<rect class="card" x="727" y="359" width="256" height="232" rx="8"/>
+<g class="icon"><rect x="743" y="369" width="16" height="16" rx="2"/><path d="M743 374 H759 M748 374 V385"/></g>
+<text class="table" x="769" y="383">audit_events</text>
+<line class="divider" x1="727" y1="395" x2="983" y2="395"/>
+<g class="icon"><circle cx="751" cy="406" r="3.5"/><path d="M748.5 408.5 L742 415 M744 413 L746 415"/></g>
+<rect class="diamond" x="762.5" y="404.5" width="9" height="9" rx="1.5" transform="rotate(45 767 409)"/>
+<text class="column" x="785" y="414">id</text>
+<text class="type" x="967" y="413" text-anchor="end">uuid</text>
+<line class="divider" x1="727" y1="423" x2="983" y2="423"/>
+<rect class="diamond" x="762.5" y="432.5" width="9" height="9" rx="1.5" transform="rotate(45 767 437)"/>
+<text class="column" x="785" y="442">org_id</text>
+<text class="type" x="967" y="441" text-anchor="end">uuid</text>
+<line class="divider" x1="727" y1="451" x2="983" y2="451"/>
+<rect class="diamond" x="762.5" y="460.5" width="9" height="9" rx="1.5" transform="rotate(45 767 465)"/>
+<text class="column" x="785" y="470">occurred_at</text>
+<text class="type" x="967" y="469" text-anchor="end">timestamptz</text>
+<line class="divider" x1="727" y1="479" x2="983" y2="479"/>
+<rect class="diamond" x="762.5" y="488.5" width="9" height="9" rx="1.5" transform="rotate(45 767 493)"/>
+<text class="column" x="785" y="498">action</text>
+<text class="type" x="967" y="497" text-anchor="end">text</text>
+<line class="divider" x1="727" y1="507" x2="983" y2="507"/>
+<rect class="diamond" x="762.5" y="516.5" width="9" height="9" rx="1.5" transform="rotate(45 767 521)"/>
+<text class="column" x="785" y="526">actor_email</text>
+<text class="type" x="967" y="525" text-anchor="end">text</text>
+<line class="divider" x1="727" y1="535" x2="983" y2="535"/>
+<rect class="diamond hollow" x="762.5" y="544.5" width="9" height="9" rx="1.5" transform="rotate(45 767 549)"/>
+<text class="column" x="785" y="554">target</text>
+<text class="type" x="967" y="553" text-anchor="end">text</text>
+<line class="divider" x1="727" y1="563" x2="983" y2="563"/>
+<rect class="diamond" x="762.5" y="572.5" width="9" height="9" rx="1.5" transform="rotate(45 767 577)"/>
+<text class="column" x="785" y="582">details</text>
+<text class="type" x="967" y="581" text-anchor="end">jsonb</text>
+<rect class="card" x="297" y="1" width="370" height="148" rx="8"/>
+<g class="icon"><rect x="313" y="11" width="16" height="16" rx="2"/><path d="M313 16 H329 M318 16 V27"/></g>
+<text class="table" x="339" y="25">orgs</text>
+<line class="divider" x1="297" y1="37" x2="667" y2="37"/>
+<g class="icon"><circle cx="321" cy="48" r="3.5"/><path d="M318.5 50.5 L312 57 M314 55 L316 57"/></g>
+<rect class="diamond" x="332.5" y="46.5" width="9" height="9" rx="1.5" transform="rotate(45 337 51)"/>
+<text class="column" x="355" y="56">id</text>
+<text class="type" x="651" y="55" text-anchor="end">uuid</text>
+<line class="divider" x1="297" y1="65" x2="667" y2="65"/>
+<rect class="diamond" x="332.5" y="74.5" width="9" height="9" rx="1.5" transform="rotate(45 337 79)"/>
+<text class="column" x="355" y="84">name</text>
+<text class="type" x="651" y="83" text-anchor="end">varchar</text>
+<line class="divider" x1="297" y1="93" x2="667" y2="93"/>
+<rect class="diamond hollow" x="332.5" y="102.5" width="9" height="9" rx="1.5" transform="rotate(45 337 107)"/>
+<text class="column" x="355" y="112">invitation_window_started_at</text>
+<text class="type" x="651" y="111" text-anchor="end">timestamptz</text>
+<line class="divider" x1="297" y1="121" x2="667" y2="121"/>
+<rect class="diamond" x="332.5" y="130.5" width="9" height="9" rx="1.5" transform="rotate(45 337 135)"/>
+<text class="column" x="355" y="140">invitation_window_sends</text>
+<text class="type" x="651" y="139" text-anchor="end">int4</text>
+<rect class="card" x="297" y="169" width="370" height="260" rx="8"/>
+<g class="icon"><rect x="313" y="179" width="16" height="16" rx="2"/><path d="M313 184 H329 M318 184 V195"/></g>
+<text class="table" x="339" y="193">outbox</text>
+<line class="divider" x1="297" y1="205" x2="667" y2="205"/>
+<g class="icon"><circle cx="321" cy="216" r="3.5"/><path d="M318.5 218.5 L312 225 M314 223 L316 225"/></g>
+<rect class="diamond" x="332.5" y="214.5" width="9" height="9" rx="1.5" transform="rotate(45 337 219)"/>
+<text class="column" x="355" y="224">event_id</text>
+<text class="type" x="651" y="223" text-anchor="end">uuid</text>
+<line class="divider" x1="297" y1="233" x2="667" y2="233"/>
+<rect class="diamond" x="332.5" y="242.5" width="9" height="9" rx="1.5" transform="rotate(45 337 247)"/>
+<text class="column" x="355" y="252">type</text>
+<text class="type" x="651" y="251" text-anchor="end">text</text>
+<line class="divider" x1="297" y1="261" x2="667" y2="261"/>
+<rect class="diamond" x="332.5" y="270.5" width="9" height="9" rx="1.5" transform="rotate(45 337 275)"/>
+<text class="column" x="355" y="280">payload</text>
+<text class="type" x="651" y="279" text-anchor="end">jsonb</text>
+<line class="divider" x1="297" y1="289" x2="667" y2="289"/>
+<rect class="diamond" x="332.5" y="298.5" width="9" height="9" rx="1.5" transform="rotate(45 337 303)"/>
+<text class="column" x="355" y="308">created_at</text>
+<text class="type" x="651" y="307" text-anchor="end">timestamptz</text>
+<line class="divider" x1="297" y1="317" x2="667" y2="317"/>
+<rect class="diamond" x="332.5" y="326.5" width="9" height="9" rx="1.5" transform="rotate(45 337 331)"/>
+<text class="column" x="355" y="336">attempts</text>
+<text class="type" x="651" y="335" text-anchor="end">int4</text>
+<line class="divider" x1="297" y1="345" x2="667" y2="345"/>
+<rect class="diamond" x="332.5" y="354.5" width="9" height="9" rx="1.5" transform="rotate(45 337 359)"/>
+<text class="column" x="355" y="364">next_attempt_at</text>
+<text class="type" x="651" y="363" text-anchor="end">timestamptz</text>
+<line class="divider" x1="297" y1="373" x2="667" y2="373"/>
+<rect class="diamond hollow" x="332.5" y="382.5" width="9" height="9" rx="1.5" transform="rotate(45 337 387)"/>
+<text class="column" x="355" y="392">failed_at</text>
+<text class="type" x="651" y="391" text-anchor="end">timestamptz</text>
+<line class="divider" x1="297" y1="401" x2="667" y2="401"/>
+<rect class="diamond hollow" x="332.5" y="410.5" width="9" height="9" rx="1.5" transform="rotate(45 337 415)"/>
+<text class="column" x="355" y="420">failure_reason</text>
+<text class="type" x="651" y="419" text-anchor="end">text</text>
+<g class="icon"><circle cx="10" cy="617" r="3.5"/><path d="M7.5 619.5 L1 626 M3 624 L5 626"/></g>
+<text class="legend" x="22" y="625">Primary key</text>
+<rect class="diamond" x="123.5" y="615.5" width="9" height="9" rx="1.5" transform="rotate(45 128 620)"/>
+<text class="legend" x="142" y="625">Non-nullable</text>
+<rect class="diamond hollow" x="253.5" y="615.5" width="9" height="9" rx="1.5" transform="rotate(45 258 620)"/>
+<text class="legend" x="272" y="625">Nullable</text>
 </svg>
