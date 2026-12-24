@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/mail"
 	"strings"
@@ -49,6 +50,7 @@ func List(invitations Invitations) gin.HandlerFunc {
 			return
 		}
 		if err != nil {
+			slog.ErrorContext(c.Request.Context(), "invitations list failed", "error", err)
 			middleware.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "The invitations could not be loaded. Try again later.")
 			return
 		}
@@ -120,6 +122,7 @@ func Create(invitations Creator) gin.HandlerFunc {
 		case errors.Is(err, ErrLimitReached):
 			middleware.Error(c, http.StatusTooManyRequests, "INVITATION_LIMIT_REACHED", fmt.Sprintf("Your organization reached its limit of %d invitation emails per 24 hours. Try again later.", windowSends))
 		case err != nil:
+			slog.ErrorContext(c.Request.Context(), "invitation create failed", "error", err)
 			middleware.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "The invitation could not be sent. Try again later.")
 		default:
 			c.JSON(http.StatusCreated, created)
@@ -158,6 +161,7 @@ func ChangeRole(invitations RoleChanger) gin.HandlerFunc {
 		case errors.Is(err, ErrForbidden):
 			middleware.Error(c, http.StatusForbidden, "INVITATION_FORBIDDEN", "Only the owner can change an invitation's role.")
 		case err != nil:
+			slog.ErrorContext(c.Request.Context(), "invitation role change failed", "error", err)
 			middleware.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "The invitation role could not be changed. Try again later.")
 		default:
 			c.JSON(http.StatusOK, changed)
@@ -192,6 +196,7 @@ func Resend(invitations Resender) gin.HandlerFunc {
 		case errors.Is(err, ErrLimitReached):
 			middleware.Error(c, http.StatusTooManyRequests, "INVITATION_LIMIT_REACHED", fmt.Sprintf("Your organization reached its limit of %d invitation emails per 24 hours. Try again later.", windowSends))
 		case err != nil:
+			slog.ErrorContext(c.Request.Context(), "invitation resend failed", "error", err)
 			middleware.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "The invitation could not be sent. Try again later.")
 		default:
 			c.Status(http.StatusNoContent)
@@ -220,6 +225,7 @@ func Cancel(invitations Canceller) gin.HandlerFunc {
 		case errors.Is(err, ErrForbidden):
 			middleware.Error(c, http.StatusForbidden, "INVITATION_FORBIDDEN", "You cannot cancel this invitation.")
 		case err != nil:
+			slog.ErrorContext(c.Request.Context(), "invitation cancel failed", "error", err)
 			middleware.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "The invitation could not be cancelled. Try again later.")
 		default:
 			c.Status(http.StatusNoContent)

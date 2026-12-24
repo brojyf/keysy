@@ -11,6 +11,8 @@ import (
 	"io"
 	"net/http"
 	"time"
+
+	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 )
 
 // WrappedDEKSize is the 12-byte nonce, 32-byte DEK, and 16-byte GCM tag.
@@ -34,7 +36,7 @@ type Client struct {
 }
 
 // noRedirects never follows a redirect: Go would send X-Internal-Key to the redirect target.
-var noRedirects = &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+var noRedirects = &http.Client{Transport: otelhttp.NewTransport(http.DefaultTransport), CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 
 // Wrap sends all items in one request and returns the wrapped DEKs in the same order.
 func (c Client) Wrap(ctx context.Context, requestID string, items []WrapItem) ([][]byte, error) {

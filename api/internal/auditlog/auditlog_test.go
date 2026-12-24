@@ -3,32 +3,33 @@ package auditlog
 import (
 	"bytes"
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"io"
 	"log/slog"
-	"net"
-	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"reflect"
 	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 )
 
 const testOrg = "20000000-0000-0000-0000-000000000001"
 
-type fakeRoles struct {
-	role string
-	err  error
+type fakeStore struct {
+	role    string
+	roleErr error
+	list    func(context.Context, uuid.UUID, filters) (page, error)
 }
 
-func (f fakeRoles) Role(context.Context, string, string) (string, error) { return f.role, f.err }
+func (f fakeStore) Role(context.Context, string, string) (string, error) { return f.role, f.roleErr }
+
+func (s fakeStore) ListEvents(ctx context.Context, orgID uuid.UUID, f filters) (page, error) {
+	return s.list(ctx, orgID, f)
+}
+
 func request(h Handler, target, body string, ctx context.Context) *httptest.ResponseRecorder {
 	gin.SetMode(gin.TestMode)
 	router := gin.New()
@@ -53,76 +54,52 @@ func TestHandlerValidation(t *testing.T) {
 		{base + "?from=2026-01-01T00:00:00Z&to=2026-01-01T00:00:00Z", "", "Use a from time before the to time."}, {base + "?after=x", "", "Use a cursor from a previous response."},
 	} {
 		t.Run(tc.message, func(t *testing.T) {
-			w := request(Handler{Roles: fakeRoles{role: "developer"}}, tc.target, tc.body, nil)
+			w := request(Handler{}, tc.target, tc.body, nil)
 			if w.Code != 400 || !strings.Contains(w.Body.String(), tc.message) || !strings.Contains(w.Body.String(), "INVALID_REQUEST") {
 				t.Fatalf("%d %s", w.Code, w.Body.String())
 			}
 		})
 	}
 }
-func requireListener(t *testing.T) {
-	t.Helper()
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Skipf("local TCP listener unavailable: %v", err)
+func TestAccessAndFilters(t *testing.T) {
+	input := url.Values{
+		"actor": {"a@example.com"}, "q": {"x"}, "action": {"member_joined"},
+		"from": {"2026-01-01T01:00:00+01:00"}, "to": {"2026-01-02T01:00:00+01:00"},
+		"after": {encodeCursor(cursor{OccurredAt: time.Date(2026, 1, 3, 0, 0, 0, 123, time.UTC), ID: uuid.MustParse(testOrg)})},
 	}
-	listener.Close()
-}
-
-func TestAccessAndForward(t *testing.T) {
-	requireListener(t)
-	var calls atomic.Int32
-	cursor := base64.RawURLEncoding.EncodeToString([]byte("2026-01-01T00:00:00Z|" + testOrg))
-	want := url.Values{"actor": {"a@example.com"}, "q": {"x"}, "action": {"member_joined"}, "from": {"2026-01-01T00:00:00Z"}, "to": {"2026-01-02T00:00:00Z"}, "after": {cursor}}
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		calls.Add(1)
-		if r.URL.Path != "/v0/orgs/"+testOrg+"/events" || !reflect.DeepEqual(r.URL.Query(), want) {
-			t.Errorf("path=%s query=%v", r.URL.Path, r.URL.Query())
-		}
-		w.Write([]byte(`{"events":null,"total":0,"totalCapped":false,"nextCursor":null}`))
-	}))
-	defer server.Close()
-	input := url.Values{"actor": {"a@example.com"}, "q": {"x"}, "action": {"member_joined"}, "from": {"2026-01-01T01:00:00+01:00"}, "to": {"2026-01-02T01:00:00+01:00"}, "after": {cursor}}
 	target := "/v0/orgs/" + testOrg + "/audit-log?" + input.Encode()
+	const emptyPage = `{"events":[],"total":0,"totalCapped":false,"nextCursor":null}`
 	for _, tc := range []struct {
-		role   string
-		err    error
-		status int
-		code   string
-		count  int32
-	}{{"", nil, 404, "ORG_NOT_FOUND", 0}, {"", errors.New("db"), 500, "INTERNAL_ERROR", 0}, {"developer", nil, 200, `"events":[]`, 0}, {"owner", nil, 200, `"events":[]`, 1}, {"admin", nil, 200, `"events":[]`, 2}} {
-		w := request(Handler{Roles: fakeRoles{tc.role, tc.err}, AuditURL: server.URL}, target, "", nil)
-		if w.Code != tc.status || !strings.Contains(w.Body.String(), tc.code) || w.Header().Get("Cache-Control") != "no-store" || calls.Load() != tc.count {
-			t.Fatalf("role=%s status=%d body=%s calls=%d", tc.role, w.Code, w.Body.String(), calls.Load())
-		}
-	}
-}
-func TestAuditFailureAndCancellation(t *testing.T) {
-	requireListener(t)
-	for _, tc := range []struct {
-		name    string
-		handler http.HandlerFunc
-		timeout time.Duration
+		role    string
+		status  int
+		body    string
+		queried bool
 	}{
-		{"status", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(500) }, time.Second}, {"json", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("{")) }, time.Second},
-		{"timeout", func(w http.ResponseWriter, r *http.Request) { <-r.Context().Done() }, 20 * time.Millisecond},
+		{"", 404, `{"error":{"code":"ORG_NOT_FOUND","message":"The organization was not found."}}`, false},
+		{"developer", 200, emptyPage, false},
+		{"owner", 200, emptyPage, true},
+		{"admin", 200, emptyPage, true},
 	} {
-		t.Run(tc.name, func(t *testing.T) {
-			s := httptest.NewServer(tc.handler)
-			defer s.Close()
-			w := request(Handler{Roles: fakeRoles{role: "owner"}, AuditURL: s.URL, Timeout: tc.timeout}, "/v0/orgs/"+testOrg+"/audit-log", "", nil)
-			if w.Code != 503 || !strings.Contains(w.Body.String(), "AUDIT_UNAVAILABLE") {
-				t.Fatalf("%d %s", w.Code, w.Body.String())
+		t.Run(tc.role, func(t *testing.T) {
+			queried := false
+			store := fakeStore{role: tc.role, list: func(_ context.Context, orgID uuid.UUID, f filters) (page, error) {
+				queried = true
+				if orgID.String() != testOrg || f.Actor != "a@example.com" || f.Query != "x" || f.Action != "member_joined" ||
+					f.From == nil || f.From.Format(time.RFC3339Nano) != "2026-01-01T00:00:00Z" ||
+					f.To == nil || f.To.Format(time.RFC3339Nano) != "2026-01-02T00:00:00Z" ||
+					f.After == nil || f.After.ID.String() != testOrg || f.After.OccurredAt.Format(time.RFC3339Nano) != "2026-01-03T00:00:00.000000123Z" {
+					t.Fatalf("org=%s filters=%+v", orgID, f)
+				}
+				return page{Events: []event{}}, nil
+			}}
+			w := request(Handler{Store: store}, target, "", nil)
+			if w.Code != tc.status || w.Body.String() != tc.body || w.Header().Get("Cache-Control") != "no-store" || queried != tc.queried {
+				t.Fatalf("status=%d body=%s queried=%v", w.Code, w.Body.String(), queried)
 			}
 		})
 	}
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	w := request(Handler{Roles: fakeRoles{role: "owner"}}, "/v0/orgs/"+testOrg+"/audit-log", "", ctx)
-	if w.Body.Len() != 0 {
-		t.Fatalf("canceled request wrote %s", w.Body.String())
-	}
 }
+
 func TestDetailsMapping(t *testing.T) {
 	raw := map[string]json.RawMessage{"role": json.RawMessage(`"developer"`), "member_email": json.RawMessage(`"member"`), "invited_by_email": json.RawMessage(`"inviter"`), "account_deleted": json.RawMessage(`false`), "secret": json.RawMessage(`"hidden"`),
 		"added": json.RawMessage(`["A"]`), "changed": json.RawMessage(`["B"]`), "renamed": json.RawMessage(`[{"from":"C","to":"D"}]`), "deleted": json.RawMessage(`["E"]`), "folder": json.RawMessage(`"app"`)}
@@ -141,136 +118,74 @@ func TestDetailsMapping(t *testing.T) {
 	}
 }
 
-type roundTripFunc func(*http.Request) (*http.Response, error)
-
-func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
-func TestInMemoryAuditClient(t *testing.T) {
-	calls := 0
-	client := &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
-		calls++
-		if r.Header.Get("X-Internal-Key") != "test-key" {
-			t.Error("missing internal key")
-		}
-		if r.URL.Path != "/v0/orgs/"+testOrg+"/events" || r.URL.Query().Get("from") != "2026-01-01T00:00:00Z" {
-			t.Errorf("unexpected request: %s", r.URL.String())
-		}
-		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"events":[{"id":"id","occurredAt":"time","action":"member_removed","actorEmail":"actor","target":"member","details":{"role":"developer","secret":"hidden"}},{"id":"id2","occurredAt":"time","action":"member_left","actorEmail":"actor","target":null,"details":{}}],"total":2,"totalCapped":false,"nextCursor":null}`)), Header: make(http.Header)}, nil
-	})}
-	target := "/v0/orgs/" + testOrg + "/audit-log?from=" + url.QueryEscape("2026-01-01T01:00:00+01:00")
-	for _, role := range []string{"developer", "owner", "admin"} {
-		w := request(Handler{Roles: fakeRoles{role: role}, AuditURL: "http://audit", AuditKey: "test-key", Client: client}, target, "", nil)
-		if w.Code != 200 || w.Header().Get("Cache-Control") != "no-store" {
-			t.Fatalf("%s: %d %s", role, w.Code, w.Body.String())
-		}
-		if role == "developer" && (calls != 0 || !strings.Contains(w.Body.String(), `"events":[]`)) {
-			t.Fatal(w.Body.String())
-		}
-		if role != "developer" && (!strings.Contains(w.Body.String(), `"target":"member","details":{"role":"developer"}`) || !strings.Contains(w.Body.String(), `"target":null,"details":{}`) || strings.Contains(w.Body.String(), "secret")) {
-			t.Fatal(w.Body.String())
-		}
-	}
-	if calls != 2 {
-		t.Fatalf("calls=%d", calls)
-	}
-	for _, transport := range []roundTripFunc{
-		func(*http.Request) (*http.Response, error) { return nil, errors.New("transport") },
-		func(*http.Request) (*http.Response, error) {
-			return &http.Response{StatusCode: 500, Body: io.NopCloser(strings.NewReader("")), Header: make(http.Header)}, nil
-		},
-		func(*http.Request) (*http.Response, error) {
-			return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader("{")), Header: make(http.Header)}, nil
-		},
-		func(r *http.Request) (*http.Response, error) { <-r.Context().Done(); return nil, r.Context().Err() },
-	} {
-		w := request(Handler{Roles: fakeRoles{role: "owner"}, AuditURL: "http://audit", Client: &http.Client{Transport: transport}, Timeout: time.Millisecond}, target, "", nil)
-		if w.Code != 503 || !strings.Contains(w.Body.String(), "AUDIT_UNAVAILABLE") {
-			t.Fatalf("%d %s", w.Code, w.Body.String())
-		}
-	}
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	w := request(Handler{Roles: fakeRoles{role: "owner"}}, target, "", ctx)
-	if w.Body.Len() != 0 {
-		t.Fatal(w.Body.String())
+func TestAuditLogResponse(t *testing.T) {
+	target := "member@example.com"
+	store := fakeStore{role: "owner", list: func(context.Context, uuid.UUID, filters) (page, error) {
+		return page{Total: 2, Events: []event{
+			{ID: "30000000-0000-0000-0000-000000000002", OccurredAt: "2026-01-01T00:00:00Z", Action: "member_removed", ActorEmail: "owner@example.com", Target: &target,
+				Details: map[string]json.RawMessage{"role": json.RawMessage(`"developer"`), "member_email": json.RawMessage(`"hidden@example.com"`)}},
+			{ID: "30000000-0000-0000-0000-000000000001", OccurredAt: "2026-01-01T00:00:00Z", Action: "member_left", ActorEmail: "member@example.com"},
+		}}, nil
+	}}
+	w := request(Handler{Store: store}, "/v0/orgs/"+testOrg+"/audit-log", "", nil)
+	const want = `{"events":[{"id":"30000000-0000-0000-0000-000000000002","occurredAt":"2026-01-01T00:00:00Z","action":"member_removed","actorEmail":"owner@example.com","target":"member@example.com","details":{"role":"developer"}},{"id":"30000000-0000-0000-0000-000000000001","occurredAt":"2026-01-01T00:00:00Z","action":"member_left","actorEmail":"member@example.com","target":null,"details":{}}],"total":2,"totalCapped":false,"nextCursor":null}`
+	if w.Code != 200 || w.Body.String() != want {
+		t.Fatalf("status=%d body=%s", w.Code, w.Body.String())
 	}
 }
 
-func TestCanceledDuringAuditRequest(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
-	var logs bytes.Buffer
-	client := &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
-		cancel()
-		<-r.Context().Done()
-		return nil, r.Context().Err()
-	})}
-	w := request(Handler{Roles: fakeRoles{role: "owner"}, AuditURL: "http://audit", Client: client, Logger: slog.New(slog.NewJSONHandler(&logs, nil))}, "/v0/orgs/"+testOrg+"/audit-log", "", ctx)
-	if w.Body.Len() != 0 || logs.Len() != 0 {
-		t.Fatalf("canceled request wrote body=%s log=%s", w.Body.String(), logs.String())
+func TestCanceledAuditLog(t *testing.T) {
+	for _, duringQuery := range []bool{false, true} {
+		ctx, cancel := context.WithCancel(context.Background())
+		store := fakeStore{role: "owner"}
+		if duringQuery {
+			store.list = func(ctx context.Context, _ uuid.UUID, _ filters) (page, error) {
+				cancel()
+				return page{}, ctx.Err()
+			}
+		} else {
+			cancel()
+			store.roleErr = errors.New("failed")
+		}
+		var logs bytes.Buffer
+		h := Handler{Store: store, Logger: slog.New(slog.NewJSONHandler(&logs, nil))}
+		w := request(h, "/v0/orgs/"+testOrg+"/audit-log", "", ctx)
+		if ctx.Err() == nil || w.Body.Len() != 0 || logs.Len() != 0 {
+			t.Fatalf("duringQuery=%v context=%v body=%s log=%s", duringQuery, ctx.Err(), w.Body.String(), logs.String())
+		}
 	}
 }
 
 func TestErrorLogging(t *testing.T) {
 	const email = "private@example.com"
-	const key = "internal-secret"
 	target := "/v0/orgs/" + testOrg + "/audit-log?actor=" + url.QueryEscape(email)
 	for _, tc := range []struct {
-		name, message, cause string
-		roles                fakeRoles
-		transport            roundTripFunc
-		status               int
+		message, cause string
+		role           string
 	}{
-		{"role", "audit role lookup failed", "database unavailable", fakeRoles{err: errors.New("database unavailable")}, nil, 500},
-		{"transport", "audit service request failed", "transport unavailable", fakeRoles{role: "owner"}, func(*http.Request) (*http.Response, error) { return nil, errors.New("transport unavailable") }, 503},
-		{"status", "audit service request failed", "audit returned status 401", fakeRoles{role: "owner"}, func(*http.Request) (*http.Response, error) {
-			return &http.Response{StatusCode: 401, Body: io.NopCloser(strings.NewReader("")), Header: make(http.Header)}, nil
-		}, 503},
+		{"audit role lookup failed", "role lookup unavailable", ""},
+		{"audit log query failed", "audit query unavailable", "owner"},
 	} {
-		t.Run(tc.name, func(t *testing.T) {
+		t.Run(tc.message, func(t *testing.T) {
 			var logs bytes.Buffer
-			h := Handler{Roles: tc.roles, AuditURL: "http://audit", AuditKey: key, Logger: slog.New(slog.NewJSONHandler(&logs, nil))}
-			if tc.transport != nil {
-				h.Client = &http.Client{Transport: tc.transport}
+			store := fakeStore{role: tc.role}
+			if tc.role == "" {
+				store.roleErr = errors.New(tc.cause)
+			} else {
+				store.list = func(context.Context, uuid.UUID, filters) (page, error) { return page{}, errors.New(tc.cause) }
 			}
-			w := request(h, target, "", nil)
+			w := request(Handler{Store: store, Logger: slog.New(slog.NewJSONHandler(&logs, nil))}, target, "", nil)
+			const want = `{"error":{"code":"INTERNAL_ERROR","message":"The audit log could not be loaded. Try again later."}}`
 			var entry map[string]any
 			if err := json.Unmarshal(logs.Bytes(), &entry); err != nil {
 				t.Fatalf("log=%q: %v", logs.String(), err)
 			}
-			if w.Code != tc.status || entry["level"] != "ERROR" || entry["msg"] != tc.message || entry["error"] != tc.cause {
-				t.Fatalf("status=%d log=%s", w.Code, logs.String())
+			if w.Code != 500 || w.Body.String() != want || entry["level"] != "ERROR" || entry["msg"] != tc.message || entry["error"] != tc.cause {
+				t.Fatalf("status=%d body=%s log=%s", w.Code, w.Body.String(), logs.String())
 			}
-			if strings.Contains(logs.String(), email) || strings.Contains(logs.String(), key) || strings.Contains(logs.String(), url.QueryEscape(email)) {
+			if strings.Contains(logs.String(), email) || strings.Contains(logs.String(), url.QueryEscape(email)) {
 				t.Fatalf("private value in log: %s", logs.String())
 			}
 		})
-	}
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	var logs bytes.Buffer
-	w := request(Handler{Roles: fakeRoles{err: errors.New("failed")}, Logger: slog.New(slog.NewJSONHandler(&logs, nil))}, target, "", ctx)
-	if w.Body.Len() != 0 || logs.Len() != 0 {
-		t.Fatalf("body=%s log=%s", w.Body.String(), logs.String())
-	}
-}
-
-// The default client forwards custom headers on a redirect, so a redirect would leak the internal key.
-func TestAuditRedirectIsNotFollowed(t *testing.T) {
-	requireListener(t)
-	var leaked atomic.Value
-	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		leaked.Store(r.Header.Get("X-Internal-Key"))
-		w.Write([]byte(`{"events":[],"total":0,"totalCapped":false,"nextCursor":null}`))
-	}))
-	defer other.Close()
-	// localhost is a different host from the 127.0.0.1 that the first server uses.
-	target := strings.Replace(other.URL, "127.0.0.1", "localhost", 1)
-	audit := httptest.NewServer(http.RedirectHandler(target, http.StatusTemporaryRedirect))
-	defer audit.Close()
-	w := request(Handler{Roles: fakeRoles{role: "owner"}, AuditURL: audit.URL, AuditKey: "internal-secret"}, "/v0/orgs/"+testOrg+"/audit-log", "", nil)
-	if key := leaked.Load(); key != nil {
-		t.Fatalf("redirect target received the request with key %q", key)
-	}
-	if w.Code != 503 || !strings.Contains(w.Body.String(), "AUDIT_UNAVAILABLE") {
-		t.Fatalf("%d %s", w.Code, w.Body.String())
 	}
 }

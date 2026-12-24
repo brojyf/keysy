@@ -1,6 +1,7 @@
 package org
 
 import (
+	"log/slog"
 	"net/http"
 
 	"github.com/brojyf/keysy/api/internal/middleware"
@@ -25,6 +26,7 @@ func Rename(organizations Organizations) gin.HandlerFunc {
 			return
 		}
 		if err != nil {
+			slog.ErrorContext(c.Request.Context(), "org rename failed", "error", err)
 			middleware.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "Your organization could not be renamed. Try again later.")
 			return
 		}

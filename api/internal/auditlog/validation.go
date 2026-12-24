@@ -12,7 +12,14 @@ import (
 	"github.com/google/uuid"
 )
 
-func validate(values url.Values) (url.Values, string) {
+type filters struct {
+	Actor, Action, Query string
+	From, To             *time.Time
+	After                *cursor
+}
+
+func validate(values url.Values) (filters, string) {
+	var f filters
 	allowed := map[string]bool{"actor": true, "action": true, "q": true, "from": true, "to": true, "after": true}
 	keys := make([]string, 0, len(values))
 	for k := range values {
@@ -21,17 +28,17 @@ func validate(values url.Values) (url.Values, string) {
 	sort.Strings(keys)
 	for _, k := range keys {
 		if !allowed[k] {
-			return nil, "Use only the actor, action, q, from, to, and after parameters."
+			return f, "Use only the actor, action, q, from, to, and after parameters."
 		}
 	}
 	for _, k := range keys {
 		if len(values[k]) != 1 {
-			return nil, "Give each parameter at most once."
+			return f, "Give each parameter at most once."
 		}
 	}
 	for _, k := range keys {
 		if values.Get(k) == "" {
-			return nil, "Use a value for " + k + "."
+			return f, "Use a value for " + k + "."
 		}
 	}
 	for _, k := range []string{"actor", "q"} {
@@ -42,7 +49,7 @@ func validate(values url.Values) (url.Values, string) {
 				limit, message = 512, "Use 1 to 512 characters for q."
 			}
 			if !utf8.ValidString(s) || utf8.RuneCountInString(s) > limit || strings.IndexFunc(s, unicode.IsControl) >= 0 {
-				return nil, message
+				return f, message
 			}
 		}
 	}
@@ -50,41 +57,61 @@ func validate(values url.Values) (url.Values, string) {
 		switch v {
 		case "member_joined", "member_left", "member_removed", "member_role_changed", "owner_transferred", "secrets_updated":
 		default:
-			return nil, "Use a valid action."
+			return f, "Use a valid action."
 		}
 	}
-	normalized := url.Values{}
-	for k, v := range values {
-		normalized[k] = append([]string(nil), v...)
-	}
-	times := map[string]time.Time{}
-	for _, k := range []string{"from", "to"} {
-		if v := values.Get(k); v != "" {
+	f.Actor, f.Action, f.Query = values.Get("actor"), values.Get("action"), values.Get("q")
+	for _, item := range []struct {
+		name   string
+		target **time.Time
+	}{{"from", &f.From}, {"to", &f.To}} {
+		if v := values.Get(item.name); v != "" {
 			parsed, err := time.Parse(time.RFC3339Nano, v)
 			if err != nil {
-				return nil, "Use an RFC 3339 time for " + k + "."
+				return f, "Use an RFC 3339 time for " + item.name + "."
 			}
-			times[k] = parsed
-			normalized.Set(k, parsed.UTC().Format(time.RFC3339Nano))
+			parsed = parsed.UTC()
+			*item.target = &parsed
 		}
 	}
-	if from, ok := times["from"]; ok {
-		if to, ok := times["to"]; ok && !from.Before(to) {
-			return nil, "Use a from time before the to time."
-		}
+	if f.From != nil && f.To != nil && !f.From.Before(*f.To) {
+		return f, "Use a from time before the to time."
 	}
 	if v := values.Get("after"); v != "" {
-		decoded, err := base64.RawURLEncoding.DecodeString(v)
-		parts := strings.Split(string(decoded), "|")
-		if err != nil || len(parts) != 2 {
-			return nil, "Use a cursor from a previous response."
-		}
-		if _, err = time.Parse(time.RFC3339Nano, parts[0]); err != nil {
-			return nil, "Use a cursor from a previous response."
-		}
-		if _, err = uuid.Parse(parts[1]); err != nil {
-			return nil, "Use a cursor from a previous response."
+		var ok bool
+		f.After, ok = decodeCursor(v)
+		if !ok {
+			return f, "Use a cursor from a previous response."
 		}
 	}
-	return normalized, ""
+	return f, ""
+}
+
+type cursor struct {
+	OccurredAt time.Time
+	ID         uuid.UUID
+}
+
+func encodeCursor(c cursor) string {
+	return base64.RawURLEncoding.EncodeToString([]byte(c.OccurredAt.UTC().Format(time.RFC3339Nano) + "|" + c.ID.String()))
+}
+
+func decodeCursor(value string) (*cursor, bool) {
+	raw, err := base64.RawURLEncoding.DecodeString(value)
+	if err != nil {
+		return nil, false
+	}
+	parts := strings.Split(string(raw), "|")
+	if len(parts) != 2 {
+		return nil, false
+	}
+	at, err := time.Parse(time.RFC3339Nano, parts[0])
+	if err != nil {
+		return nil, false
+	}
+	id, err := uuid.Parse(parts[1])
+	if err != nil {
+		return nil, false
+	}
+	return &cursor{OccurredAt: at.UTC(), ID: id}, true
 }

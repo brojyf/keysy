@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
 	"strings"
@@ -56,10 +58,16 @@ func (h *Handler) requestSession(ctx context.Context, grantType string, grant ma
 	r.Header.Set("User-Agent", userAgent)
 	response, err := h.httpClient.Do(r)
 	if err != nil {
+		if ctx.Err() != context.Canceled {
+			slog.ErrorContext(ctx, "supabase session request failed", "grant_type", grantType, "error", errors.Unwrap(err))
+		}
 		return session{}, http.StatusServiceUnavailable
 	}
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
+		if grantType != "refresh_token" || response.StatusCode != http.StatusBadRequest {
+			slog.ErrorContext(ctx, "supabase session request failed", "grant_type", grantType, "status", response.StatusCode)
+		}
 		if response.StatusCode >= 400 && response.StatusCode < 500 && response.StatusCode != http.StatusConflict && response.StatusCode != http.StatusTooManyRequests {
 			return session{}, http.StatusBadRequest
 		}
@@ -67,10 +75,22 @@ func (h *Handler) requestSession(ctx context.Context, grantType string, grant ma
 	}
 	var result session
 	payload, err := io.ReadAll(io.LimitReader(response.Body, (1<<20)+1))
-	if err != nil || len(payload) > 1<<20 {
+	if err != nil {
+		if ctx.Err() != context.Canceled {
+			slog.ErrorContext(ctx, "supabase session request failed", "grant_type", grantType, "error", err)
+		}
 		return session{}, http.StatusBadGateway
 	}
-	if err := json.Unmarshal(payload, &result); err != nil || result.AccessToken == "" || result.RefreshToken == "" || result.TokenType != "bearer" || result.ExpiresIn <= 0 {
+	if len(payload) > 1<<20 {
+		slog.ErrorContext(ctx, "supabase session request failed", "grant_type", grantType, "reason", "response_too_large")
+		return session{}, http.StatusBadGateway
+	}
+	if json.Unmarshal(payload, &result) != nil {
+		slog.ErrorContext(ctx, "supabase session request failed", "grant_type", grantType, "reason", "invalid_json")
+		return session{}, http.StatusBadGateway
+	}
+	if result.AccessToken == "" || result.RefreshToken == "" || result.TokenType != "bearer" || result.ExpiresIn <= 0 {
+		slog.ErrorContext(ctx, "supabase session request failed", "grant_type", grantType, "reason", "missing_fields")
 		return session{}, http.StatusBadGateway
 	}
 	return result, 0

@@ -9,6 +9,10 @@ import (
 
 	"github.com/brojyf/keysy/notify/internal/resend"
 	"github.com/twmb/franz-go/pkg/kgo"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 )
 
 // MaxAge limits message age because Resend keeps idempotency keys for 24 hours; older messages could send duplicates.
@@ -32,7 +36,7 @@ func (c Consumer) Run(ctx context.Context) {
 			return
 		}
 		for _, e := range fetches.Errors() {
-			c.Logger.Warn("notify fetch failed", "topic", e.Topic, "partition", e.Partition, "error", e.Err)
+			c.Logger.WarnContext(ctx, "notify fetch failed", "topic", e.Topic, "partition", e.Partition, "error", e.Err)
 		}
 		iter := fetches.RecordIter()
 		for !iter.Done() {
@@ -41,7 +45,7 @@ func (c Consumer) Run(ctx context.Context) {
 				return
 			}
 			if err := c.Client.CommitRecords(ctx, r); err != nil {
-				c.Logger.Warn("notify commit failed", "topic", r.Topic, "partition", r.Partition, "offset", r.Offset, "error", err)
+				c.Logger.WarnContext(ctx, "notify commit failed", "topic", r.Topic, "partition", r.Partition, "offset", r.Offset, "error", err)
 			}
 		}
 	}
@@ -55,9 +59,13 @@ func (c Consumer) handle(ctx context.Context, r *kgo.Record) bool {
 			break
 		}
 	}
+	ctx, span := otel.Tracer("github.com/brojyf/keysy/notify/internal/consumer").Start(ctx, "process "+r.Topic, trace.WithSpanKind(trace.SpanKindConsumer), trace.WithAttributes(
+		attribute.String("event_id", id), attribute.Int("partition", int(r.Partition)), attribute.Int64("offset", r.Offset)))
+	defer span.End()
 	attrs := []any{"event_id", id, "partition", r.Partition, "offset", r.Offset}
 	drop := func(reason string) bool {
-		c.Logger.Error("notify email dropped", append(attrs, "reason", reason)...)
+		span.SetStatus(codes.Error, reason)
+		c.Logger.ErrorContext(ctx, "notify email dropped", append(attrs, "reason", reason)...)
 		return true
 	}
 	if id == "" {
@@ -71,6 +79,7 @@ func (c Consumer) handle(ctx context.Context, r *kgo.Record) bool {
 		return drop("invalid_payload")
 	}
 	attrs = append(attrs, "template", email.Template.ID)
+	span.SetAttributes(attribute.String("template", email.Template.ID))
 	for attempt := 1; ; attempt++ {
 		if ctx.Err() != nil {
 			return false
@@ -80,7 +89,7 @@ func (c Consumer) handle(ctx context.Context, r *kgo.Record) bool {
 			return false
 		}
 		if err == nil {
-			c.Logger.Info("notify email sent", append(attrs, "attempts", attempt)...)
+			c.Logger.InfoContext(ctx, "notify email sent", append(attrs, "attempts", attempt)...)
 			return true
 		}
 		if !resend.Retryable(err) || attempt > len(c.Backoff) {

@@ -1,6 +1,7 @@
 package me
 
 import (
+	"log/slog"
 	"net/http"
 
 	"github.com/brojyf/keysy/api/internal/middleware"
@@ -22,6 +23,7 @@ func CancelDeletion(profiles Profiles) gin.HandlerFunc {
 			return
 		}
 		if err != nil {
+			slog.ErrorContext(c.Request.Context(), "account deletion cancel failed", "error", err)
 			middleware.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "Your account deletion could not be cancelled. Try again later.")
 			return
 		}
