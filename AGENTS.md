@@ -28,6 +28,7 @@
 - GitHub Actions deploys `web/`, `wiki/`, and `dashboard/` to Cloudflare Workers after CI passes on the same `main` commit. The dashboard deploys after the same commit's Fly deployment succeeds. Each deployment job runs one at a time and skips commits that are no longer the tip of `main`. Set the `CLOUDFLARE_API_TOKEN` repository secret and `CLOUDFLARE_ACCOUNT_ID` repository variable. Disable Cloudflare Git builds to prevent duplicate production deployments. See `.github/workflows/deploy.yml`.
 - GitHub Actions deploys `bot/` (an eve agent) to Vercel after CI passes on the same `main` commit, with the same one-at-a-time and tip-of-`main` checks. Set the `VERCEL_TOKEN` repository secret and the `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` repository variables. Set the Vercel project Root Directory to `bot` and disconnect Vercel Git builds. See `.github/workflows/deploy.yml`.
 - Fly CD deploys the Fly app `keysy` (api, auth, notify, and OTel collector in one machine) after CI and the same commit's Supabase migration job pass on `main`. Migrations and Fly deployments each run one at a time and check the tip of `main` before making changes. Failure of the migration blocks Fly deployment. Discord reports Supabase migration, Fly, Cloudflare, dashboard, and Vercel results separately. See `.github/workflows/deploy.yml`.
+- On SIGTERM, `deploy/s6/.s6-svscan/SIGTERM` gives api, auth, notify, and kms 10 s in all and stops the OTel collector last. Keep this below the Fly `kill_timeout` (15 s), so that the collector can send its buffered telemetry.
 
 ## CLI tools
 
