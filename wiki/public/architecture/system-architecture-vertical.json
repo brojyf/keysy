@@ -152,7 +152,7 @@
       "id": "kafka",
       "type": "messagebus",
       "label": "Kafka",
-      "sublabel": "email + DLQ",
+      "sublabel": "email",
       "pos": [
         240,
         600

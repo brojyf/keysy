@@ -16,7 +16,7 @@ description: "Keysy's technology choices."
 
 | Concern | Technology | Role |
 | --- | --- | --- |
-| Primary database | Supabase PostgreSQL | Business data and the transactional outbox |
+| Primary database | Supabase PostgreSQL | Business data, audit events, and the transactional outbox |
 | Authentication | Supabase Auth | Google sign-in, proxied by the `auth` service |
 | Cache | Dragonfly | Redis-compatible read cache for the `api` service |
 | Event streaming | Apache Kafka | Email requests |
