@@ -13,16 +13,18 @@ import (
 )
 
 const (
-	auditEventID = "30000000-0000-0000-0000-000000000001"
-	emailEventID = "30000000-0000-0000-0000-000000000002"
+	olderEmailID      = "30000000-0000-0000-0000-000000000002"
+	newerEmailID      = "30000000-0000-0000-0000-000000000001"
+	olderEmailPayload = `{"to": "ada@example.com", "template": {"id": "deletion-cancelled", "variables": {"DISPLAY_NAME": "Ada"}}}`
+	newerEmailPayload = `{"to": "grace@example.com", "template": {"id": "account-deleted", "variables": {"DISPLAY_NAME": "Grace"}}}`
 )
 
 type fakeProducer struct {
-	err       error
-	failTopic string
-	failCalls int
-	calls     int
-	published []*kgo.Record
+	err         error
+	failEventID string
+	failCalls   int
+	calls       int
+	published   []*kgo.Record
 }
 
 func (p *fakeProducer) ProduceSync(_ context.Context, records ...*kgo.Record) kgo.ProduceResults {
@@ -33,8 +35,8 @@ func (p *fakeProducer) ProduceSync(_ context.Context, records ...*kgo.Record) kg
 		if p.calls <= p.failCalls {
 			err = errors.New("broker unavailable")
 		}
-		if record.Topic == p.failTopic {
-			err = errors.New("topic authorization failed")
+		if p.failEventID != "" && len(record.Headers) == 1 && string(record.Headers[0].Value) == p.failEventID {
+			err = errors.New("record rejected")
 		}
 		if err == nil {
 			p.published = append(p.published, record)
@@ -61,8 +63,8 @@ func TestRelayPostgres(t *testing.T) {
 			t.Fatal(err)
 		}
 		if err := db.Exec(`INSERT INTO public.outbox (event_id, type, payload, created_at) VALUES
-			(?, 'audit', '{"action": "member_removed"}', '2026-11-24T10:00:00Z'),
-			(?, 'email', '{"to": "ada@example.com"}', '2026-11-24T10:00:01Z')`, auditEventID, emailEventID).Error; err != nil {
+			(?, 'email', ?, '2026-11-24T10:00:01Z'),
+			(?, 'email', ?, '2026-11-24T10:00:00Z')`, newerEmailID, newerEmailPayload, olderEmailID, olderEmailPayload).Error; err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -76,14 +78,20 @@ func TestRelayPostgres(t *testing.T) {
 		if err != nil || published != 2 || len(producer.published) != 2 {
 			t.Fatalf("published=%d records=%d err=%v", published, len(producer.published), err)
 		}
-		audit := producer.published[0]
-		if audit.Topic != "keysy.audit" || string(audit.Value) != `{"action": "member_removed"}` || audit.Key != nil ||
-			!audit.Timestamp.Equal(time.Date(2026, 11, 24, 10, 0, 0, 0, time.UTC)) ||
-			len(audit.Headers) != 1 || audit.Headers[0].Key != "id" || string(audit.Headers[0].Value) != auditEventID {
-			t.Fatalf("unexpected audit record: %+v", audit)
-		}
-		if producer.published[1].Topic != "keysy.email" {
-			t.Fatalf("unexpected email topic: %s", producer.published[1].Topic)
+		for i, want := range []struct {
+			id        string
+			payload   string
+			timestamp time.Time
+		}{
+			{olderEmailID, olderEmailPayload, time.Date(2026, 11, 24, 10, 0, 0, 0, time.UTC)},
+			{newerEmailID, newerEmailPayload, time.Date(2026, 11, 24, 10, 0, 1, 0, time.UTC)},
+		} {
+			record := producer.published[i]
+			if record.Topic != "keysy.email" || string(record.Value) != want.payload || record.Key != nil ||
+				!record.Timestamp.Equal(want.timestamp) || len(record.Headers) != 1 ||
+				record.Headers[0].Key != "id" || string(record.Headers[0].Value) != want.id {
+				t.Fatalf("unexpected email record %d: %+v", i, record)
+			}
 		}
 		if remaining := remainingEventIDs(t, db); len(remaining) != 0 {
 			t.Fatalf("rows left after publish: %v", remaining)
@@ -103,11 +111,11 @@ func TestRelayPostgres(t *testing.T) {
 
 	t.Run("deletes only acknowledged rows", func(t *testing.T) {
 		reset(t)
-		producer := &fakeProducer{failTopic: "keysy.email"}
+		producer := &fakeProducer{failEventID: newerEmailID}
 		if _, err := (Relay{DB: db, Producer: producer}).publishBatch(ctx); err == nil {
 			t.Fatal("partial publish failure not returned")
 		}
-		if remaining := remainingEventIDs(t, db); !slices.Equal(remaining, []string{emailEventID}) {
+		if remaining := remainingEventIDs(t, db); !slices.Equal(remaining, []string{newerEmailID}) {
 			t.Fatalf("unexpected rows left: %v", remaining)
 		}
 	})
@@ -115,7 +123,7 @@ func TestRelayPostgres(t *testing.T) {
 	t.Run("skips rows another relay holds", func(t *testing.T) {
 		reset(t)
 		other := db.WithContext(ctx).Begin()
-		if err := other.Exec(`SELECT 1 FROM public.outbox WHERE event_id = ? FOR UPDATE`, auditEventID).Error; err != nil {
+		if err := other.Exec(`SELECT 1 FROM public.outbox WHERE event_id = ? FOR UPDATE`, olderEmailID).Error; err != nil {
 			t.Fatal(err)
 		}
 		producer := &fakeProducer{}
@@ -123,10 +131,11 @@ func TestRelayPostgres(t *testing.T) {
 		if err := other.Rollback().Error; err != nil {
 			t.Fatal(err)
 		}
-		if err != nil || published != 1 || string(producer.published[0].Headers[0].Value) != emailEventID {
+		if err != nil || published != 1 || len(producer.published) != 1 ||
+			len(producer.published[0].Headers) != 1 || string(producer.published[0].Headers[0].Value) != newerEmailID {
 			t.Fatalf("published=%d err=%v", published, err)
 		}
-		if remaining := remainingEventIDs(t, db); !slices.Equal(remaining, []string{auditEventID}) {
+		if remaining := remainingEventIDs(t, db); !slices.Equal(remaining, []string{olderEmailID}) {
 			t.Fatalf("unexpected rows left: %v", remaining)
 		}
 	})

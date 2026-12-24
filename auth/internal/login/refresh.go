@@ -29,7 +29,7 @@ func (h *Handler) refresh(c *gin.Context) {
 	case status == http.StatusBadRequest:
 		h.clearSessionCookies(c.Writer)
 		respondError(c, http.StatusUnauthorized, "SESSION_EXPIRED", "Your session has expired. Sign in again.")
-	case status == http.StatusBadGateway || (status == 0 && !h.setSessionCookies(c.Writer, session)):
+	case status == http.StatusBadGateway || (status == 0 && !h.setSessionCookies(c.Request.Context(), c.Writer, session)):
 		respondError(c, http.StatusBadGateway, "INVALID_PROVIDER_RESPONSE", "Your session could not be renewed. Try again.")
 	case status != 0:
 		respondError(c, http.StatusServiceUnavailable, "REFRESH_UNAVAILABLE", "Your session cannot be renewed right now. Try again later.")

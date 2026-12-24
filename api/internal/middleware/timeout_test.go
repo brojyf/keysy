@@ -1,7 +1,9 @@
 package middleware
 
 import (
+	"bytes"
 	"context"
+	"log/slog"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -79,6 +81,51 @@ func TestTimeoutKeepsHandlerStatus(t *testing.T) {
 			r.ServeHTTP(w, httptest.NewRequest("DELETE", "/member", nil).WithContext(ctx))
 			if w.Code != 204 || w.Body.Len() != 0 {
 				t.Fatalf("%d %s", w.Code, w.Body.String())
+			}
+		})
+	}
+}
+
+func TestTimeoutLogs(t *testing.T) {
+	var logs bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+	expired, cancelExpired := context.WithDeadline(context.Background(), time.Now())
+	defer cancelExpired()
+	canceled, cancel := context.WithCancel(context.Background())
+	cancel()
+	for _, test := range []struct {
+		name   string
+		ctx    context.Context
+		status int
+		want   int
+		log    bool
+	}{
+		{"deadline", expired, 0, 503, true},
+		{"canceled", canceled, 0, 499, false},
+		{"status chosen", expired, 204, 204, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			logs.Reset()
+			r := gin.New()
+			r.Use(Timeout())
+			r.GET("/", func(c *gin.Context) {
+				if test.status != 0 {
+					c.Status(test.status)
+				}
+			})
+			w := httptest.NewRecorder()
+			r.ServeHTTP(w, httptest.NewRequest("GET", "/", nil).WithContext(test.ctx))
+			if w.Code != test.want {
+				t.Errorf("status = %d, want %d", w.Code, test.want)
+			}
+			if test.log {
+				if strings.Count(logs.String(), `"level":"ERROR"`) != 1 || !strings.Contains(logs.String(), `"msg":"request timed out"`) || !strings.Contains(logs.String(), "context deadline exceeded") {
+					t.Errorf("unexpected logs: %s", logs.String())
+				}
+			} else if logs.Len() != 0 {
+				t.Errorf("unexpected logs: %s", logs.String())
 			}
 		})
 	}

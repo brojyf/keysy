@@ -3,6 +3,7 @@ package middleware
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -20,6 +21,7 @@ func Timeout() gin.HandlerFunc {
 		}
 		switch {
 		case errors.Is(ctx.Err(), context.DeadlineExceeded):
+			slog.ErrorContext(ctx, "request timed out", "error", ctx.Err())
 			Error(c, http.StatusServiceUnavailable, "REQUEST_TIMEOUT", "The request took too long. Try again.")
 		case errors.Is(ctx.Err(), context.Canceled):
 			c.Status(499)

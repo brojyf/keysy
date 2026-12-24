@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 	"strings"
 
@@ -59,6 +60,7 @@ func Create(organizations Organizations) gin.HandlerFunc {
 			return
 		}
 		if err != nil {
+			slog.ErrorContext(c.Request.Context(), "org create failed", "error", err)
 			middleware.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "Your organization could not be created. Try again later.")
 			return
 		}
@@ -78,6 +80,7 @@ func List(organizations Organizations) gin.HandlerFunc {
 			return
 		}
 		if err != nil {
+			slog.ErrorContext(c.Request.Context(), "orgs list failed", "error", err)
 			middleware.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "Your organizations could not be loaded. Try again later.")
 			return
 		}

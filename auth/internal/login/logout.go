@@ -3,6 +3,7 @@ package login
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -50,6 +51,7 @@ func (h *Handler) logout(c *gin.Context) {
 		status, err := h.revokeSession(ctx, accessToken)
 		rejected := status == http.StatusUnauthorized || status == http.StatusForbidden
 		if err != nil || (status != http.StatusNoContent && !rejected) {
+			logSignOutFailure(ctx, status, err)
 			unavailable()
 			return
 		}
@@ -74,11 +76,18 @@ func (h *Handler) logout(c *gin.Context) {
 	}
 
 	if status, err := h.revokeSession(ctx, refreshed.AccessToken); err != nil || status != http.StatusNoContent {
-		h.setSessionCookies(c.Writer, refreshed)
+		logSignOutFailure(ctx, status, err)
+		h.setSessionCookies(ctx, c.Writer, refreshed)
 		unavailable()
 		return
 	}
 	signedOut()
+}
+
+func logSignOutFailure(ctx context.Context, status int, err error) {
+	if ctx.Err() != context.Canceled {
+		slog.ErrorContext(ctx, "supabase sign-out failed", "status", status, "error", errors.Unwrap(err))
+	}
 }
 
 func (h *Handler) revokeSession(ctx context.Context, accessToken string) (int, error) {

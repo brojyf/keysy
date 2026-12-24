@@ -15,9 +15,11 @@ import (
 	"github.com/brojyf/keysy/kms/internal/deks"
 	"github.com/brojyf/keysy/kms/internal/health"
 	"github.com/brojyf/keysy/kms/internal/kek"
+	"github.com/brojyf/keysy/kms/internal/middleware"
 	"github.com/brojyf/keysy/kms/internal/telemetry"
 	"github.com/gin-gonic/gin"
 	"go.opentelemetry.io/contrib/bridges/otelslog"
+	"go.opentelemetry.io/otel"
 	"golang.org/x/time/rate"
 )
 
@@ -45,6 +47,7 @@ func main() {
 	gin.SetMode(gin.ReleaseMode)
 	router := gin.New()
 	router.GET("/health", health.Get)
+	router.Use(middleware.Telemetry(otel.GetTracerProvider(), otel.GetMeterProvider()), middleware.Recovery(logger))
 	handler := deks.Handler{
 		Keyring: keyring,
 		Limiter: rate.NewLimiter(deks.UnwrapRate, deks.UnwrapBurst),

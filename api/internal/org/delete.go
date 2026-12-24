@@ -1,6 +1,7 @@
 package org
 
 import (
+	"log/slog"
 	"net/http"
 
 	"github.com/brojyf/keysy/api/internal/middleware"
@@ -21,6 +22,7 @@ func Delete(organizations Organizations) gin.HandlerFunc {
 			return
 		}
 		if err != nil {
+			slog.ErrorContext(c.Request.Context(), "org delete failed", "error", err)
 			middleware.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "Your organization could not be deleted. Try again later.")
 			return
 		}

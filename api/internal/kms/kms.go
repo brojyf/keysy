@@ -9,6 +9,8 @@ import (
 	"io"
 	"net/http"
 	"time"
+
+	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 )
 
 const WrappedDEKSize = 60
@@ -27,7 +29,7 @@ type Client struct {
 	Timeout time.Duration
 }
 
-var noRedirects = &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+var noRedirects = &http.Client{Transport: otelhttp.NewTransport(http.DefaultTransport), CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 
 func (c Client) Wrap(ctx context.Context, requestID string, items []WrapItem) ([][]byte, error) {
 	response, cancel, err := c.post(ctx, requestID, "/v0/wrap", struct {
