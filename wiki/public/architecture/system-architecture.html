@@ -5267,19 +5267,19 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         </g>
         <g data-graph-role="automatic-crossover" style="--step:3">
           <path data-graph-role="automatic-crossover-underlay" d="M 430 270 L 545 270" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="api" data-edge-to="supabase" data-edge-label="write + outbox" data-edge-key="3" data-edge-id="api-write" data-composition-points="430,270;545,270" data-composition-crossover="halo" data-composition-independent="true" d="M 430 270 L 545 270" class="a-emphasis" data-animate="edge" style="--step:3" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+          <path data-edge-from="api" data-edge-to="supabase" data-edge-label="r/w + audit + outbox" data-edge-key="3" data-edge-id="api-write" data-composition-points="430,270;545,270" data-composition-crossover="halo" data-composition-independent="true" d="M 430 270 L 545 270" class="a-emphasis" data-animate="edge" style="--step:3" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:4">
           <path data-graph-role="automatic-crossover-underlay" d="M 360 300 L 360 360" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
           <path data-edge-from="api" data-edge-to="kms" data-edge-label="wrap / unwrap DEK" data-edge-key="4" data-edge-id="wrap-dek" data-composition-points="360,300;360,360" data-composition-crossover="halo" data-composition-independent="true" d="M 360 300 L 360 360" class="a-dashed" data-animate="edge" style="--step:4" stroke-width="1.5" marker-end="url(#arrowhead-dashed)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:5">
-          <path data-graph-role="automatic-crossover-underlay" d="M 360 240 L 360 78 Q 360 70 352 70 L 170 70" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="api" data-edge-to="llm" data-edge-label="inference" data-edge-key="5" data-edge-id="llm-call" data-composition-points="360,240;360,70;170,70" data-composition-crossover="halo" data-composition-independent="true" d="M 360 240 L 360 78 Q 360 70 352 70 L 170 70" class="a-dashed" data-animate="edge" style="--step:5" stroke-width="1.5" marker-end="url(#arrowhead-dashed)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 367 240 L 367 78 Q 367 70 359 70 L 170 70" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="api" data-edge-to="llm" data-edge-label="inference" data-edge-key="5" data-edge-id="llm-call" data-composition-points="367,240;367,70;170,70" data-composition-crossover="halo" data-composition-independent="true" d="M 367 240 L 367 78 Q 367 70 359 70 L 170 70" class="a-dashed" data-animate="edge" style="--step:5" stroke-width="1.5" marker-end="url(#arrowhead-dashed)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:6">
-          <path data-graph-role="automatic-crossover-underlay" d="M 346 240 L 346 178 Q 346 170 338 170 L 170 170" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="api" data-edge-to="redis" data-edge-label="read / fill cache" data-edge-key="6" data-edge-id="api-cache" data-composition-points="346,240;346,170;170,170" data-composition-crossover="halo" data-composition-independent="true" d="M 346 240 L 346 178 Q 346 170 338 170 L 170 170" class="a-default" data-animate="edge" style="--step:6" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 353 240 L 353 178 Q 353 170 345 170 L 170 170" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="api" data-edge-to="redis" data-edge-label="read / fill cache" data-edge-key="6" data-edge-id="api-cache" data-composition-points="353,240;353,170;170,170" data-composition-crossover="halo" data-composition-independent="true" d="M 353 240 L 353 178 Q 353 170 345 170 L 170 170" class="a-default" data-animate="edge" style="--step:6" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:7">
           <path data-graph-role="automatic-crossover-underlay" d="M 685 70 L 800 70" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
@@ -5294,24 +5294,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           <path data-edge-from="relay" data-edge-to="kafka" data-edge-label="publish" data-edge-key="9" data-edge-id="publish-event" data-composition-points="940,270;1010,270" data-composition-crossover="halo" data-composition-independent="true" d="M 940 270 L 1010 270" class="a-emphasis" data-animate="edge" style="--step:9" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:10">
-          <path data-graph-role="automatic-crossover-underlay" d="M 374 240 L 374 178 Q 374 170 382 170 L 1010 170" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="api" data-edge-to="audit" data-edge-label="query audit log" data-edge-key="10" data-edge-id="query-audit" data-composition-points="374,240;374,170;1010,170" data-composition-crossover="halo" data-composition-independent="true" d="M 374 240 L 374 178 Q 374 170 382 170 L 1010 170" class="a-default" data-animate="edge" style="--step:10" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 1150 270 L 1220 270" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="kafka" data-edge-to="notify" data-edge-label="consume" data-edge-key="10" data-edge-id="consume-notify" data-composition-points="1150,270;1220,270" data-composition-crossover="halo" data-composition-independent="true" d="M 1150 270 L 1220 270" class="a-dashed" data-animate="edge" style="--step:10" stroke-width="1.5" marker-end="url(#arrowhead-dashed)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:11">
-          <path data-graph-role="automatic-crossover-underlay" d="M 1080 240 L 1080 200" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="kafka" data-edge-to="audit" data-edge-label="consume" data-edge-key="11" data-edge-id="consume-audit" data-composition-points="1080,240;1080,200" data-composition-crossover="halo" data-composition-independent="true" d="M 1080 240 L 1080 200" class="a-dashed" data-animate="edge" style="--step:11" stroke-width="1.5" marker-end="url(#arrowhead-dashed)"/>
-        </g>
-        <g data-graph-role="automatic-crossover" style="--step:12">
-          <path data-graph-role="automatic-crossover-underlay" d="M 1080 140 L 1080 100" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="audit" data-edge-to="auditdb" data-edge-label="insert" data-edge-key="12" data-edge-id="write-audit-log" data-composition-points="1080,140;1080,100" data-composition-crossover="halo" data-composition-independent="true" d="M 1080 140 L 1080 100" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
-        </g>
-        <g data-graph-role="automatic-crossover" style="--step:13">
-          <path data-graph-role="automatic-crossover-underlay" d="M 1150 270 L 1220 270" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="kafka" data-edge-to="notify" data-edge-label="consume" data-edge-key="13" data-edge-id="consume-notify" data-composition-points="1150,270;1220,270" data-composition-crossover="halo" data-composition-independent="true" d="M 1150 270 L 1220 270" class="a-dashed" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead-dashed)"/>
-        </g>
-        <g data-graph-role="automatic-crossover" style="--step:14">
           <path data-graph-role="automatic-crossover-underlay" d="M 1290 300 L 1290 360" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="notify" data-edge-to="resend" data-edge-label="send" data-edge-key="14" data-edge-id="send-email" data-composition-points="1290,300;1290,360" data-composition-crossover="halo" data-composition-independent="true" d="M 1290 300 L 1290 360" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-edge-from="notify" data-edge-to="resend" data-edge-label="send" data-edge-key="11" data-edge-id="send-email" data-composition-points="1290,300;1290,360" data-composition-crossover="halo" data-composition-independent="true" d="M 1290 300 L 1290 360" class="a-default" data-animate="edge" style="--step:11" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
 
         <!-- Components -->
@@ -5432,8 +5420,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         <text data-detail="context" x="865" y="84" class="t-muted" font-size="8.8" text-anchor="middle">traces / metrics / logs</text>
         </g>
 
-        <g id="node-kafka" data-node-id="kafka" data-node-label="Kafka" tabindex="0" role="button" aria-label="Focus Kafka, audit + email + DLQ, Architecture component" aria-pressed="false" data-node-kind="messagebus" data-node-sublabel="audit + email + DLQ" data-node-context="Architecture component">
-          <title>Kafka · audit + email + DLQ · Architecture component</title>
+        <g id="node-kafka" data-node-id="kafka" data-node-label="Kafka" tabindex="0" role="button" aria-label="Focus Kafka, email, Architecture component" aria-pressed="false" data-node-kind="messagebus" data-node-sublabel="email" data-node-context="Architecture component">
+          <title>Kafka · email · Architecture component</title>
           <rect x="1010" y="240" width="140" height="60" rx="8" class="c-mask"/>
           <rect x="1010" y="240" width="140" height="60" rx="8" class="c-messagebus" data-animate="node" style="--step:10" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="messagebus" class="semantic-sigil s-messagebus" transform="translate(1016 246) scale(0.6875)">
@@ -5443,36 +5431,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             <circle cx="7" cy="11.5" r="1" class="sigil-fill"/>
           </g>
           <text data-node-label="" data-detail-anchor="" x="1080" y="268" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Kafka</text>
-        <text data-detail="context" x="1080" y="284" class="t-muted" font-size="9" text-anchor="middle">audit + email + DLQ</text>
-        </g>
-
-        <g id="node-audit" data-node-id="audit" data-node-label="audit" tabindex="0" role="button" aria-label="Focus audit, consumer + read API, Architecture component" aria-pressed="false" data-node-kind="backend" data-node-sublabel="consumer + read API" data-node-context="Architecture component">
-          <title>audit · consumer + read API · Architecture component</title>
-          <rect x="1010" y="140" width="140" height="60" rx="8" class="c-mask"/>
-          <rect x="1010" y="140" width="140" height="60" rx="8" class="c-backend" data-animate="node" style="--step:11" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(1016 146) scale(0.6875)">
-            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
-          </g>
-          <text data-node-label="" data-detail-anchor="" x="1080" y="168" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">audit</text>
-        <text data-detail="context" x="1080" y="184" class="t-muted" font-size="9" text-anchor="middle">consumer + read API</text>
-        </g>
-
-        <g id="node-auditdb" data-node-id="auditdb" data-node-label="PostgreSQL" tabindex="0" role="button" aria-label="Focus PostgreSQL, audit, Architecture component" aria-pressed="false" data-node-kind="database" data-node-sublabel="audit" data-node-context="Architecture component">
-          <title>PostgreSQL · audit · Architecture component</title>
-          <rect x="1010" y="40" width="140" height="60" rx="8" class="c-mask"/>
-          <rect x="1010" y="40" width="140" height="60" rx="8" class="c-database" data-animate="node" style="--step:12" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(1016 46) scale(0.6875)">
-            <ellipse cx="8" cy="4" rx="5" ry="2"/>
-            <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
-          </g>
-          <text data-node-label="" data-detail-anchor="" x="1080" y="68" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">PostgreSQL</text>
-        <text data-detail="context" x="1080" y="84" class="t-muted" font-size="9" text-anchor="middle">audit</text>
+        <text data-detail="context" x="1080" y="284" class="t-muted" font-size="9" text-anchor="middle">email</text>
         </g>
 
         <g id="node-notify" data-node-id="notify" data-node-label="notify" tabindex="0" role="button" aria-label="Focus notify, Kafka consumer, Architecture component" aria-pressed="false" data-node-kind="backend" data-node-sublabel="Kafka consumer" data-node-context="Architecture component">
           <title>notify · Kafka consumer · Architecture component</title>
           <rect x="1220" y="240" width="140" height="60" rx="8" class="c-mask"/>
-          <rect x="1220" y="240" width="140" height="60" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <rect x="1220" y="240" width="140" height="60" rx="8" class="c-backend" data-animate="node" style="--step:11" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(1226 246) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
@@ -5505,21 +5470,21 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           <rect x="203.6" y="250" width="62.8" height="14" rx="3" class="c-mask"/>
           <text x="235" y="260" class="t-edge-emphasis" font-size="8" text-anchor="middle">HTTPS + JWT</text>
         </g>
-        <g data-detail="context" data-edge-from="api" data-edge-to="supabase" data-edge-label="write + outbox" data-edge-key="3" data-edge-id="api-write">
-          <rect x="448.9" y="250" width="77.2" height="14" rx="3" class="c-mask"/>
-          <text x="487.5" y="260" class="t-edge-emphasis" font-size="8" text-anchor="middle">write + outbox</text>
+        <g data-detail="context" data-edge-from="api" data-edge-to="supabase" data-edge-label="r/w + audit + outbox" data-edge-key="3" data-edge-id="api-write">
+          <rect x="434.5" y="250" width="106" height="14" rx="3" class="c-mask"/>
+          <text x="487.5" y="260" class="t-edge-emphasis" font-size="8" text-anchor="middle">r/w + audit + outbox</text>
         </g>
         <g data-detail="context" data-edge-from="api" data-edge-to="kms" data-edge-label="wrap / unwrap DEK" data-edge-key="4" data-edge-id="wrap-dek">
           <rect x="262.4" y="323" width="91.6" height="14" rx="3" class="c-mask"/>
           <text x="308.2" y="333" class="t-edge-dashed" font-size="8" text-anchor="middle">wrap / unwrap DEK</text>
         </g>
         <g data-detail="context" data-edge-from="api" data-edge-to="llm" data-edge-label="inference" data-edge-key="5" data-edge-id="llm-call">
-          <rect x="238.4" y="50" width="53.199999999999996" height="14" rx="3" class="c-mask"/>
-          <text x="265" y="60" class="t-edge-dashed" font-size="8" text-anchor="middle">inference</text>
+          <rect x="241.9" y="50" width="53.199999999999996" height="14" rx="3" class="c-mask"/>
+          <text x="268.5" y="60" class="t-edge-dashed" font-size="8" text-anchor="middle">inference</text>
         </g>
         <g data-detail="context" data-edge-from="api" data-edge-to="redis" data-edge-label="read / fill cache" data-edge-key="6" data-edge-id="api-cache">
-          <rect x="212.2" y="150" width="91.6" height="14" rx="3" class="c-mask"/>
-          <text x="258" y="160" class="t-edge-default" font-size="8" text-anchor="middle">read / fill cache</text>
+          <rect x="215.7" y="150" width="91.6" height="14" rx="3" class="c-mask"/>
+          <text x="261.5" y="160" class="t-edge-default" font-size="8" text-anchor="middle">read / fill cache</text>
         </g>
         <g data-detail="context" data-edge-from="otel" data-edge-to="grafana" data-edge-label="export" data-edge-key="7" data-edge-id="otel-export">
           <rect x="723.1" y="50" width="38.8" height="14" rx="3" class="c-mask"/>
@@ -5533,23 +5498,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           <rect x="953.2" y="250" width="43.6" height="14" rx="3" class="c-mask"/>
           <text x="975" y="260" class="t-edge-emphasis" font-size="8" text-anchor="middle">publish</text>
         </g>
-        <g data-detail="context" data-edge-from="api" data-edge-to="audit" data-edge-label="query audit log" data-edge-key="10" data-edge-id="query-audit">
-          <rect x="651" y="150" width="82" height="14" rx="3" class="c-mask"/>
-          <text x="692" y="160" class="t-edge-default" font-size="8" text-anchor="middle">query audit log</text>
-        </g>
-        <g data-detail="context" data-edge-from="kafka" data-edge-to="audit" data-edge-label="consume" data-edge-key="11" data-edge-id="consume-audit">
-          <rect x="1058.2" y="220" width="43.6" height="14" rx="3" class="c-mask"/>
-          <text x="1080" y="230" class="t-edge-dashed" font-size="8" text-anchor="middle">consume</text>
-        </g>
-        <g data-detail="context" data-edge-from="audit" data-edge-to="auditdb" data-edge-label="insert" data-edge-key="12" data-edge-id="write-audit-log">
-          <rect x="1060.6" y="120" width="38.8" height="14" rx="3" class="c-mask"/>
-          <text x="1080" y="130" class="t-edge-default" font-size="8" text-anchor="middle">insert</text>
-        </g>
-        <g data-detail="context" data-edge-from="kafka" data-edge-to="notify" data-edge-label="consume" data-edge-key="13" data-edge-id="consume-notify">
+        <g data-detail="context" data-edge-from="kafka" data-edge-to="notify" data-edge-label="consume" data-edge-key="10" data-edge-id="consume-notify">
           <rect x="1163.2" y="250" width="43.6" height="14" rx="3" class="c-mask"/>
           <text x="1185" y="260" class="t-edge-dashed" font-size="8" text-anchor="middle">consume</text>
         </g>
-        <g data-detail="context" data-edge-from="notify" data-edge-to="resend" data-edge-label="send" data-edge-key="14" data-edge-id="send-email">
+        <g data-detail="context" data-edge-from="notify" data-edge-to="resend" data-edge-label="send" data-edge-key="11" data-edge-id="send-email">
           <rect x="1254" y="323" width="30" height="14" rx="3" class="c-mask"/>
           <text x="1269" y="333" class="t-edge-default" font-size="8" text-anchor="middle">send</text>
         </g>
