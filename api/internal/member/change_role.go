@@ -7,14 +7,9 @@ import (
 	"gorm.io/gorm"
 )
 
-// ChangeRole sets an Admin's or Developer's role to admin or developer. Only the Owner can change it.
-// A role change records a member_role_changed audit event. Changing to the current role returns the member unchanged.
-// It locks the target's profile, the org row, then the caller's and target's member rows in user_id order,
-// the same order as account purge and Remove, so it cannot deadlock with them.
 func (s Store) ChangeRole(ctx context.Context, callerID, orgID, targetID, role string) (Member, error) {
 	var changed Member
 	err := s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		// Account deletion locks this row FOR UPDATE, so the deletion either waits for this change or is seen by it.
 		var active []int
 		if err := tx.Raw("SELECT 1 FROM public.profiles WHERE id = ? AND deleted_at IS NULL FOR SHARE", targetID).Scan(&active).Error; err != nil {
 			return err

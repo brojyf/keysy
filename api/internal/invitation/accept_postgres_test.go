@@ -44,7 +44,6 @@ func TestStoreAcceptPostgres(t *testing.T) {
 	}
 	store := Store{DB: tx}
 	ctx := context.Background()
-	// Set the profile email to match the exact expiry boundary in this transaction.
 	if err := tx.Exec(`UPDATE public.profiles SET email='sam2@example.com' WHERE id=?`, user).Error; err != nil {
 		t.Fatal(err)
 	}

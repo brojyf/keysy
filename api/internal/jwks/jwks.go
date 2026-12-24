@@ -1,4 +1,3 @@
-// Package jwks loads Supabase's JWT signing keys and tracks whether the JWKS endpoint is reachable.
 package jwks
 
 import (
@@ -15,7 +14,6 @@ import (
 	"golang.org/x/time/rate"
 )
 
-// ErrUnavailable means a signing key lookup could not complete.
 var ErrUnavailable = errors.New("signing key lookup unavailable")
 
 type Keys struct {
@@ -23,8 +21,6 @@ type Keys struct {
 	fetched *atomic.Bool
 }
 
-// New refreshes for an unknown kid at most every 10s, not the 5m default, so a JWKS outage clears quickly.
-// A request waits at most 3s for that refresh; the same limit bounds the fetch itself.
 func New(ctx context.Context, url string) (Keys, error) {
 	return newKeys(ctx, url, 10*time.Second)
 }
@@ -62,12 +58,10 @@ func (s keyStorage) KeyRead(ctx context.Context, keyID string) (jwkset.JWK, erro
 	return key, err
 }
 
-// Available reports whether the latest JWKS refresh succeeded.
 func (k Keys) Available() bool {
 	return k.fetched.Load()
 }
 
-// fetchTracker marks a 200 response as fetched; the refresh error handler clears it if the body is unusable.
 type fetchTracker struct {
 	fetched *atomic.Bool
 }

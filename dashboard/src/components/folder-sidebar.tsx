@@ -9,7 +9,6 @@ import { organizationPath } from '../lib/organization-route'
 import { secretFolderQueryOptions, SecretsForbiddenError } from '../lib/secret-queries'
 import './folder-sidebar.css'
 
-// Figma Secrets · Browse: the folder tree has no root row; top-level folders start at depth 0.
 export default function FolderSidebar({ currentPath }: { currentPath: string }) {
   const { user, organization, onSignedOut } = useCurrentUser()
   const organizationID = organization?.id ?? ''
@@ -17,7 +16,6 @@ export default function FolderSidebar({ currentPath }: { currentPath: string }) 
   const tree = useMemo(() => buildFolderTree((folderQuery.data ?? []).map(({ folder }) => folder)), [folderQuery.data])
   const [expanded, setExpanded] = useState(() => new Set(pathAndAncestors(currentPath)))
   const [expandedFor, setExpandedFor] = useState(currentPath)
-  // Opening a folder, from the tree or a link, expands it and its parents; collapsed siblings stay collapsed.
   if (expandedFor !== currentPath) {
     setExpandedFor(currentPath)
     setExpanded(new Set([...expanded, ...pathAndAncestors(currentPath)]))
@@ -68,7 +66,6 @@ function FolderList({ nodes, depth, ...props }: FolderListProps) {
                   </button>
                 )
                 : <span className="folder-toggle" aria-hidden />}
-              {/* The open folder has nowhere to navigate, so its name closes or opens it. */}
               <FolderLink to={organizationPath(organizationID, `/secrets/${path}`)} name={name} current={current} hasSubfolders={children.length > 0}
                 onReselect={current && children.length > 0 ? () => onToggle(path) : undefined} />
             </div>
@@ -80,7 +77,6 @@ function FolderList({ nodes, depth, ...props }: FolderListProps) {
   )
 }
 
-// The rows stay mounted while they animate closed, then leave so they do not keep the tree wide.
 function FolderChildren({ open, children }: { open: boolean; children: ReactNode }) {
   const [mounted, setMounted] = useState(open)
   if (open && !mounted) setMounted(true)

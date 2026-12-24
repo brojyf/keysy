@@ -1,4 +1,3 @@
-// Figma People · Members › Change role: the Owner changes a member role.
 import { useEffect, useId, useRef, useState, type FormEvent, type RefObject } from 'react'
 import { closeDialog } from '../lib/dialog-controls'
 import { useChangeMemberRole, type Member } from '../lib/member-queries'
@@ -7,7 +6,6 @@ import { useCurrentUser } from './current-user'
 import Dialog from './dialog'
 import InvitationRoleField, { type InvitationRole } from './invitation-role-field'
 
-// The parent remounts this dialog on every open, so the role starts at the member's role.
 export default function ChangeMemberRoleDialog({ dialogRef, member }: {
   dialogRef: RefObject<HTMLDialogElement | null>
   member: Member
@@ -26,7 +24,6 @@ export default function ChangeMemberRoleDialog({ dialogRef, member }: {
     event.preventDefault()
     const dialog = dialogRef.current
     if (!dialog || pending || dialog.hasAttribute('data-closing')) return
-    // An unchanged role would write back a role that another tab may have changed since opening.
     if (role === openedRole) return void closeDialog(dialog)
     setPending(true)
     setError('')

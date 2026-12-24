@@ -12,7 +12,6 @@ type CancelDeletionProps = {
   onSignedOut: () => void
 }
 
-// Signed-in users with a scheduled deletion see only this page until they cancel or sign out.
 export default function CancelDeletion({ purgeAt, signOutStatus, onSignOut, onCancelled, onSignedOut }: CancelDeletionProps) {
   const [status, setStatus] = useState<'idle' | 'pending' | 'error'>('idle')
   const purgeDate = new Date(purgeAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })

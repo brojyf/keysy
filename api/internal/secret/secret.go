@@ -1,5 +1,3 @@
-// Package secret lists folders and keys, and saves a folder's secrets. Values are encrypted in api
-// with a new DEK each, and kms wraps the DEKs. Values, keys, and folder paths are never logged.
 package secret
 
 import (
@@ -18,7 +16,6 @@ type Lister interface {
 	List(ctx context.Context, callerID, orgID string) ([]Folder, error)
 }
 
-// List handles GET /v0/orgs/{orgId}/secrets. It returns keys, never values.
 func List(secrets Lister) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		c.Header("Cache-Control", "no-store")
@@ -50,7 +47,6 @@ type Saver interface {
 	Save(ctx context.Context, requestID, callerID, orgID string, request SaveRequest) error
 }
 
-// Save handles PATCH /v0/orgs/{orgId}/secrets.
 func Save(secrets Saver) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		c.Header("Cache-Control", "no-store")

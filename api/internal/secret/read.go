@@ -18,7 +18,6 @@ type Reader interface {
 	Read(ctx context.Context, requestID, callerID, orgID, folder, key string) (string, error)
 }
 
-// Read handles a single secret value request.
 func Read(secrets Reader) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		c.Header("Cache-Control", "no-store")

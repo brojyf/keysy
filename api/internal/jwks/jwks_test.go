@@ -29,7 +29,6 @@ func TestAvailableTracksJWKSFetches(t *testing.T) {
 	if !keys.Available() {
 		t.Fatal("unavailable after a successful startup fetch")
 	}
-	// An unknown kid triggers a refresh, which reports the outcome.
 	lookup := func() { keys.Storage().KeyRead(context.Background(), "unknown") }
 	down.Store(true)
 	lookup()

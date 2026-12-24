@@ -1,5 +1,3 @@
--- Run as a superuser against a disposable database after applying migrations.
--- All fixtures and assertions are rolled back.
 begin;
 
 insert into public.orgs (id, name) values
@@ -59,7 +57,6 @@ begin
 end;
 $$;
 
--- RLS must deny direct reads even when API roles have table privileges.
 grant select on public.invitations to anon, authenticated;
 
 set local role anon;
@@ -80,7 +77,6 @@ $$;
 
 reset role;
 
--- Run the scheduled command itself.
 do $$
 begin
   assert (select schedule = '0 5 * * *' from cron.job where jobname = 'delete-old-invitations'),

@@ -21,7 +21,6 @@ export function invitationQueryOptions(userID: string, organizationID: string, o
     queryFn: async ({ signal, client }): Promise<Invitation[]> => {
       const response = await apiFetch(`/v0/orgs/${encodeURIComponent(organizationID)}/invitations`, { signal })
       if (response.status === 401) { onSignedOut(); throw new Error('Session expired') }
-      // 404 means the org is gone or the viewer left it; the refreshed org list lets SessionGate show Organization unavailable.
       if (response.status === 404) void client.invalidateQueries({ queryKey: ['organizations', userID], exact: true })
       if (!response.ok) throw new Error('Invitations check failed')
       return parseInvitations(await response.json())
@@ -33,8 +32,6 @@ export function invitationQueryOptions(userID: string, organizationID: string, o
   })
 }
 
-// 403 and 404 mean the viewer's role or the invitation changed meanwhile. Both refetch the list and
-// the org list, and the dialog closes as if the change worked, like removing a member.
 function useInvitationChange(userID: string, organizationID: string, onSignedOut: () => void, failure: string, okStatus: number) {
   const queryClient = useQueryClient()
   const { queryKey } = invitationQueryOptions(userID, organizationID, onSignedOut)
@@ -43,13 +40,10 @@ function useInvitationChange(userID: string, organizationID: string, onSignedOut
       const response = await apiFetch(`/v0/orgs/${encodeURIComponent(organizationID)}/invitations/${encodeURIComponent(id)}`, init).catch(() => { throw new Error(failure) })
       if (response.status === 401) { onSignedOut(); return }
       if (response.status !== okStatus && response.status !== 403 && response.status !== 404) throw new Error(failure)
-      // Only PATCH returns 200 with the changed invitation. Show it at once, so a reopened dialog
-      // never starts from the old role while the refetch runs.
       if (response.status === 200) {
         const changed = await response.json().then((body) => parseInvitations([body])[0]).catch(() => null)
         if (changed) queryClient.setQueryData<Invitation[]>(queryKey, (current) => current?.map((invitation) => invitation.id === changed.id ? changed : invitation))
       }
-      // Only DELETE returns 204. Remove the row at once, so its menu cannot act on the deleted invitation.
       if (response.status === 204) queryClient.setQueryData<Invitation[]>(queryKey, (current) => current?.filter((invitation) => invitation.id !== id))
       void queryClient.invalidateQueries({ queryKey, exact: true })
       if (response.status !== okStatus) void queryClient.invalidateQueries({ queryKey: ['organizations', userID], exact: true })

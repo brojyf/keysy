@@ -50,7 +50,6 @@ function GeneralPage() {
         return
       }
       if (!response.ok) throw new SaveRequestError(response)
-      // An unreadable 200 still came from the server, so keep its request ID.
       const updated = await response.json().then(parseSessionUser).catch(() => { throw new SaveRequestError(response) })
       setDraft(updated.displayName)
       setSaveState('saved')

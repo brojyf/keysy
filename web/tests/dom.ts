@@ -26,11 +26,9 @@ export function installWindow(browser = new HappyWindow()) {
     });
   }
   Object.assign(globalThis, { getComputedStyle: browser.getComputedStyle.bind(browser) });
-  // Happy DOM implements these browser APIs with its own declaration types.
   return browser as unknown as Window & typeof globalThis & Pick<HappyWindow, "happyDOM">;
 }
 
-// Motion detects DOM and RAF support when imported, before the first test runs.
 installWindow();
 globalThis.requestAnimationFrame = (callback) =>
   setTimeout(() => callback(performance.now()), 16) as unknown as number;

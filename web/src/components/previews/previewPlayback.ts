@@ -15,7 +15,6 @@ export const spring = (visualDuration: number): AnimationOptions => ({
   filter: fade,
 });
 
-// One controller owns both transitions and holds, so pausing freezes the whole story.
 export function createPreviewPlayback() {
   const controls = new Set<AnimationPlaybackControlsWithThen>();
   let paused = false;

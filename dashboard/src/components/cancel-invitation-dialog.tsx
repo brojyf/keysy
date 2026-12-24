@@ -1,4 +1,3 @@
-// Figma People · Invitations › Cancel invitation (pending) and Delete invitation (expired).
 import { useEffect, useId, useRef, useState, type MouseEvent, type RefObject } from 'react'
 import { closeDialog } from '../lib/dialog-controls'
 import { useCancelInvitation, type Invitation } from '../lib/invitation-queries'
@@ -6,7 +5,6 @@ import Button from './button'
 import { useCurrentUser } from './current-user'
 import Dialog from './dialog'
 
-// The parent remounts this dialog on every open, so no error stays from an earlier invitation.
 export default function CancelInvitationDialog({ dialogRef, invitation }: {
   dialogRef: RefObject<HTMLDialogElement | null>
   invitation: Invitation

@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Apply every migration to a disposable Supabase Postgres container, then run
-# every supabase/tests/*.sql file. The same script runs locally and in CI.
 set -euo pipefail
 
 source "$(dirname "$0")/supabase-test-db.sh"

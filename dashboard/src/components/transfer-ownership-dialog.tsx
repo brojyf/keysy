@@ -5,7 +5,6 @@ import { useCurrentUser } from './current-user'
 import Button from './button'
 import Dialog from './dialog'
 
-// Figma People · Members › Transfer ownership: the Owner makes another member the Owner and becomes an Admin.
 export default function TransferOwnershipDialog({ ref, member }: { ref: Ref<HTMLDialogElement>; member: Member | undefined }) {
   const { user, organization, onSignedOut } = useCurrentUser()
   const transferOwnership = useTransferOwnership(user.id, organization?.id ?? '', onSignedOut)

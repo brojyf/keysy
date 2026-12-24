@@ -1,4 +1,3 @@
-// Figma Audit log › Search focus and Typing time:. Chips are actor:, action:, and time:; other text is the API's q.
 export type AuditFilterKey = 'actor' | 'action' | 'time'
 export type AuditFilter = { key: AuditFilterKey; value: string }
 export type SearchSuggestion = { text: string; description: string; kind: 'key' | 'value' | 'template' }
@@ -25,12 +24,11 @@ const actionDescriptions: Record<ShortAction, string> = {
   added: 'Added member', left: 'Left', removed: 'Removed member', role_changed: 'Changed role', owner_transferred: 'Transferred Owner role', secrets: 'Updated secrets',
 }
 
-// The API accepts 1–255 code points for actor and 1–512 for q, without control characters.
 export const maxActorLength = 255
 export const maxQueryLength = 512
 
 export function isValidSearchText(value: string, maxLength: number) {
-  const length = [...value].length // code points, like the API's utf8.RuneCountInString
+  const length = [...value].length
   return length >= 1 && length <= maxLength && !/\p{Cc}/u.test(value)
 }
 
@@ -42,7 +40,6 @@ function localDate(text: string) {
   return date.getFullYear() === year && date.getMonth() === month && date.getDate() === day ? date : null
 }
 
-// A date range covers whole local days: from the start of its first day to the start of the day after its last.
 function dateRange(value: string) {
   const [start, end, extra] = value.split('-')
   if (extra !== undefined || end === undefined) return null
@@ -58,7 +55,6 @@ function timeBounds(value: string, snapshot: Date) {
   return range && { from: range.from, to: range.to < snapshot ? range.to : snapshot }
 }
 
-// null means the text is free text; 'invalid' means a prefix with a value the API would reject.
 export function parseFilter(text: string, now: Date): AuditFilter | 'invalid' | null {
   const match = /^(actor|action|time):(.*)$/s.exec(text.trim())
   if (!match) return null
@@ -70,7 +66,6 @@ export function parseFilter(text: string, now: Date): AuditFilter | 'invalid' | 
   return bounds && bounds.from < bounds.to ? { key, value } : 'invalid'
 }
 
-// `snapshot` is the paging snapshot taken at each new query: it is always the latest `to`.
 export function auditLogParams(filters: AuditFilter[], q: string, snapshot: Date) {
   const params = new URLSearchParams()
   let to = snapshot

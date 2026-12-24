@@ -22,7 +22,6 @@ func TestStoreListPostgres(t *testing.T) {
 	)
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	// Keep now() fixed for the exact seven-day expiry boundary and roll back all fixtures.
 	tx := db.WithContext(ctx).Begin()
 	if tx.Error != nil {
 		t.Fatal(tx.Error)
@@ -105,8 +104,6 @@ func TestStoreListPostgres(t *testing.T) {
 	}
 }
 
-// Go adds 168 hours in Create, so List must add 168 hours too, even when the session time zone
-// observes daylight saving time and the seven days cross a change.
 func TestStoreListExpiresAtIgnoresSessionTimeZonePostgres(t *testing.T) {
 	db := pgtest.Open(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
@@ -116,7 +113,6 @@ func TestStoreListExpiresAtIgnoresSessionTimeZonePostgres(t *testing.T) {
 		t.Fatal(tx.Error)
 	}
 	defer tx.Rollback()
-	// New York moves its clocks forward on 2026-03-08, inside the seven days.
 	if err := tx.Exec(`SET LOCAL TimeZone = 'America/New_York';
 		INSERT INTO auth.users (id, email) VALUES ('10000000-0000-0000-0000-000000000001', 'owner@example.com');
 		INSERT INTO public.orgs (id, name) VALUES ('20000000-0000-0000-0000-000000000001', 'Acme');
@@ -142,7 +138,6 @@ func TestStoreListForInviteePostgres(t *testing.T) {
 		t.Fatal(tx.Error)
 	}
 	defer tx.Rollback()
-	// A transaction fixes now() for all expiry boundary cases.
 	if err := tx.Exec(`INSERT INTO auth.users (id, email) VALUES
 		('10000000-0000-0000-0000-000000000001', 'person@example.com'),
 		('10000000-0000-0000-0000-000000000002', 'other@example.com');

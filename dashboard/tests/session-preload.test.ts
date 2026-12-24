@@ -8,7 +8,6 @@ const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf
 
 const preloadTags = (env: Record<string, string>) => (sessionPreload(env).transformIndexHtml as () => HtmlTagDescriptor[])()
 
-// The browser reuses a preload only when URL and credentials mode match the app's fetch.
 test('the session preload matches the request that SessionGate sends', () => {
   assert.ok(read('../src/components/session-gate.tsx').includes("apiFetch('/v0/me'"))
   assert.ok(read('../src/lib/session-refresh.ts').includes("fetchWithTimeout(url, { ...init, credentials: 'include' })"))

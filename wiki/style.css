@@ -1,14 +1,11 @@
-/* design-tokens.ts generates the token colors and spring. Only values without a token stay here. */
 :root {
   --color-gray-300: 209 210 213;
   --color-gray-600: 82 84 89;
   --color-gray-700: 65 67 72;
-  /* Desktop tab and response status underlines share this standard easing. */
   --keysy-indicator-duration: 360ms;
   --keysy-indicator-easing: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* Keep native callout and code-block syntax colors. */
 #sourcey .prose {
   --tw-prose-body: var(--keysy-text);
   --tw-prose-headings: var(--keysy-text);
@@ -29,7 +26,6 @@
   display: none;
 }
 
-/* The OpenAPI files keep their security contract; the wiki hides the Authentication sections. */
 #sourcey #authentication {
   display: none;
 }
@@ -43,7 +39,6 @@
   color: var(--keysy-text);
 }
 
-/* Search method badges take the sidebar's method colors. */
 #sourcey .search-result-method.method-get {
   background: var(--color-green-100);
   color: var(--color-green-800);
@@ -94,8 +89,6 @@
   color: var(--color-orange-300);
 }
 
-/* Menus and dialogs use the raised layer from design/tokens. The open drawer trigger joins its list.
-   Sourcey's dark search dialog rule also uses #sourcey, so only that selector needs a dark override. */
 #sourcey .search-dialog-inner,
 #sourcey .drawer-dropdown-list,
 #sourcey .drawer-dropdown-trigger[aria-expanded='true'],
@@ -108,7 +101,6 @@
   font-weight: 700;
 }
 
-/* Collapsible endpoint groups read as links, below section titles. */
 #sourcey .sourcey-nav-group > summary .nav-group-label {
   color: rgb(var(--color-gray-700));
   font-weight: 400;
@@ -118,8 +110,6 @@
   color: rgb(var(--color-gray-400));
 }
 
-/* sidebar.js keeps a closing group open until its height animation ends.
-   Sourcey draws the desktop chevron with ::after inside #nav, and the drawer chevron with ::before. */
 #sourcey .sourcey-nav-group[open][data-closing] > summary::before,
 #sourcey #nav .sourcey-nav-group[open][data-closing] > summary::after {
   transform: rotate(-45deg);
@@ -133,7 +123,6 @@
   transform: rotate(0deg);
 }
 
-/* Keep the disclosure's padding and border inside its animated height. */
 #sourcey #responses details.schema-expandable {
   box-sizing: border-box;
 }
@@ -146,7 +135,6 @@
   overflow-wrap: anywhere;
 }
 
-/* Each selected status owns its underline; tabs.js moves it from the previous position. */
 #sourcey .response-tab.active::after {
   content: none;
 }
@@ -203,19 +191,16 @@
   stroke-width: 3;
 }
 
-/* The sun uses a 16-unit viewBox; search and moon use 24 units. */
 #sourcey #theme-toggle svg g {
   stroke-width: 2;
 }
 
-/* Native footer remains visible at the bottom of short pages. */
 #sourcey #content-area {
   display: flex;
   flex-direction: column;
   min-height: calc(100dvh - var(--header-height) - var(--sourcey-content-gap));
 }
 
-/* Let the architecture reach its horizontal breakpoint without an empty outline column. */
 #sourcey #docs > div:has(iframe.architecture-diagram) > div[aria-hidden='true'] {
   display: none;
 }
@@ -296,7 +281,6 @@
   html.keysy-theme-transition *,
   html.keysy-theme-transition *::before,
   html.keysy-theme-transition *::after {
-    /* Capture final colors together, without inherited color transitions. */
     transition: none !important;
     view-transition-name: none !important;
   }
@@ -305,7 +289,6 @@
     navigation: auto;
   }
 
-  /* Switch page content immediately while named navigation elements move. */
   ::view-transition-group(root),
   ::view-transition-old(root),
   ::view-transition-new(root) {
@@ -368,7 +351,6 @@
 }
 
 @media (width < 64rem) and (prefers-reduced-motion: no-preference) {
-  /* Retain the top layer during native close-button, backdrop and Escape exits. */
   #sourcey #mobile-nav {
     view-transition-name: keysy-mobile-nav;
     transform: translateX(-100%);
@@ -426,9 +408,6 @@
   }
 }
 
-/* Wide operation pages: the examples start beside the description, below the title.
-   Sourcey's container is the operation itself, which its own queries cannot lay out, so
-   #content-area hosts one, and this grid places every area itself. */
 #sourcey #content-area:has(> [data-sourcey-operation]) {
   container: keysy-operation / inline-size;
 }
@@ -469,8 +448,6 @@
   }
 }
 
-/* Operation pages: response headers live in the OpenAPI files only, each error is one line,
-   and examples show only in the right column. */
 #sourcey #responses .schema-expandable:has(.param-in),
 #sourcey #responses .param-item:is([id^='response-4'], [id^='response-5']) > .schema-expandable,
 #sourcey #responses .param-item:is([id^='response-4'], [id^='response-5']) .param-type,
@@ -478,21 +455,17 @@
   display: none;
 }
 
-/* Operation section headings match the h2 on markdown pages. */
 #sourcey :is(#parameters, #request-body, #responses) h2 {
   font-size: 1.5rem;
   line-height: 2rem;
   font-weight: 700;
 }
 
-/* Operation titles: the method badge sits beside the path, which replaces the endpoint bar. */
 #sourcey [data-sourcey-operation] > header > div {
   align-items: center;
   gap: 0.75rem;
 }
 
-/* theme-init.js marks the page before paint when it should spring its sidebar group open;
-   sidebar.js removes the mark and animates from this closed height. */
 html[data-keysy-nav-reveal] #nav details.sourcey-nav-group[open] > ul {
   height: 0;
   overflow: hidden;

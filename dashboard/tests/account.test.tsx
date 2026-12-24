@@ -274,7 +274,6 @@ async function settle() {
   await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
 }
 
-// The session gate provides the QueryClient in the app.
 async function renderSessions() {
   await renderAccount('/account/sessions', <QueryClientProvider client={new QueryClient()}><SessionsPage /></QueryClientProvider>)
   await settle()
@@ -368,7 +367,6 @@ test('revoking a session confirms, deletes it, and refetches the list', async ()
     showModal()
   }
   await openRevoke()
-  // Screen readers read the dialog when it opens, so the text must already be there.
   expect(openedWith).toBe('Safari on iOS will be signed out.')
   expect(sessionsDialog().querySelector('h2')?.textContent).toBe('Revoke session?')
   expect(sessionsDialog().querySelector('p')?.textContent).toBe('Safari on iOS will be signed out.')
@@ -696,7 +694,6 @@ test('submits a trimmed name with Enter and updates the session after saving', a
   const updated = { ...user, displayName: 'New Name' }
   await act(async () => finish(Response.json(updated)))
   expect(onUserChange).toHaveBeenCalledWith(updated)
-  // The provider owns the user, so simulate its state update.
   await act(() => root.render(<CurrentUserContext.Provider value={{ user: updated, organizations, organization: organizations[0], createOrganization: async () => null, deleteOrganization: async () => null, onUserChange, onSignedOut, onSignOutRequest }}><QueryClientProvider client={new QueryClient()}><AccountLayout><GeneralPage /></AccountLayout></QueryClientProvider></CurrentUserContext.Provider>))
   expect(input().value).toBe('New Name')
   const saveBar = container.querySelector('.account-save-bar')!

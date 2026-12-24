@@ -1,5 +1,3 @@
-/* Figma Secrets · Browse: folder rows are 28px with 2px gaps; each depth indents 12px. */
-/* Carbon's standard curve for expansion: it eases in and out, so the rows do not jump. */
 .folder-tree-scroll {
   --folder-motion: cubic-bezier(0.2, 0, 0.38, 0.9);
 }
@@ -13,12 +11,10 @@
   list-style: none;
 }
 
-/* Inside the closing box, so the gap under the parent row also animates away. */
 .folder-tree .folder-tree > li:first-child {
   margin-top: 2px;
 }
 
-/* 0fr to 1fr animates to the natural height while the rows fade. Closing is 20% shorter than opening. */
 .folder-children {
   display: grid;
   grid-template-rows: 0fr;
@@ -37,7 +33,6 @@
   overflow-y: clip;
 }
 
-/* Every level indents. When a name would get under 64px, the tree scrolls sideways; the rows stay equally wide. */
 .folder-tree-scroll {
   overflow-x: auto;
 }
@@ -46,7 +41,6 @@
   min-width: min-content;
 }
 
-/* A guide line runs straight down from the tip of each open parent's chevron. */
 .folder-tree .folder-tree {
   position: relative;
 }
@@ -56,7 +50,6 @@
   position: absolute;
   top: 0;
   bottom: 0;
-  /* Half the line's width, so the line and not its edge sits on the tip. */
   left: calc(var(--guide-left) - 0.5px);
   width: 1px;
   background: var(--color-line);
@@ -134,7 +127,6 @@
   font: var(--text-label--font-weight) var(--text-label)/var(--text-label--line-height) var(--font-sans);
 }
 
-/* The full name of a cut folder name, in the same style as the other tooltips. */
 .folder-tooltip {
   position: fixed;
   z-index: 10;
@@ -189,7 +181,6 @@
     transition: none;
   }
 
-  /* Not none: the closed rows leave on transitionend. */
   .folder-children,
   .folder-children-open {
     transition-duration: 1ms;

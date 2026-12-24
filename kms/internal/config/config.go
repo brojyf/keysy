@@ -1,4 +1,3 @@
-// Package config reads kms's settings from the environment.
 package config
 
 import (
@@ -9,14 +8,10 @@ import (
 )
 
 type Config struct {
-	KEK []byte
-	// InternalKey is the shared secret that api sends in X-Internal-Key.
+	KEK         []byte
 	InternalKey string
 }
 
-// Load fails when KEK or KMS_INTERNAL_KEY is missing, or KEK is not base64.
-// kek.New checks the key length.
-// Error messages name the variable but never include its value.
 func Load() (Config, error) {
 	var c Config
 	var err error
@@ -29,7 +24,6 @@ func Load() (Config, error) {
 	return c, nil
 }
 
-// decodeKey reads a standard base64 key, such as the output of `openssl rand -base64 32`.
 func decodeKey(name string) ([]byte, error) {
 	value := strings.TrimSpace(os.Getenv(name))
 	if value == "" {

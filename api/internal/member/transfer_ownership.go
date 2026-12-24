@@ -7,12 +7,8 @@ import (
 	"gorm.io/gorm"
 )
 
-// TransferOwnership makes another member the Owner and the caller an Admin. Only the Owner can transfer.
-// It locks the target's profile, the org row, then the caller's and target's member rows in user_id order,
-// the same order as ChangeRole, Remove, and account purge, so it cannot deadlock with them.
 func (s Store) TransferOwnership(ctx context.Context, callerID, orgID, targetID string) error {
 	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		// Account deletion locks this row FOR UPDATE, so the deletion either waits for this transfer or is seen by it.
 		var active []int
 		if err := tx.Raw("SELECT 1 FROM public.profiles WHERE id = ? AND deleted_at IS NULL FOR SHARE", targetID).Scan(&active).Error; err != nil {
 			return err
@@ -50,7 +46,6 @@ func (s Store) TransferOwnership(ctx context.Context, callerID, orgID, targetID 
 		case len(active) == 0:
 			return ErrMemberDeleting
 		}
-		// members_one_owner_per_org is checked per statement, so the caller stops being the Owner first.
 		if err := tx.Exec("UPDATE public.members SET role = 'admin' WHERE org_id = ? AND user_id = ?", orgID, callerID).Error; err != nil {
 			return err
 		}

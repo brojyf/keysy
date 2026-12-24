@@ -13,7 +13,6 @@ def workflow_job(name):
     return WORKFLOW.read_text().split(f"\n  {name}:\n", 1)[1].split("\n\n  ", 1)[0]
 
 
-# Both deploy jobs have a "Read the tip of main" step, so search only this job.
 def workflow_step(name):
     return workflow_job("cloudflare").split(f"      - name: {name}\n", 1)[1].split("\n      - ", 1)[0]
 

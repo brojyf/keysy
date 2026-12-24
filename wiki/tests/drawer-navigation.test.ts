@@ -4,7 +4,6 @@ import { runInNewContext } from 'node:vm';
 const sidebarScript = await Bun.file(new URL('../node_modules/sourcey/dist/client/sidebar.js', import.meta.url)).text();
 type Listener = (event: Record<string, unknown>) => void;
 
-// Execute Sourcey's actual handler without a browser or a second navigation implementation.
 function loadDrawer({ supported = true, mobile = true, reducedMotion = false } = {}) {
   const clicks: Listener[] = [];
   const listeners = new Map<string, Listener>();

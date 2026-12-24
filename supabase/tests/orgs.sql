@@ -1,5 +1,3 @@
--- Run against a disposable database after applying migrations.
--- All fixtures and assertions are rolled back.
 begin;
 
 insert into auth.users (id, email) values
@@ -153,7 +151,6 @@ begin
 end;
 $$;
 
--- RLS must deny direct reads even when API roles have table privileges.
 grant select on public.orgs, public.members to anon, authenticated;
 
 set local role anon;

@@ -10,21 +10,17 @@ import (
 	"strconv"
 )
 
-// UnwrapItem identifies a wrapped DEK and its associated data.
 type UnwrapItem struct {
 	WrappedDEK []byte `json:"wrapped_dek"`
 	AAD        string `json:"aad"`
 }
 
-// ErrOpenFailed means KMS could not open an item.
 var ErrOpenFailed = errors.New("kms could not open item")
 
-// RateLimitError carries the retry delay in seconds.
 type RateLimitError struct{ RetryAfter int }
 
 func (e *RateLimitError) Error() string { return "kms rate limited" }
 
-// Unwrap returns DEKs in request order.
 func (c Client) Unwrap(ctx context.Context, requestID string, items []UnwrapItem) ([][]byte, error) {
 	resp, cancel, err := c.post(ctx, requestID, "/v0/unwrap", struct {
 		Items []UnwrapItem `json:"items"`

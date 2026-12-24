@@ -49,7 +49,6 @@ func TestStoreCreatePostgres(t *testing.T) {
 	}
 	reset := func(t *testing.T, setup string) {
 		t.Helper()
-		// Statements with parameters cannot share one Exec.
 		for _, statement := range []struct {
 			sql  string
 			args []any
@@ -192,7 +191,6 @@ func TestStoreCreatePostgres(t *testing.T) {
 				}
 				return
 			}
-			// Every rejection rolls back the invitation, the window, and the outbox row.
 			var after []stored
 			if err := db.Raw(`SELECT id, role, invited_by_email, started_at, last_sent_at FROM public.invitations ORDER BY id`).Scan(&after).Error; err != nil {
 				t.Fatal(err)
@@ -263,7 +261,6 @@ func TestStoreCreatePostgres(t *testing.T) {
 			}
 		}
 	}
-	// The blocker holds the org row so every request stops at the org lock, then releases them together.
 	overlap := func(t *testing.T, requests ...func() error) []error {
 		t.Helper()
 		blocker := db.Begin()
@@ -322,7 +319,6 @@ func TestStoreCreatePostgres(t *testing.T) {
 		}
 	})
 
-	// The invitee accepts a pending invitation while an Admin invites the same email again.
 	t.Run("invited while accepting", func(t *testing.T) {
 		reset(t, `INSERT INTO public.invitations (org_id, email, role, invited_by_email) VALUES ('`+acmeID+`', 'newbie@example.com', 'developer', 'alex@example.com')`)
 		accept := db.Begin()
@@ -378,12 +374,9 @@ func TestStoreCreatePostgres(t *testing.T) {
 		unchanged(t)
 	})
 
-	// The renewal holds the invitation row and needs the org row. The deletion holds the org row
-	// and cascades to the invitation row. Neither may deadlock.
 	t.Run("expired invitation renewed while the org is deleted", func(t *testing.T) {
 		reset(t, `INSERT INTO public.invitations (id, org_id, email, role, started_at, last_sent_at, invited_by_email)
 			VALUES ('`+renewID+`', '`+doomedID+`', 'sam@example.com', 'developer', now() - interval '8 days', now() - interval '8 days', 'alex@example.com')`)
-		// The blocker holds the invitation row, so the renewal waits at the upsert until the deletion starts.
 		blocker := db.Begin()
 		if err := blocker.Exec(`SELECT 1 FROM public.invitations WHERE id = ? FOR UPDATE`, renewID).Error; err != nil {
 			blocker.Rollback()

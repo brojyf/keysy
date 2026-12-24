@@ -12,7 +12,6 @@ WORKFLOW = ROOT / ".github/workflows/discord-merge.yml"
 
 class DiscordNotificationTests(unittest.TestCase):
     def setUp(self):
-        # Execute the actual workflow shell body without a YAML dependency.
         workflow = WORKFLOW.read_text()
         self.script = "\n".join(
             line[10:] for line in workflow.split("        run: |\n", 1)[1].splitlines()

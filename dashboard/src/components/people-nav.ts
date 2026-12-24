@@ -4,8 +4,6 @@ import type { SettingsNavItem } from './settings-layout'
 import { invitationQueryOptions } from '../lib/invitation-queries'
 import { organizationPath } from '../lib/organization-route'
 
-// Figma People · Members and People · Invitations: the Invitations row shows the invitation count.
-// Invitations shares this query, so its page sends one request.
 export function usePeopleNav(current: 'Members' | 'Invitations'): SettingsNavItem[] {
   const { user, organization, onSignedOut } = useCurrentUser()
   const organizationID = organization?.id ?? ''

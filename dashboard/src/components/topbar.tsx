@@ -6,7 +6,6 @@ import OrganizationMenu from './organization-menu'
 import KeysySymbol from './keysy-symbol'
 import { useTooltipDismissal } from '../lib/use-tooltip-dismissal'
 
-// Figma icons with no lucide equivalent.
 function QuestionMarkIcon() {
   return (
     <svg width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>

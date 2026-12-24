@@ -50,11 +50,9 @@ function SessionGateContent({ children }: { children: ReactNode }) {
         }
         if (!response.ok) throw new Error('Session check failed')
         const session = parseSessionUser(await response.json())
-        // A user with a scheduled deletion sees only the cancel deletion page, which needs no orgs.
         if (!session.purgeAt) await queryClient.query(organizationQueryOptions(session.id, controller.signal, () => signedOut(controller)))
         if (!controller.signal.aborted) { setCurrentSession(controller); setUser(session) }
       } catch {
-        // Only a 401 means signed out; any other failure must not show sign-in.
         if (!controller.signal.aborted) setSessionError(true)
       }
     }
@@ -79,7 +77,6 @@ function SessionGateContent({ children }: { children: ReactNode }) {
   const deleteOrganization = (organizationID: string) => leaveCurrentOrganization(organizationID, removeOrganization)
   const leaveOrganization = (organizationID: string) => leaveCurrentOrganization(organizationID, exitOrganization)
 
-  // After a deletion or a leave, move to the most recent remaining organization.
   async function leaveCurrentOrganization(organizationID: string, remove: typeof removeOrganization) {
     const startedAt = navigation.current
     const result = await remove(organizationID)
@@ -96,7 +93,6 @@ function SessionGateContent({ children }: { children: ReactNode }) {
   const organizationScoped = pathname === '/orgs' || pathname.startsWith('/orgs/')
   const signedOutPage = pathname === '/signin' || pathname === '/account-deleted'
   let redirect: string | null = null
-  // Legacy entries keep their query string and hash on the way to the organization page.
   let keepSuffix = false
   if (user === null && !signedOutPage) redirect = '/signin'
   else if (user?.purgeAt) redirect = null
@@ -167,7 +163,6 @@ function SessionGateContent({ children }: { children: ReactNode }) {
   }
 
   if (user?.purgeAt) {
-    // A failed logout after a deletion can leave a valid access cookie; the deleted page still shows.
     if (pathname === '/account-deleted') return children
     return <CancelDeletion purgeAt={user.purgeAt} signOutStatus={logoutStatus} onSignOut={() => void logout()} onCancelled={deletionCancelled} onSignedOut={onSignedOut} />
   }

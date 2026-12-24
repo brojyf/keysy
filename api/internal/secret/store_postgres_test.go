@@ -24,7 +24,6 @@ const (
 	missingID = "20000000-0000-0000-0000-000000000009"
 )
 
-// fakeKMS "wraps" a DEK by prefixing it with its AAD, so tests can check which AAD each row got.
 type fakeKMS struct {
 	err        error
 	calls      int
@@ -52,8 +51,6 @@ type stored struct {
 
 func value(s string) *string { return &s }
 
-// openSeeded opens the test database with two orgs. orgID has an owner, an admin, a developer,
-// and an admin whose account is scheduled for deletion. otherID owns a second org.
 func openSeeded(t *testing.T) *gorm.DB {
 	t.Helper()
 	db := pgtest.Open(t)
@@ -115,7 +112,6 @@ func TestStoreSavePostgres(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// decrypt reverses fakeKMS and seal, and checks the AAD is org_id/secret id.
 	decrypt := func(t *testing.T, r stored) string {
 		t.Helper()
 		wantAAD := orgID + "/" + r.ID
@@ -243,7 +239,6 @@ func TestStoreSavePostgres(t *testing.T) {
 	t.Run("empty subfolders and similar prefixes do not count", func(t *testing.T) {
 		reset(t)
 		mustSave(t, "app/sub", Change{Key: "A", Value: value("a")})
-		// As a LIKE pattern, "ap_/%" would match "app/sub" and block this save.
 		mustSave(t, "ap_", Change{Key: "C", Value: value("c")})
 		mustSave(t, "app/sub", Change{Key: "A", Delete: true})
 		mustSave(t, "app", Change{Key: "B", Value: value("b")})
@@ -296,7 +291,6 @@ func TestStoreSavePostgres(t *testing.T) {
 
 	t.Run("saves in one org run one at a time", func(t *testing.T) {
 		reset(t)
-		// The first save holds the org lock while a second save tries to put secrets in the parent folder.
 		started := make(chan struct{})
 		release := make(chan struct{})
 		blocking := blockingKMS{started: started, release: release}

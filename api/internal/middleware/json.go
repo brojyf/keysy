@@ -10,8 +10,6 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// ReadJSONFields reads a JSON object of at most 1 KiB with exactly count fields.
-// It writes the error response itself. Unmarshal also rejects data after the object.
 func ReadJSONFields(c *gin.Context, count int) (map[string]json.RawMessage, bool) {
 	mediaType, _, err := mime.ParseMediaType(c.GetHeader("Content-Type"))
 	if err != nil || mediaType != "application/json" {
