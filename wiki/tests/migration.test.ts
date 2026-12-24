@@ -468,6 +468,13 @@ test('database schema renders the implemented schema and ERD images for both the
   }
 });
 
+test('database schema hides its outline to give the diagram the full width', async () => {
+  const html = await Bun.file(new URL('database-schema.html', output)).text();
+  expect(await matches(html, '#docs > div > #toc')).toHaveLength(1);
+  expect(await matches(html, "#docs > div > #content-area img[src='/architecture/implemented-schema.svg']")).toHaveLength(1);
+  expect(html).toMatch(/#sourcey #docs > div:has\(img\[src='\/architecture\/implemented-schema\.svg'\]\) > #toc\s*\{\s*display: none;\s*\}/);
+});
+
 test('the Dashboard tab lists its introduction, then one example image per component', async () => {
   const overview = await Bun.file(new URL('dashboard/overview.html', output)).text();
   expect(overview).toContain('UI Design');
