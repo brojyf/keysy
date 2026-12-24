@@ -278,7 +278,7 @@ for (const [route, title] of routes) {
   });
 }
 
-test('tech stack names the frontend, backend, data, messaging, email and DevOps choices', async () => {
+test('tech stack names the frontend, backend, data, email and DevOps choices', async () => {
   const html = await Bun.file(new URL('tech-stack.html', output)).text();
   for (const choice of [
     'TypeScript', 'React', 'Go', 'Gin', 'GORM', 'Supabase', 'Dragonfly', 'PostgreSQL',
