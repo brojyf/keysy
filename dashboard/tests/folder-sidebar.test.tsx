@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { notifyManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Window } from 'happy-dom'
 import { afterEach, beforeEach, expect, mock, test } from 'bun:test'
 import { act } from 'react'
@@ -24,6 +24,7 @@ const originalAPIURL = process.env.VITE_API_URL
 let request: ReturnType<typeof mock>
 
 beforeEach(() => {
+  notifyManager.setScheduler(queueMicrotask)
   process.env.VITE_API_URL = 'https://api.keysy.net'
   request = mock((url: string) => url === 'https://api.keysy.net/v0/orgs/org-1/secrets'
     ? Promise.resolve(Response.json(apiFolders))
@@ -39,6 +40,7 @@ beforeEach(() => {
 
 afterEach(async () => {
   await act(() => root.unmount())
+  notifyManager.setScheduler((callback) => setTimeout(callback, 0))
   globalThis.fetch = originalFetch
   if (originalAPIURL === undefined) delete process.env.VITE_API_URL
   else process.env.VITE_API_URL = originalAPIURL
