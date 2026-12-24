@@ -34,7 +34,6 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 COPY --from=otel/opentelemetry-collector:0.162.0 /otelcol /usr/local/bin/otelcol
 COPY otel/config.yaml /etc/otelcol/config.yaml
-COPY deploy/aiven-ca.pem /etc/keysy/aiven-ca.pem
 COPY --from=api-build /out/api /usr/local/bin/keysy-api
 COPY --from=auth-build /out/auth /usr/local/bin/keysy-auth
 COPY --from=notify-build /out/notify /usr/local/bin/keysy-notify

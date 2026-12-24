@@ -56,7 +56,7 @@ Never log values, keys, folder paths, DEKs, or wrapped DEKs. Reads are not audit
 INSERT on `public.orgs` and `public.members`, UPDATE and DELETE on `public.orgs` and `public.members`, SELECT on `public.invitations`, SELECT and INSERT on `public.folders`, SELECT, INSERT, UPDATE, and DELETE on `public.secrets`, SELECT and INSERT on `public.audit_events`, and
 EXECUTE on `public.list_user_sessions(uuid)` and
 `public.revoke_user_session(uuid, uuid)` and `public.revoke_all_user_sessions(uuid)`.
-The outbox relay needs SELECT, UPDATE, and DELETE on `public.outbox`; FOR UPDATE requires UPDATE.
+`api` needs only INSERT on `public.outbox`.
 Profile row locks use SELECT FOR UPDATE and SELECT FOR SHARE and require UPDATE on `public.profiles`. The backend database role must
 bypass RLS; direct client access remains blocked. CORS allows GET, POST,
 PATCH, and DELETE with only the `Content-Type` request header. Use English for
@@ -70,12 +70,7 @@ Writers insert events in the business transaction. Each event has an actor email
 `secrets_updated` uses the folder path. For `member_joined` the actor is the inviter. `mapDetails` keeps a fixed set of keys per action.
 
 The outbox carries email payloads with `to` and a `template` object containing `id` and `variables`.
-The outbox relay (`internal/outbox`) runs only when `KAFKA_BROKERS` is set; then `KAFKA_USERNAME`,
-`KAFKA_PASSWORD`, and `KAFKA_CA_FILE` are required. It connects with TLS and SASL/SCRAM-SHA-512 and trusts the Aiven
-project CA in `KAFKA_CA_FILE` (`../deploy/aiven-ca.pem`, copied into the image at `/etc/keysy/aiven-ca.pem`).
-In one transaction it locks up to 100 rows with FOR UPDATE SKIP LOCKED, publishes them, waits for every
-acknowledgment, and deletes the acknowledged ones. Each record goes to topic `keysy.<type>` with the payload as its value,
-`created_at` as its timestamp, the `event_id` in header `id`, and no key. Never log outbox payloads.
+`notify` reads the rows and sends them. Never log outbox payloads.
 
 Register every route in `internal/router/router.go`; `main.go` only starts the service.
 

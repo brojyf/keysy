@@ -70,7 +70,7 @@ func Retryable(err error) bool {
 	case failure.Status >= 500:
 		return true
 	case failure.Status == http.StatusTooManyRequests:
-		return failure.Name == "rate_limit_exceeded"
+		return failure.Name == "rate_limit_exceeded" || failure.Name == "daily_quota_exceeded"
 	case failure.Status == http.StatusConflict:
 		return failure.Name == "concurrent_idempotent_requests"
 	}
@@ -82,8 +82,9 @@ func Reason(err error) string {
 	if !errors.As(err, &failure) {
 		return "network"
 	}
+	reason := fmt.Sprintf("http_%d", failure.Status)
 	if failure.Name != "" {
-		return failure.Name
+		reason += "_" + failure.Name
 	}
-	return fmt.Sprintf("http_%d", failure.Status)
+	return reason
 }

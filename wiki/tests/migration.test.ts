@@ -175,7 +175,7 @@ test('the architecture page reclaims the empty outline column for responsive lay
 test('the architecture reads left to right, with email delivery below notify', async () => {
   const source = await Bun.file(new URL('../public/architecture/system-architecture.json', import.meta.url)).json();
   const nodes = new Map<string, { pos: number[]; size: number[] }>(source.components.map((node: { id: string }) => [node.id, node]));
-  const mainPath = ['clients', 'api', 'supabase', 'relay', 'kafka', 'notify'];
+  const mainPath = ['clients', 'api', 'supabase', 'notify'];
   for (let index = 1; index < mainPath.length; index++) {
     const previous = nodes.get(mainPath[index - 1]!)!;
     const next = nodes.get(mainPath[index]!)!;
@@ -228,7 +228,7 @@ test('the restored vertical layout preserves the same architecture content and d
   const resend = nodes.get('resend')!;
   expect(resend.pos[0]).toBe(notify.pos[0]);
   expect(resend.pos[1]!).toBeGreaterThan(notify.pos[1]! + notify.size[1]!);
-  const mainPath = ['clients', 'api', 'supabase', 'relay', 'kafka', 'notify', 'resend'];
+  const mainPath = ['clients', 'api', 'supabase', 'notify', 'resend'];
   for (let index = 1; index < mainPath.length; index++) {
     expect(nodes.get(mainPath[index]!)!.pos[1]!).toBeGreaterThan(nodes.get(mainPath[index - 1]!)!.pos[1]!);
   }
@@ -275,12 +275,13 @@ for (const [route, title] of routes) {
   });
 }
 
-test('tech stack names the frontend, backend, data, messaging, email and DevOps choices', async () => {
+test('tech stack names the frontend, backend, data, email and DevOps choices', async () => {
   const html = await Bun.file(new URL('tech-stack.html', output)).text();
   for (const choice of [
-    'TypeScript', 'React', 'Go', 'Gin', 'GORM', 'Supabase', 'Dragonfly', 'Kafka', 'PostgreSQL',
+    'TypeScript', 'React', 'Go', 'Gin', 'GORM', 'Supabase', 'Dragonfly', 'PostgreSQL',
     'Cloudflare Workers', 'Resend', 'Grafana', 'OpenTelemetry', 'GitHub Actions', 'Fly.io', 'Grafana k6',
   ]) expect(html).toContain(choice);
+  expect(html).not.toContain('Kafka');
 });
 
 test('both architecture layouts name Dragonfly as the Redis-compatible cache', async () => {

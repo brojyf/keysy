@@ -76,8 +76,8 @@ Both routes reject query strings and request bodies.
 Copy `.env.example` to ignored `.env.local` for Air. Direct runs require exported
 variables. `PORT` defaults to 8081. `DATABASE_URL` must be a PostgreSQL URL with
 permission to SELECT and UPDATE `public.profiles`, plus SELECT, INSERT, UPDATE, and DELETE on
-`public.orgs`, `public.members`, `public.invitations`, and `public.outbox`, plus SELECT and INSERT on
-`public.audit_events`. The role needs EXECUTE on
+`public.orgs`, `public.members`, and `public.invitations`, plus SELECT and INSERT on
+`public.audit_events`, plus INSERT on `public.outbox`. The role needs EXECUTE on
 `public.list_user_sessions(uuid)`, `public.revoke_user_session(uuid, uuid)`, and
 `public.revoke_all_user_sessions(uuid)`. Row locks (SELECT FOR UPDATE, FOR SHARE, and FOR KEY SHARE) require UPDATE on the locked table.
 These `SECURITY DEFINER` functions are the only access to `auth.sessions`. The backend role must bypass RLS because

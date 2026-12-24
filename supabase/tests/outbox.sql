@@ -85,33 +85,34 @@ $$;
 reset role;
 
 create role outbox_test_api nologin bypassrls;
-grant select, insert, update, delete on public.outbox to outbox_test_api;
+grant insert on public.outbox to outbox_test_api;
 
 set local role outbox_test_api;
-do $$
-declare
-  relay_payload constant jsonb := '{"to": "lin@example.com", "template": {"id": "account-deleted", "variables": {"DISPLAY_NAME": "Lin"}}}';
-begin
-  insert into public.outbox (type, payload) values ('email', relay_payload);
-  assert (select count(*) = 1
-    from (select 1 from public.outbox where payload = relay_payload for update skip locked) locked),
-    'The api role must lock outbox rows with FOR UPDATE SKIP LOCKED';
-  delete from public.outbox where payload = relay_payload;
-  assert not exists (select from public.outbox where payload = relay_payload),
-    'The api role must delete published outbox rows';
-end;
-$$;
+insert into public.outbox (type, payload)
+values ('email', '{"to": "lin@example.com", "template": {"id": "account-deleted", "variables": {"DISPLAY_NAME": "Lin"}}}');
 
 reset role;
 
-revoke update on public.outbox from outbox_test_api;
+create role outbox_test_notify nologin bypassrls;
+grant select, update, delete on public.outbox to outbox_test_notify;
 
-set local role outbox_test_api;
+set local role outbox_test_notify;
 do $$
+declare
+  claimed public.outbox;
 begin
+  update public.outbox set attempts = attempts + 1
+  where event_id = (select event_id from public.outbox where payload ->> 'to' = 'lin@example.com' for update skip locked)
+  returning * into claimed;
+  assert claimed.attempts = 1, 'The notify role must claim outbox rows';
+
+  delete from public.outbox where event_id = claimed.event_id;
+  assert not exists (select from public.outbox where event_id = claimed.event_id),
+    'The notify role must delete sent outbox rows';
+
   begin
-    perform 1 from public.outbox for update skip locked;
-    raise exception 'A role without UPDATE must not lock outbox rows';
+    insert into public.outbox (type, payload) values ('email', '{}');
+    raise exception 'The notify role must not queue emails';
   exception when insufficient_privilege then null;
   end;
 end;
