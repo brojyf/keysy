@@ -16,7 +16,7 @@ spec:
     service: keysy-notify
   annotations:
     summary: notify email delayed
-    description: 'An email is not sent after 5 or more attempts ({{ $values.A.Value }} in the last 5m)'
+    description: 'An email is not sent after 5 or more attempts ({{ $values.A.Value }} in the last 65m)'
   notificationSettings:
     type: SimplifiedRouting
     receiver: discord
@@ -24,11 +24,11 @@ spec:
     A:
       datasourceUID: grafanacloud-logs
       relativeTimeRange:
-        from: 5m
+        from: 65m
         to: "0"
       model:
         expr: |
-          sum(count_over_time({service_name="keysy-notify"} |= "notify email delayed" | attempts >= 5 [5m]))
+          sum(count_over_time({service_name="keysy-notify"} |= "notify email delayed" | attempts >= 5 [65m]))
         queryType: instant
     B:
       datasourceUID: __expr__

@@ -32,7 +32,8 @@ For kms, export the same variable in the shell that runs it.
 more than 1% of its requests return 5xx over 5 minutes, and when its p99
 latency is above 1s or its p95 latency is above 500ms for 5 minutes. notify gets a
 warning for every email that enters the dead-letter queue, when an email is not sent
-after 5 attempts (about 45 minutes), and when it cannot use the outbox for 5 minutes.
+after 5 attempts (about 45 minutes), when it cannot use the outbox for 5 minutes,
+and when it sends no metrics for 5 minutes.
 They notify the `discord`
 contact point, which holds the Discord webhook URL and lives only in Grafana.
 It is a webhook integration, not the Discord one, so messages carry no embed

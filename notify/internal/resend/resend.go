@@ -90,8 +90,9 @@ func Reason(err error) string {
 	if !errors.As(err, &failure) {
 		return "network"
 	}
+	reason := fmt.Sprintf("http_%d", failure.Status)
 	if failure.Name != "" {
-		return failure.Name
+		reason += "_" + failure.Name
 	}
-	return fmt.Sprintf("http_%d", failure.Status)
+	return reason
 }

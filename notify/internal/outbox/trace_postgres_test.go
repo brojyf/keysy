@@ -37,7 +37,7 @@ func TestDeliverNextRecordsOneSpanPostgres(t *testing.T) {
 		reason  string
 	}{
 		{"sent", nil, codes.Unset, ""},
-		{"failed", &resend.Error{Status: 422, Name: "validation_error"}, codes.Error, "validation_error"},
+		{"failed", &resend.Error{Status: 422, Name: "validation_error"}, codes.Error, "http_422_validation_error"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			spans := tracetest.NewSpanRecorder()

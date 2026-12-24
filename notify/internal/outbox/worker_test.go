@@ -16,8 +16,8 @@ func TestDatabaseUnavailable(t *testing.T) {
 	}
 	sender := &fakeSender{}
 	worker, logs := newWorker(db, sender)
-	if worker.deliverNext(t.Context()) || len(sender.keys) != 0 {
-		t.Fatal("delivered without a database")
+	if wait := worker.deliverNext(t.Context()); wait != claimErrorDelay || len(sender.keys) != 0 {
+		t.Fatalf("wait=%v sends=%d", wait, len(sender.keys))
 	}
 	if !strings.Contains(logs.String(), "notify outbox failed") || strings.Contains(logs.String(), "secret") {
 		t.Fatalf("logs=%s", logs)

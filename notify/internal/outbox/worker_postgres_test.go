@@ -109,27 +109,27 @@ func TestDeliverNextPostgres(t *testing.T) {
 		attempts      int
 		sendErr       error
 		sends         int
-		handled       bool
+		wait          time.Duration
 		reason, log   string
 		remains       bool
 	}{
-		{"sent", payload, 0, 0, nil, 1, true, "", "notify email sent", false},
-		{"sent after retries", payload, 23 * time.Hour, 20, nil, 1, true, "", "notify email sent", false},
-		{"temporary failure", payload, 0, 0, network, 1, false, "", "notify email delayed", true},
-		{"rejected", payload, 0, 0, rejected, 1, true, "validation_error", "notify email failed", true},
-		{"last attempt", payload, 23*time.Hour + 30*time.Minute, 20, network, 1, true, "network", "notify email failed", true},
-		{"expired", payload, 24*time.Hour + time.Second, 0, nil, 0, true, "expired", "notify email failed", true},
-		{"not an object", `"text"`, 0, 0, nil, 0, true, "invalid_payload", "notify email failed", true},
-		{"missing to", `{"template": {"id": "welcome"}}`, 0, 0, nil, 0, true, "invalid_payload", "notify email failed", true},
-		{"missing template", `{"to": "alice@example.com"}`, 0, 0, nil, 0, true, "invalid_payload", "notify email failed", true},
+		{"sent", payload, 0, 0, nil, 1, 0, "", "notify email sent", false},
+		{"sent after retries", payload, 23 * time.Hour, 20, nil, 1, 0, "", "notify email sent", false},
+		{"temporary failure", payload, 0, 0, network, 1, pollInterval, "", "notify email delayed", true},
+		{"rejected", payload, 0, 0, rejected, 1, 0, "http_422_validation_error", "notify email failed", true},
+		{"last attempt", payload, 23*time.Hour + 30*time.Minute, 20, network, 1, 0, "network", "notify email failed", true},
+		{"expired", payload, 24*time.Hour + time.Second, 0, nil, 0, 0, "expired", "notify email failed", true},
+		{"not an object", `"text"`, 0, 0, nil, 0, 0, "invalid_payload", "notify email failed", true},
+		{"missing to", `{"template": {"id": "welcome"}}`, 0, 0, nil, 0, 0, "invalid_payload", "notify email failed", true},
+		{"missing template", `{"to": "alice@example.com"}`, 0, 0, nil, 0, 0, "invalid_payload", "notify email failed", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			exec(t, db, `TRUNCATE public.outbox`)
 			queue(t, db, firstID, tc.payload, tc.age, tc.attempts)
 			sender := &fakeSender{send: failWith(tc.sendErr)}
 			worker, logs := newWorker(db, sender)
-			if handled := worker.deliverNext(t.Context()); handled != tc.handled || len(sender.keys) != tc.sends {
-				t.Fatalf("handled=%v sends=%d logs=%s", handled, len(sender.keys), logs)
+			if wait := worker.deliverNext(t.Context()); wait != tc.wait || len(sender.keys) != tc.sends {
+				t.Fatalf("wait=%v sends=%d logs=%s", wait, len(sender.keys), logs)
 			}
 			if !strings.Contains(logs.String(), tc.log) || strings.Contains(logs.String(), "alice@example.com") {
 				t.Fatalf("logs=%s", logs)
@@ -148,7 +148,7 @@ func TestDeliverNextPostgres(t *testing.T) {
 				t.Fatalf("rows=%+v", rows)
 			}
 			exec(t, db, `UPDATE public.outbox SET next_attempt_at = clock_timestamp() WHERE failed_at IS NOT NULL`)
-			if worker.deliverNext(t.Context()) || len(sender.keys) != tc.sends {
+			if worker.deliverNext(t.Context()) != pollInterval || len(sender.keys) != tc.sends {
 				t.Fatal("a failed or delayed email was claimed again")
 			}
 		})
@@ -200,7 +200,7 @@ func TestReplayPostgres(t *testing.T) {
 	}
 	exec(t, db, `UPDATE public.outbox SET failed_at = NULL, failure_reason = NULL, attempts = 0,
 		created_at = clock_timestamp(), next_attempt_at = clock_timestamp() WHERE event_id = ?`, firstID)
-	if !worker.deliverNext(t.Context()) || !slices.Equal(sender.keys, []string{firstID}) || len(states(t, db)) != 0 {
+	if worker.deliverNext(t.Context()) != 0 || !slices.Equal(sender.keys, []string{firstID}) || len(states(t, db)) != 0 {
 		t.Fatalf("keys=%v rows=%+v", sender.keys, states(t, db))
 	}
 }

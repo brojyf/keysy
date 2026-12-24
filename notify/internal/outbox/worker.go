@@ -15,6 +15,7 @@ import (
 
 const (
 	pollInterval    = time.Second
+	claimErrorDelay = 30 * time.Second
 	deliveryTimeout = 25 * time.Second
 )
 
@@ -37,15 +38,11 @@ func (w Worker) Run(ctx context.Context) {
 			return
 		case <-timer.C:
 		}
-		if w.deliverNext(ctx) {
-			timer.Reset(0)
-		} else {
-			timer.Reset(pollInterval)
-		}
+		timer.Reset(w.deliverNext(ctx))
 	}
 }
 
-func (w Worker) deliverNext(parent context.Context) bool {
+func (w Worker) deliverNext(parent context.Context) time.Duration {
 	ctx, cancel := context.WithTimeout(parent, deliveryTimeout)
 	defer cancel()
 	row, found, err := w.Store.Claim(ctx)
@@ -53,24 +50,27 @@ func (w Worker) deliverNext(parent context.Context) bool {
 		if parent.Err() == nil {
 			w.Logger.ErrorContext(ctx, "notify outbox failed", "operation", "claim", "error", err)
 		}
-		return false
+		return claimErrorDelay
 	}
 	if !found {
-		return false
+		return pollInterval
 	}
 	ctx, span := otel.Tracer("github.com/brojyf/keysy/notify/internal/outbox").Start(ctx, "process outbox email", trace.WithSpanKind(trace.SpanKindConsumer), trace.WithAttributes(
 		attribute.String("event_id", row.EventID), attribute.Int("attempts", row.Attempts)))
 	defer span.End()
 	logger := w.Logger.With("event_id", row.EventID, "attempts", row.Attempts)
 
-	finish := func(operation string, err error) bool {
+	finish := func(operation string, err error) time.Duration {
 		if err != nil && parent.Err() == nil {
 			span.SetStatus(codes.Error, operation)
 			logger.ErrorContext(ctx, "notify outbox failed", "operation", operation, "error", err)
 		}
-		return err == nil
+		if err != nil {
+			return pollInterval
+		}
+		return 0
 	}
-	fail := func(reason string) bool {
+	fail := func(reason string) time.Duration {
 		span.SetStatus(codes.Error, reason)
 		logger.ErrorContext(ctx, "notify email failed", "reason", reason)
 		return finish("fail", w.Store.Fail(ctx, row.EventID, reason))
@@ -92,7 +92,7 @@ func (w Worker) deliverNext(parent context.Context) bool {
 		return finish("delete", w.Store.Delete(ctx, row.EventID))
 	}
 	if parent.Err() != nil {
-		return false
+		return pollInterval
 	}
 	reason := resend.Reason(err)
 	if !resend.Retryable(err) || row.LastAttempt {
@@ -100,5 +100,5 @@ func (w Worker) deliverNext(parent context.Context) bool {
 	}
 	span.SetStatus(codes.Error, reason)
 	logger.WarnContext(ctx, "notify email delayed", "reason", reason)
-	return false
+	return pollInterval
 }
