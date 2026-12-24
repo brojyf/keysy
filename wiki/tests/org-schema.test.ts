@@ -15,6 +15,11 @@ test('the implemented schema shows the diagram of the implemented tables', () =>
   }
 });
 
+test('the light and dark diagrams differ only in their styles', () => {
+  const [light, dark] = diagrams.map((diagram) => diagram.replace(/<style>.*?<\/style>/s, ''));
+  expect(dark).toBe(light);
+});
+
 test('audit events show their nullable target', () => {
   for (const diagram of diagrams) {
     const auditEvents = diagram.slice(diagram.indexOf('>audit_events</text>'), diagram.indexOf('class="legend"'));

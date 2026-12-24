@@ -16,13 +16,13 @@ text{font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-se
 
 <path class="link" d="M257 314 H271 Q277 314 277 308 V57 Q277 51 283 51 H297"/>
 <path class="link" d="M257 79 H277"/>
-<path class="link" d="M257 342 H271 Q277 342 277 348 V465"/>
-<path class="link" d="M257 465 H297"/>
+<path class="link" d="M257 342 H271 Q277 342 277 348 V569 Q277 575 283 575 H297"/>
+<path class="link" d="M257 465 H277"/>
 <path class="link" d="M667 51 H681 Q687 51 687 57 V431 Q687 437 693 437 H727"/>
 <path class="link" d="M687 286 H727"/>
 <path class="link" d="M727 79 H713 Q707 79 707 85 V252 Q707 258 713 258 H727"/>
-<rect class="card" x="297" y="449" width="150" height="32" rx="8"/>
-<text class="ref" x="372" y="470" text-anchor="middle">auth.users.id</text>
+<rect class="card" x="297" y="559" width="150" height="32" rx="8"/>
+<text class="ref" x="372" y="580" text-anchor="middle">auth.users.id</text>
 <rect class="card" x="1" y="1" width="256" height="232" rx="8"/>
 <g class="icon"><rect x="17" y="11" width="16" height="16" rx="2"/><path d="M17 16 H33 M22 16 V27"/></g>
 <text class="table" x="43" y="25">invitations</text>
