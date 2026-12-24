@@ -220,6 +220,10 @@
   display: none;
 }
 
+#sourcey #docs > div:has(img[src='/architecture/implemented-schema.svg']) > #toc {
+  display: none;
+}
+
 #sourcey #content-area > div:last-child {
   margin-top: auto;
 }
