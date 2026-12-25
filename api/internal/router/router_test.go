@@ -99,6 +99,26 @@ func TestProtectedRoutesRunSession(t *testing.T) {
 	}
 }
 
+func TestCLICallsOnlyAllowedRoutes(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	router := New(Deps{Logger: slog.Default(), WebAppURL: "https://keysy.net", Session: func(c *gin.Context) { c.Set("is_cli", true) }})
+	var allowed []string
+	for _, route := range router.Routes() {
+		if !strings.HasPrefix(route.Path, "/v0/") {
+			continue
+		}
+		response := httptest.NewRecorder()
+		router.ServeHTTP(response, httptest.NewRequest(route.Method, route.Path, nil))
+		if response.Code != http.StatusForbidden || !strings.Contains(response.Body.String(), "CLI_FORBIDDEN") {
+			allowed = append(allowed, route.Method+" "+route.Path)
+		}
+	}
+	slices.Sort(allowed)
+	if want := []string{"GET /v0/me", "GET /v0/orgs"}; !slices.Equal(allowed, want) {
+		t.Fatalf("routes open to the CLI = %v, want %v", allowed, want)
+	}
+}
+
 func TestPreflightSkipsSession(t *testing.T) {
 	calls := 0
 	response := httptest.NewRecorder()
