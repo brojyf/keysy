@@ -28,6 +28,11 @@ type Deps struct {
 	Session   gin.HandlerFunc
 }
 
+var cliRoutes = map[string]bool{
+	"GET /v0/me":   true,
+	"GET /v0/orgs": true,
+}
+
 func New(d Deps) *gin.Engine {
 	router := gin.New()
 	if err := router.SetTrustedProxies(nil); err != nil {
@@ -50,7 +55,7 @@ func New(d Deps) *gin.Engine {
 	invitations := invitation.Store{DB: d.DB, WebAppURL: d.WebAppURL}
 	secrets := secret.Store{DB: d.DB, KMS: d.KMS}
 
-	v0 := router.Group("/v0", d.Session)
+	v0 := router.Group("/v0", d.Session, middleware.AllowCLI(cliRoutes))
 	v0.GET("/me", me.Get(profiles))
 	v0.PATCH("/me", me.Patch(profiles))
 	v0.DELETE("/me", me.Delete(profiles))

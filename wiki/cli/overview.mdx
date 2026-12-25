@@ -3,7 +3,41 @@ title: "Introduction"
 description: "Go command-line tool built with Cobra."
 ---
 
-`cli/` contains the Go CLI built with Cobra.
+`cli/` contains the Go CLI built with Cobra. It uses the same Google account and Supabase Auth as the dashboard.
+
+## Commands
+
+| Command | Action |
+| --- | --- |
+| `keysy login` | Sign in with Google in the browser. |
+| `keysy whoami` | Print the email address of the signed-in account. |
+| `keysy logout` | End the session and remove it from this device. |
+
+## Sign-in
+
+Only the `auth` service talks to Supabase Auth. The CLI signs in through `auth`, then calls `api`.
+
+1. `keysy login` opens `auth` in the browser. The request has a PKCE challenge, and only that terminal has the matching verifier.
+2. You sign in with Google. The browser shows a sealed code.
+3. You paste the code in the terminal. The CLI sends the code and its verifier to `auth`.
+4. `auth` checks the verifier, creates a Supabase session, and returns a sealed access token and refresh token.
+5. The CLI sends the access token to `api` with each request.
+
+The code works once and expires after 10 minutes. Never send it to anyone.
+
+## Session
+
+- The CLI renews an expired access token through `auth`. Each refresh token works once, so a file lock lets only one `keysy` process renew at a time.
+- A session ends after 30 days without use. The `delete-idle-sessions` job in the [database schema](/database-schema) deletes it.
+- The dashboard's **Sessions** page shows the session as **CLI**. You can revoke it there, for example after you lose a device.
+- After you revoke a session, an access token that was already issued works until it expires.
+- `api` accepts CLI tokens only on the routes in `cliRoutes` (`api/internal/router`). New routes are closed to the CLI by default.
+
+## Token storage
+
+The CLI keeps its tokens in the system credential store: macOS Keychain, Windows Credential Manager, or Linux Secret Service. If that store does not save them, the CLI writes them as plain text to `keysy/credentials.json` in your configuration directory. Only your user can read the file, and the CLI shows a warning with the reason.
+
+`keysy logout` also shows a warning if it cannot check the system credential store, because an older sign-in can still be there.
 
 ## Local development
 
@@ -16,4 +50,4 @@ go run . --help
 
 This prints the CLI's help output.
 
-See [API endpoints](/cli/endpoints) for the CLI's HTTP interface status.
+To use local services, set `KEYSY_API_URL` to `http://localhost:8081` and `KEYSY_AUTH_URL` to `http://localhost:8080`.

@@ -53,10 +53,11 @@ type Handler struct {
 }
 
 type transaction struct {
-	State    string `json:"state"`
-	Verifier string `json:"verifier"`
-	Nonce    string `json:"nonce"`
-	IssuedAt int64  `json:"issuedAt"`
+	State     string `json:"state"`
+	Verifier  string `json:"verifier"`
+	Nonce     string `json:"nonce"`
+	IssuedAt  int64  `json:"issuedAt"`
+	Challenge string `json:"challenge,omitempty"`
 }
 
 func New(options Options) (*Handler, error) {
@@ -100,6 +101,10 @@ func (h *Handler) Register(router *gin.Engine) {
 	router.OPTIONS("/v0/auth/logout", h.dashboardCORS())
 	router.POST("/v0/auth/refresh", h.dashboardCORS(), h.refresh)
 	router.OPTIONS("/v0/auth/refresh", h.dashboardCORS())
+	router.GET("/v0/auth/cli", h.startCLI)
+	router.POST("/v0/auth/cli/token", h.exchangeCLICode)
+	router.POST("/v0/auth/cli/refresh", h.refreshCLI)
+	router.POST("/v0/auth/cli/logout", h.logoutCLI)
 }
 
 func sensitiveResponse(c *gin.Context) {
@@ -113,9 +118,13 @@ func (h *Handler) start(c *gin.Context) {
 		respondError(c, 400, "INVALID_REQUEST", "Check your sign-in request and try again.")
 		return
 	}
+	h.redirectToGoogle(c, "")
+}
+
+func (h *Handler) redirectToGoogle(c *gin.Context, challenge string, options ...oauth2.AuthCodeOption) {
 	tx := transaction{
 		State: randomToken(), Verifier: oauth2.GenerateVerifier(),
-		Nonce: randomToken(), IssuedAt: h.now().Unix(),
+		Nonce: randomToken(), IssuedAt: h.now().Unix(), Challenge: challenge,
 	}
 	plaintext, err := json.Marshal(tx)
 	if err != nil {
@@ -125,10 +134,10 @@ func (h *Handler) start(c *gin.Context) {
 	sealed := h.cipher.Seal(nil, nil, plaintext, []byte(oauthCookieName))
 	http.SetCookie(c.Writer, h.newCookie(oauthCookieName, base64.RawURLEncoding.EncodeToString(sealed), int(transactionLifetime.Seconds())))
 	nonce := sha256.Sum256([]byte(tx.Nonce))
-	location := h.oauth.AuthCodeURL(tx.State,
+	location := h.oauth.AuthCodeURL(tx.State, append(options,
 		oauth2.S256ChallengeOption(tx.Verifier),
 		oauth2.SetAuthURLParam("nonce", hex.EncodeToString(nonce[:])),
-	)
+	)...)
 	c.Redirect(http.StatusFound, location)
 }
 
@@ -149,10 +158,26 @@ func (h *Handler) callback(c *gin.Context) {
 		respondError(c, 400, "SIGN_IN_FAILED", "Sign-in was canceled. Start sign-in again.")
 		return
 	}
+	if tx.Challenge != "" {
+		h.showCLICode(c, tx, query.Get("code"))
+		return
+	}
+	session, ok := h.signIn(c, query.Get("code"), tx.Verifier, tx.Nonce)
+	if !ok {
+		return
+	}
+	if !h.setSessionCookies(c.Request.Context(), c.Writer, session) {
+		respondError(c, http.StatusBadGateway, "INVALID_PROVIDER_RESPONSE", "Sign-in could not be completed. Try again.")
+		return
+	}
+	c.Redirect(http.StatusSeeOther, h.webAppURL)
+}
+
+func (h *Handler) signIn(c *gin.Context, code, verifier, nonce string) (result session, ok bool) {
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 15*time.Second)
 	defer cancel()
 	ctx = context.WithValue(ctx, oauth2.HTTPClient, h.httpClient)
-	googleToken, err := h.oauth.Exchange(ctx, query.Get("code"), oauth2.VerifierOption(tx.Verifier))
+	googleToken, err := h.oauth.Exchange(ctx, code, oauth2.VerifierOption(verifier))
 	if err != nil {
 		var rejection *oauth2.RetrieveError
 		status := http.StatusServiceUnavailable
@@ -170,24 +195,20 @@ func (h *Handler) callback(c *gin.Context) {
 			status = http.StatusBadRequest
 		}
 		respondError(c, status, "SIGN_IN_FAILED", "Google sign-in failed. Try again.")
-		return
+		return session{}, false
 	}
 	idToken, _ := googleToken.Extra("id_token").(string)
 	if idToken == "" {
 		slog.ErrorContext(ctx, "google code exchange failed", "reason", "missing_id_token")
 		respondError(c, http.StatusBadGateway, "INVALID_PROVIDER_RESPONSE", "Google did not complete sign-in. Try again.")
-		return
+		return session{}, false
 	}
-	session, status := h.exchangeIDToken(ctx, idToken, googleToken.AccessToken, tx.Nonce, c.Request.UserAgent())
+	result, status := h.exchangeIDToken(ctx, idToken, googleToken.AccessToken, nonce, c.Request.UserAgent())
 	if status != 0 {
 		respondError(c, status, "SIGN_IN_FAILED", "Sign-in failed. Try again.")
-		return
+		return session{}, false
 	}
-	if !h.setSessionCookies(ctx, c.Writer, session) {
-		respondError(c, http.StatusBadGateway, "INVALID_PROVIDER_RESPONSE", "Sign-in could not be completed. Try again.")
-		return
-	}
-	c.Redirect(http.StatusSeeOther, h.webAppURL)
+	return result, true
 }
 
 func (h *Handler) setSessionCookies(ctx context.Context, w http.ResponseWriter, session session) bool {

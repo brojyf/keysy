@@ -7,6 +7,8 @@ info:
 
     **Sign-in:** dashboard → `GET /v0/auth/google` → Google → `GET /v0/auth/callback` → cookies set → back to the dashboard.
 
+    **CLI sign-in:** `keysy login` → `GET /v0/auth/cli` → Google → `GET /v0/auth/callback` shows a code → the user pastes it → `POST /v0/auth/cli/token`.
+
     **Refresh:** when the API returns 401, the dashboard calls `POST /v0/auth/refresh` once, then retries. If the refresh fails, the dashboard goes to `/signin`.
 
     The session lives in cookies that page scripts cannot read.
@@ -18,6 +20,7 @@ servers:
 tags:
   - name: Sign-in
   - name: Session
+  - name: CLI
   - name: Health
 paths:
   /v0/auth/google:
@@ -130,6 +133,19 @@ paths:
             type: string
             maxLength: 4096
       responses:
+        '200':
+          description: CLI sign-in only. A page with the code to paste in the terminal.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+            Referrer-Policy:
+              $ref: '#/components/headers/ReferrerPolicy'
+          content:
+            text/html:
+              schema:
+                type: string
         '303':
           description: Signed in. Redirect to the dashboard.
           headers:
@@ -452,6 +468,271 @@ paths:
           $ref: '#/components/responses/PreflightRejected'
         '500':
           $ref: '#/components/responses/InternalError'
+  /v0/auth/cli:
+    get:
+      tags: [CLI]
+      operationId: startCLISignIn
+      security: []
+      summary: Start CLI sign-in
+      description: Starts Google sign-in for `keysy login`. After Google, the callback shows a code to paste in the terminal and sets no session cookies.
+      parameters:
+        - name: challenge
+          in: query
+          required: true
+          description: The unpadded Base64URL SHA-256 hash of the CLI's code verifier.
+          schema:
+            type: string
+            pattern: '^[A-Za-z0-9_-]{43}$'
+      responses:
+        '302':
+          description: Redirect to Google.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+            Referrer-Policy:
+              $ref: '#/components/headers/ReferrerPolicy'
+            Location:
+              description: The Google sign-in URL.
+              schema:
+                type: string
+            Set-Cookie:
+              description: The encrypted `__Host-keysy-oauth` cookie.
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v0/auth/cli/token:
+    post:
+      tags: [CLI]
+      operationId: exchangeCLICode
+      security: []
+      summary: Exchange the pasted code
+      description: Creates a separate session for the CLI. The code works once and expires after 10 minutes. A wrong code or verifier does not use it up.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [code, codeVerifier]
+              properties:
+                code:
+                  type: string
+                  description: The code from the browser.
+                codeVerifier:
+                  type: string
+                  description: The verifier of the challenge that started this sign-in.
+      responses:
+        '200':
+          description: The session tokens.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+            Referrer-Policy:
+              $ref: '#/components/headers/ReferrerPolicy'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CLISession'
+        '400':
+          description: INVALID_REQUEST, CLI_CODE_WRONG, CLI_CODE_EXPIRED, or SIGN_IN_FAILED. After CLI_CODE_WRONG, the user can paste the code again.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+            Referrer-Policy:
+              $ref: '#/components/headers/ReferrerPolicy'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '502':
+          description: INVALID_PROVIDER_RESPONSE. Google or Supabase sent a bad response.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+            Referrer-Policy:
+              $ref: '#/components/headers/ReferrerPolicy'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: SIGN_IN_FAILED. Google or Supabase is unavailable.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+            Referrer-Policy:
+              $ref: '#/components/headers/ReferrerPolicy'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v0/auth/cli/refresh:
+    post:
+      tags: [CLI]
+      operationId: refreshCLISession
+      security: []
+      summary: Renew the CLI session
+      description: Returns new tokens. The old refresh token stops working.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [refreshToken]
+              properties:
+                refreshToken:
+                  type: string
+                  description: The current refresh token.
+      responses:
+        '200':
+          description: The session tokens.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+            Referrer-Policy:
+              $ref: '#/components/headers/ReferrerPolicy'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CLISession'
+        '400':
+          description: INVALID_REQUEST.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+            Referrer-Policy:
+              $ref: '#/components/headers/ReferrerPolicy'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: SESSION_EXPIRED. The user must sign in again.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+            Referrer-Policy:
+              $ref: '#/components/headers/ReferrerPolicy'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '502':
+          description: INVALID_PROVIDER_RESPONSE. Supabase sent a bad response.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+            Referrer-Policy:
+              $ref: '#/components/headers/ReferrerPolicy'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: REFRESH_UNAVAILABLE. Try again later.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+            Referrer-Policy:
+              $ref: '#/components/headers/ReferrerPolicy'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v0/auth/cli/logout:
+    post:
+      tags: [CLI]
+      operationId: logoutCLI
+      security: []
+      summary: Sign out the CLI
+      description: Renews the CLI session, then revokes it, so an expired access token cannot leave the session active. Access tokens already issued stay valid until they expire.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [refreshToken]
+              properties:
+                refreshToken:
+                  type: string
+                  description: The current refresh token.
+      responses:
+        '204':
+          description: Signed out.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+            Referrer-Policy:
+              $ref: '#/components/headers/ReferrerPolicy'
+        '400':
+          description: INVALID_REQUEST.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+            Referrer-Policy:
+              $ref: '#/components/headers/ReferrerPolicy'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: SESSION_EXPIRED. The refresh token is not valid.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+            Referrer-Policy:
+              $ref: '#/components/headers/ReferrerPolicy'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: LOGOUT_UNAVAILABLE. Try again later.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+            Referrer-Policy:
+              $ref: '#/components/headers/ReferrerPolicy'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /health:
     get:
       tags: [Health]
@@ -517,6 +798,19 @@ components:
         type: string
         enum: ['true']
   schemas:
+    CLISession:
+      type: object
+      required: [accessToken, refreshToken, expiresIn]
+      properties:
+        accessToken:
+          type: string
+          description: The encrypted access token for the Keysy API.
+        refreshToken:
+          type: string
+          description: The encrypted refresh token. It works once.
+        expiresIn:
+          type: integer
+          description: Seconds until the access token expires.
     Error:
       type: object
       required: [error]
