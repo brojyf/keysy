@@ -12,7 +12,8 @@ The browser visits only Keysy and Google.
 The service serves the dashboard and the CLI, and is planned to serve the browser
 extension. `openapi/auth.yaml`
 documents the HTTP API; keep it in sync when routes, status codes, or error
-codes change. `README.md` covers cookies, configuration, and local setup.
+codes change. It leaves out `GET /v0/auth/cli/assets/*`, because these are static
+files. `README.md` covers cookies, configuration, and local setup.
 
 ## Commands
 
@@ -71,6 +72,9 @@ services.
     sign-in ends, so `GET /v0/auth/cli/done` shows the real result.
     `assets/tokens.css` is a copy of `design/tokens/tokens.css`, because the
     Docker build has only `auth/`. Run `go generate ./...` after the tokens change.
+    `assets/page.css` and `assets/sign-in-dots.png` follow `button.css`,
+    `sign-in.css`, and `sign-in-dots.png` in `dashboard/src/components/`. No test
+    compares them, so update them together.
   - `POST /v0/auth/cli/logout` takes the refresh token and refreshes first, so an
     expired access token cannot leave the session active.
   - Credentialed CORS is allowed only for logout and refresh, and only from the

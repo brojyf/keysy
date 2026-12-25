@@ -128,7 +128,8 @@ air
 ```
 
 Air reads `.air.toml` and `.env.local`. It rebuilds and restarts the service on
-port 8080 when Go source files, `go.mod`, `go.sum`, or `.env.local` change.
+port 8080 when Go, HTML, CSS, or JavaScript files, `go.mod`, `go.sum`, or
+`.env.local` change.
 Test-only Go files are excluded. Air does not overwrite variables exported before
 it starts. Build failures stop the old binary instead of serving stale code.
 Generated binaries and build errors stay in the ignored `tmp/` directory.
