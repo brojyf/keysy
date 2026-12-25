@@ -38,6 +38,7 @@ func TestNewRegistersEveryRoute(t *testing.T) {
 		"GET /v0/orgs/:orgId/members",
 		"GET /v0/orgs/:orgId/secrets",
 		"GET /v0/orgs/:orgId/secrets/value",
+		"GET /v0/orgs/:orgId/secrets/values",
 		"PATCH /v0/me",
 		"PATCH /v0/orgs/:orgId",
 		"PATCH /v0/orgs/:orgId/invitations/:invitationId",
@@ -114,7 +115,7 @@ func TestCLICallsOnlyAllowedRoutes(t *testing.T) {
 		}
 	}
 	slices.Sort(allowed)
-	if want := []string{"GET /v0/me", "GET /v0/orgs"}; !slices.Equal(allowed, want) {
+	if want := []string{"GET /v0/me", "GET /v0/orgs", "GET /v0/orgs/:orgId/secrets", "GET /v0/orgs/:orgId/secrets/values"}; !slices.Equal(allowed, want) {
 		t.Fatalf("routes open to the CLI = %v, want %v", allowed, want)
 	}
 }

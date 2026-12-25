@@ -106,7 +106,7 @@ func TestDetailsMapping(t *testing.T) {
 	for _, tc := range []struct {
 		action string
 		want   string
-	}{{"member_joined", `{"role":"developer"}`}, {"member_left", `{"accountDeleted":false,"role":"developer"}`}, {"member_removed", `{"role":"developer"}`}, {"member_role_changed", `{"role":"developer"}`}, {"owner_transferred", `{}`},
+	}{{"member_joined", `{"role":"developer"}`}, {"member_left", `{"accountDeleted":false,"role":"developer"}`}, {"member_removed", `{"role":"developer"}`}, {"member_role_changed", `{"role":"developer"}`}, {"owner_transferred", `{}`}, {"secrets_read", `{}`},
 		{"secrets_updated", `{"added":["A"],"changed":["B"],"deleted":["E"],"renamed":[{"from":"C","to":"D"}]}`}, {"unknown", `{}`}} {
 		b, _ := json.Marshal(mapDetails(tc.action, raw))
 		if string(b) != tc.want {
