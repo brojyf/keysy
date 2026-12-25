@@ -22,6 +22,7 @@ func TestExecute(t *testing.T) {
 		{"help", []string{"--help"}, 0, "Use Keysy secrets from the terminal", ""},
 		{"version", []string{"--version"}, 0, "keysy version dev\n", ""},
 		{"unknown command", []string{"nope"}, 2, "", "Error: unknown command \"nope\" for \"keysy\"\nRun `keysy --help` for usage.\n"},
+		{"extra completion argument", []string{"completion", "bash", "x"}, 2, "", "Error: unknown command \"x\" for \"keysy completion bash\"\nRun `keysy completion bash --help` for usage.\n"},
 		{"unknown flag", []string{"--nope"}, 2, "", "Error: unknown flag: --nope\nRun `keysy --help` for usage.\n"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
