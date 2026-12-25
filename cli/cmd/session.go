@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -26,7 +27,7 @@ func originFromEnv(name, fallback string) (string, error) {
 	return origin, nil
 }
 
-func newClient() (api.Client, credential.Store, error) {
+func newClient(stderr io.Writer) (api.Client, credential.Store, error) {
 	origin, err := originFromEnv("KEYSY_API_URL", "https://api.keysy.net")
 	if err != nil {
 		return api.Client{}, credential.Store{}, err
@@ -39,11 +40,11 @@ func newClient() (api.Client, credential.Store, error) {
 	if err != nil {
 		return api.Client{}, credential.Store{}, err
 	}
-	return api.Client{Origin: origin, AuthOrigin: auth, UserAgent: "keysy-cli/" + version + " (" + runtime.GOOS + ")"}, credential.Store{Path: path}, nil
+	return api.Client{Origin: origin, AuthOrigin: auth, UserAgent: "keysy-cli/" + version + " (" + runtime.GOOS + ")"}, credential.Store{Path: path, Stderr: stderr}, nil
 }
 
-func signedInClient(ctx context.Context) (api.Client, error) {
-	client, store, err := newClient()
+func signedInClient(ctx context.Context, stderr io.Writer) (api.Client, error) {
+	client, store, err := newClient(stderr)
 	if err != nil {
 		return client, err
 	}
@@ -81,12 +82,16 @@ func loadSession(store credential.Store, origin string) (savedSession, error) {
 	return saved, err
 }
 
-func saveSession(store credential.Store, origin string, s api.Session) (inFile bool, err error) {
+func saveSession(store credential.Store, origin string, s api.Session) error {
 	content, err := json.Marshal(savedSession{s.AccessToken, s.RefreshToken, time.Now().Add(time.Duration(s.ExpiresIn) * time.Second)})
 	if err != nil {
-		return false, err
+		return err
 	}
-	return store.Save(origin, string(content))
+	systemStoreErr, err := store.Save(origin, string(content))
+	if systemStoreErr != nil {
+		fmt.Fprintf(store.Stderr, "Warning: the system credential store did not save the sign-in: %v\nThe sign-in is in %s as plain text.\n", systemStoreErr, store.Path)
+	}
+	return err
 }
 
 func lockSession(ctx context.Context, store credential.Store) (unlock func(), err error) {
@@ -114,6 +119,5 @@ func currentToken(ctx context.Context, client api.Client, store credential.Store
 	if err != nil {
 		return "", err
 	}
-	_, err = saveSession(store, client.Origin, session)
-	return session.AccessToken, err
+	return session.AccessToken, saveSession(store, client.Origin, session)
 }

@@ -6,7 +6,9 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/zalando/go-keyring"
 )
@@ -22,14 +24,14 @@ func newStore(t *testing.T) Store {
 	t.Helper()
 	keyring.MockInit()
 	t.Cleanup(keyring.MockRestore)
-	return Store{Path: filepath.Join(t.TempDir(), "keysy", "credentials.json")}
+	return Store{Path: filepath.Join(t.TempDir(), "keysy", "credentials.json"), Stderr: t.Output()}
 }
 
 func save(t *testing.T, s Store, apiURL, token string, wantInFile bool) {
 	t.Helper()
-	inFile, err := s.Save(apiURL, token)
-	if err != nil || inFile != wantInFile {
-		t.Fatalf("Save = %v, %v; want %v, nil", inFile, err, wantInFile)
+	systemStoreErr, err := s.Save(apiURL, token)
+	if err != nil || (systemStoreErr != nil) != wantInFile {
+		t.Fatalf("Save = %v, %v; want in file %v", systemStoreErr, err, wantInFile)
 	}
 }
 
@@ -75,7 +77,7 @@ func TestStore(t *testing.T) {
 				wantNoFile(t, s)
 			}
 			for _, apiURL := range []string{production, local} {
-				if err := s.Delete(apiURL); err != nil {
+				if _, err := s.Delete(apiURL); err != nil {
 					t.Fatal(err)
 				}
 				wantNotSignedIn(t, s, apiURL)
@@ -107,6 +109,35 @@ func TestFileIsPrivate(t *testing.T) {
 	}
 }
 
+func TestSaveWhileOtherCommandsRead(t *testing.T) {
+	s := newStore(t)
+	keyring.MockInitWithError(errNoKeyring)
+	save(t, s, production, "token", true)
+	stop := make(chan struct{})
+	var readers sync.WaitGroup
+	defer func() {
+		close(stop)
+		readers.Wait()
+	}()
+	for range 4 {
+		readers.Go(func() {
+			for {
+				select {
+				case <-stop:
+					return
+				case <-time.After(time.Millisecond):
+				}
+				if token, err := s.Load(production); err != nil || token != "token" {
+					t.Errorf("Load = %q, %v", token, err)
+				}
+			}
+		})
+	}
+	for range 100 {
+		save(t, s, production, "token", true)
+	}
+}
+
 func TestSystemStoreReplacesFile(t *testing.T) {
 	s := newStore(t)
 	keyring.MockInitWithError(errNoKeyring)
@@ -115,6 +146,23 @@ func TestSystemStoreReplacesFile(t *testing.T) {
 	save(t, s, production, "from system store", false)
 	wantNoFile(t, s)
 	wantToken(t, s, production, "from system store")
+}
+
+func TestSystemStoreGivesNoAnswer(t *testing.T) {
+	s := newStore(t)
+	keyring.MockInitWithError(ErrNoAnswer)
+	if _, err := s.Load(production); !errors.Is(err, ErrNoAnswer) || errors.Is(err, ErrNotSignedIn) {
+		t.Fatalf("Load error = %v, want only ErrNoAnswer", err)
+	}
+	keyring.MockInit()
+	s.NoAnswer = true
+	if systemStoreErr, err := s.Save(production, "token"); err != nil || !errors.Is(systemStoreErr, ErrNoAnswer) {
+		t.Fatalf("Save = %v, %v; want ErrNoAnswer, nil", systemStoreErr, err)
+	}
+	if _, err := keyring.Get(service, production); !errors.Is(err, keyring.ErrNotFound) {
+		t.Fatalf("Get = %v, want no token in the system store", err)
+	}
+	wantToken(t, s, production, "token")
 }
 
 func TestDamagedFile(t *testing.T) {
@@ -134,7 +182,11 @@ func TestDamagedFile(t *testing.T) {
 func TestDeleteReportsSystemStoreFailure(t *testing.T) {
 	s := newStore(t)
 	keyring.MockInitWithError(errNoKeyring)
-	if err := s.Delete(production); !errors.Is(err, errNoKeyring) {
+	if _, err := s.Delete(production); !errors.Is(err, errNoKeyring) {
 		t.Fatalf("Delete error = %v, want the system store error", err)
+	}
+	save(t, s, production, "token", true)
+	if systemStoreErr, err := s.Delete(production); err != nil || !errors.Is(systemStoreErr, errNoKeyring) {
+		t.Fatalf("Delete = %v, %v; want the system store error, nil", systemStoreErr, err)
 	}
 }

@@ -175,7 +175,7 @@ func TestLoginEndsTheOldSession(t *testing.T) {
 func TestLoginWarnsAboutPlainTextToken(t *testing.T) {
 	newFakeKeysy(t)
 	keyring.MockInitWithError(errors.New("no system credential store"))
-	expect(t, "login", exitOK, "Signed in as sam@acme.dev\n", "Warning: the system credential store is not available.")
+	expect(t, "login", exitOK, "Signed in as sam@acme.dev\n", "Warning: the system credential store did not save the sign-in: no system credential store\nThe sign-in is in ")
 	expect(t, "whoami", exitOK, "sam@acme.dev\n", "")
 }
 
