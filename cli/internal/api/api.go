@@ -16,13 +16,6 @@ import (
 
 const maxResponseBytes = 1 << 20
 
-type Error struct {
-	Status  int
-	Message string
-}
-
-func (e *Error) Error() string { return e.Message }
-
 func ParseOrigin(value string) (string, error) {
 	u, err := url.Parse(value)
 	if err != nil || u.Host == "" || u.User != nil || (u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.Fragment != "" ||
@@ -129,7 +122,7 @@ func responseError(status int, content []byte) error {
 		Error struct{ Message string }
 	}
 	if json.Unmarshal(content, &body) != nil || body.Error.Message == "" {
-		return &Error{Status: status, Message: fmt.Sprintf("the Keysy API returned HTTP %d", status)}
+		return fmt.Errorf("the Keysy API returned HTTP %d", status)
 	}
-	return &Error{Status: status, Message: body.Error.Message}
+	return errors.New(body.Error.Message)
 }
