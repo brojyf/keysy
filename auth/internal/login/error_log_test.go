@@ -17,6 +17,10 @@ func TestUpstreamFailuresLogTheirCause(t *testing.T) {
 		cookie, authorization := f.start(t)
 		return f.callback(cookie, url.Values{"code": {"google-code"}, "state": {authorization.Get("state")}})
 	}
+	googleError := func(t *testing.T, f *loginFixture) *httptest.ResponseRecorder {
+		cookie, authorization := f.start(t)
+		return f.callback(cookie, url.Values{"error": {"server_error"}, "error_description": {"secret-provider-details"}, "state": {authorization.Get("state")}})
+	}
 	refresh := func(_ *testing.T, f *loginFixture) *httptest.ResponseRecorder {
 		w := httptest.NewRecorder()
 		f.router.ServeHTTP(w, refreshRequest(f, "https://app.keysy.test", "keysy-refresh"))
@@ -40,6 +44,7 @@ func TestUpstreamFailuresLogTheirCause(t *testing.T) {
 		code  int
 		want  []string
 	}{
+		{"google returns an error", func(*loginFixture) {}, googleError, 400, []string{"google sign-in failed", `"code":"server_error"`}},
 		{"google rejects the code", func(f *loginFixture) {
 			f.googleStatus, f.googleBody = 400, `{"error":"invalid_grant","error_description":"secret-provider-details"}`
 		}, callback, 400, []string{google, `"status":400`, `"code":"invalid_grant"`}},

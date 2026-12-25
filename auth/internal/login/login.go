@@ -155,7 +155,12 @@ func (h *Handler) callback(c *gin.Context) {
 		return
 	}
 	if query.Has("error") {
-		respondError(c, 400, "SIGN_IN_FAILED", "Sign-in was canceled. Start sign-in again.")
+		message := "Sign-in was canceled. Start sign-in again."
+		if query.Get("error") != "access_denied" {
+			slog.ErrorContext(c.Request.Context(), "google sign-in failed", "code", query.Get("error"))
+			message = "Google sign-in failed. Try again."
+		}
+		respondError(c, 400, "SIGN_IN_FAILED", message)
 		return
 	}
 	if tx.Challenge != "" {
