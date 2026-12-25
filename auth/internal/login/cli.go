@@ -66,11 +66,16 @@ func (h *Handler) showCLIConsent(c *gin.Context, tx transaction, googleCode stri
 		respondError(c, http.StatusInternalServerError, "INTERNAL_ERROR", "Sign-in could not be completed. Try again.")
 		return
 	}
-	callback := fmt.Sprintf("http://127.0.0.1:%d/callback?", tx.Port)
 	writeCLIPage(c, "consent", cliConsent{
-		AuthorizeURL: callback + url.Values{"state": {tx.Challenge}, "code": {h.seal(cliCodeName, string(content))}}.Encode(),
-		CancelURL:    callback + url.Values{"state": {tx.Challenge}, "error": {"access_denied"}}.Encode(),
+		AuthorizeURL: cliCallbackURL(tx, "code", h.seal(cliCodeName, string(content))),
+		CancelURL:    cliCancelURL(tx),
 	})
+}
+
+func cliCancelURL(tx transaction) string { return cliCallbackURL(tx, "error", "access_denied") }
+
+func cliCallbackURL(tx transaction, name, value string) string {
+	return fmt.Sprintf("http://127.0.0.1:%d/callback?", tx.Port) + url.Values{"state": {tx.Challenge}, name: {value}}.Encode()
 }
 
 func showCLIDone(c *gin.Context) {
@@ -97,7 +102,7 @@ func (h *Handler) exchangeCLICode(c *gin.Context) {
 		return
 	}
 	if age := h.now().Unix() - code.IssuedAt; age < 0 || age >= int64(transactionLifetime/time.Second) {
-		respondError(c, http.StatusBadRequest, "CLI_CODE_EXPIRED", "That code has expired. Run `keysy login` again.")
+		respondError(c, http.StatusBadRequest, "CLI_CODE_EXPIRED", "This sign-in has expired. Run `keysy login` again.")
 		return
 	}
 	if session, ok := h.signIn(c, code.GoogleCode, code.Verifier, code.Nonce); ok {

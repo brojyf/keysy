@@ -86,7 +86,7 @@ paths:
         - name: error
           in: query
           required: false
-          description: The Google error code. Send this or `code`, not both. The service returns `SIGN_IN_FAILED`.
+          description: The Google error code. Send this or `code`, not both. The service returns `SIGN_IN_FAILED`, or tells the CLI that the sign-in was canceled.
           schema:
             type: string
             maxLength: 4096
@@ -146,6 +146,24 @@ paths:
             text/html:
               schema:
                 type: string
+        '302':
+          description: CLI sign-in only. The user canceled on the Google page. Redirect to the CLI.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Location:
+              description: "`http://127.0.0.1:{port}/callback` with `error=access_denied`."
+              schema:
+                type: string
+                format: uri
+            Set-Cookie:
+              description: An expired `__Host-keysy-oauth` cookie.
+              schema:
+                type: string
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+            Referrer-Policy:
+              $ref: '#/components/headers/ReferrerPolicy'
         '303':
           description: Signed in. Redirect to the dashboard.
           headers:

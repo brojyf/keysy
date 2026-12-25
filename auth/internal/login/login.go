@@ -157,6 +157,10 @@ func (h *Handler) callback(c *gin.Context) {
 		respondError(c, http.StatusBadRequest, "INVALID_LOGIN_TRANSACTION", "Your sign-in session is invalid or expired. Start sign-in again.")
 		return
 	}
+	if query.Has("error") && tx.Challenge != "" {
+		c.Redirect(http.StatusFound, cliCancelURL(tx))
+		return
+	}
 	if query.Has("error") {
 		respondError(c, 400, "SIGN_IN_FAILED", "Sign-in was canceled. Start sign-in again.")
 		return

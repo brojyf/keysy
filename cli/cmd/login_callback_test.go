@@ -89,7 +89,7 @@ func TestLoginIgnoresOtherPages(t *testing.T) {
 func TestLoginStopsWhenTheUserCancels(t *testing.T) {
 	f := newFakeKeysy(t)
 	responses := f.browse(t, func(state string) url.Values { return url.Values{"state": {state}, "error": {"access_denied"}} })
-	expect(t, "login", "", exitError, "", "sign-in was canceled")
+	expect(t, "login", "", exitError, "", "Press Ctrl+C to cancel.\n\nError: sign-in was canceled")
 	expectDonePage(t, responses(), "canceled")
 	expect(t, "whoami", "", exitNotSignedIn, "", "not signed in")
 }

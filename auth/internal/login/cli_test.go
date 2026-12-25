@@ -118,6 +118,20 @@ func TestCLICallbackLinksGoOnlyToThisDevice(t *testing.T) {
 	}
 }
 
+func TestCancelOnTheGooglePageStopsTheCLI(t *testing.T) {
+	f := newFixture(t)
+	start := f.get("/v0/auth/cli?challenge=" + cliChallenge() + "&port=51234")
+	location, err := url.Parse(start.Header().Get("Location"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := f.callback(start.Result().Cookies()[0], url.Values{"state": {location.Query().Get("state")}, "error": {"access_denied"}})
+	want := "http://127.0.0.1:51234/callback?" + url.Values{"state": {cliChallenge()}, "error": {"access_denied"}}.Encode()
+	if w.Code != http.StatusFound || w.Header().Get("Location") != want {
+		t.Errorf("cancel = %d %q, want a redirect to %q", w.Code, w.Header().Get("Location"), want)
+	}
+}
+
 func (f *loginFixture) get(path string) *httptest.ResponseRecorder {
 	w := httptest.NewRecorder()
 	f.router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "https://auth.keysy.test"+path, nil))
@@ -192,7 +206,7 @@ func TestWrongCLICodeDoesNotUseUpTheGoogleCode(t *testing.T) {
 		}
 	}
 	f.handler.now = func() time.Time { return time.Now().Add(transactionLifetime) }
-	if w := f.postCLI("token", map[string]string{"code": code, "codeVerifier": cliVerifier}); !strings.Contains(w.Body.String(), "CLI_CODE_EXPIRED") || f.googleCalls != 0 {
+	if w := f.postCLI("token", map[string]string{"code": code, "codeVerifier": cliVerifier}); !strings.Contains(w.Body.String(), "CLI_CODE_EXPIRED") || !strings.Contains(w.Body.String(), "This sign-in has expired.") || f.googleCalls != 0 {
 		t.Errorf("expired code = %d %s", w.Code, w.Body)
 	}
 }

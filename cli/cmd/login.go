@@ -71,7 +71,7 @@ func openSignInPage(client api.Client, verifier string, stderr io.Writer) (resul
 		return nil, nil, fmt.Errorf("could not wait for the browser: %w", err)
 	}
 	page := fmt.Sprintf("%s/v0/auth/cli?challenge=%s&port=%d", client.AuthOrigin, challenge, port)
-	fmt.Fprintf(stderr, "Sign in on the page in your browser. If no page opened, open this one on this computer:\n\n  %s\n\n", page)
+	fmt.Fprintf(stderr, "Sign in on the page in your browser. If no page opened, open this one on this computer:\n\n  %s\n\nPress Ctrl+C to cancel.\n\n", page)
 	_ = openBrowser(page)
 	return results, finish, nil
 }
