@@ -12,7 +12,7 @@ func newWhoamiCommand() *cobra.Command {
 		Short: "Show the signed-in account",
 		Args:  usageArgs(cobra.NoArgs),
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			client, err := signedInClient(cmd.Context())
+			client, err := signedInClient(cmd.Context(), cmd.ErrOrStderr())
 			if err != nil {
 				return err
 			}

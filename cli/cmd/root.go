@@ -23,6 +23,13 @@ func newRootCommand() *cobra.Command {
 		return usageError{err, cmd.CommandPath()}
 	})
 	root.AddCommand(newLoginCommand(), newLogoutCommand(), newWhoamiCommand())
+	root.InitDefaultCompletionCmd()
+	completion, _, _ := root.Find([]string{"completion"})
+	completion.Args = usageArgs(completion.Args)
+	completion.RunE = root.RunE
+	for _, shell := range completion.Commands() {
+		shell.Args = usageArgs(shell.Args)
+	}
 	return root
 }
 
