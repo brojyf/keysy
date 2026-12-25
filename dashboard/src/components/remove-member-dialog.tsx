@@ -5,7 +5,6 @@ import { useCurrentUser } from './current-user'
 import Button from './button'
 import Dialog from './dialog'
 
-// Figma People · Members › Remove member and Remove member · Deleting member.
 export default function RemoveMemberDialog({ ref, member }: { ref: Ref<HTMLDialogElement>; member: Member | undefined }) {
   const { user, organization, onSignedOut } = useCurrentUser()
   const removeMember = useRemoveMember(user.id, organization?.id ?? '', onSignedOut)

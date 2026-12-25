@@ -37,13 +37,15 @@ Each item contains id, email, role, and status. Seven days after started_at, sta
 The order is not specified. No invitations returns an empty array. Missing and deleted orgs,
 non-members, and callers with soft-deleted profiles return 404.
 Accepting an invitation writes a `member_joined` audit event in the same transaction when it creates a membership.
+It locks the caller's profile FOR SHARE, the org row FOR KEY SHARE, and the invitation FOR UPDATE, then inserts the member.
 `DELETE /v0/orgs/{orgId}` lets an owner permanently delete an org. The delete cascades to memberships and audit events.
 User accounts and profiles remain. Missing, deleted, and non-owner targets return 404.
+Lock the profile first, then the org row, then invitation or member rows. Invitation acceptance follows this order; org deletion locks the org row FOR UPDATE before cascading to invitations and members; `public.purge_deleted_accounts()` locks profiles FOR UPDATE and org rows FOR KEY SHARE in ID order before deleting members. Locking an invitation or member row before the org row can deadlock with org deletion.
 `PATCH /v0/orgs/{orgId}/secrets` saves one folder: `{"folder", "changes": [{"key", "newKey"?, "value"?, "delete"?}]}`, at most 1000 changes and 1 MiB.
 Only owners and admins can save; developers get 403 SECRETS_FORBIDDEN until services exist. One transaction locks the org row FOR NO KEY UPDATE,
 which serializes saves per org without blocking member changes (FOR KEY SHARE), then the caller's member row FOR KEY SHARE. It applies deletes,
 then renames, then values. A secret keeps its ID across renames and value changes. Each value gets a new DEK (AES-256-GCM, AAD = `org_id/secret_id`),
-and one `POST /v0/wrap` call to kms wraps all DEKs inside the transaction. A rename alone does not call kms. Never log values, DEKs, or wrapped DEKs.
+and one `POST /v0/wrap` call to kms wraps all DEKs inside the transaction. `MaxChanges` must not exceed `MaxItems` in `kms/internal/deks`, because one save sends one wrap request. A rename alone does not call kms. Never log values, DEKs, or wrapped DEKs.
 A save that changes something writes one `secrets_updated` audit event with the folder and the `added`, `changed`, `renamed`, and `deleted` key names, never values.
 `GET /v0/orgs/{orgId}/secrets/value` returns one plaintext value to owners and admins using the folder and key query parameters.
 One SELECT reads the caller role and secret row without a transaction or locks. One `POST /v0/unwrap` item uses AAD `org_id/secret_id`.

@@ -14,8 +14,6 @@ const pages = new Map(
 );
 
 describe("built landing site", () => {
-  // The landing page is hidden in src/pages/_landing.astro until launch.
-  // Restore the skipped landing tests and the footer product links with it.
   test.skip("loads first-screen images eagerly and defers later image decoding and requests", () => {
     const { document } = pages.get("/")!;
     for (const image of document.querySelectorAll<HTMLImageElement>(
@@ -129,7 +127,6 @@ describe("built landing site", () => {
       const terminal = document.querySelector(selector)!;
       const bar = terminal.querySelector<HTMLElement>(".terminal-bar")!;
       expect(bar.querySelectorAll<HTMLElement>(".terminal-lights img")).toHaveLength(3);
-      // Like the Figma terminals: a macOS Terminal title with a folder icon.
       expect(bar.querySelector<HTMLElement>(".terminal-title img")).not.toBeNull();
       expect(bar.textContent).toBe(`${folder} — -zsh — 80×24`);
       const lines = terminal.querySelector("pre")!.textContent!.split("\n");

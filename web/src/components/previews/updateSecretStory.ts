@@ -35,7 +35,6 @@ async function press(run: PreviewPlayback, element: HTMLElement) {
   run.animate(element, { scale: 1 }, spring(0.3));
 }
 
-// The panel, paste, expiry picker, and save sequence follow update-secret-motion.html.
 export async function playUpdateStory(run: PreviewPlayback, root: HTMLElement) {
   resetDashboard(root);
   const panel = query(root, ".product-panel");

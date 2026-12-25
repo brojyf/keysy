@@ -1,5 +1,3 @@
--- Run as a superuser against a disposable database after applying migrations.
--- All fixtures and assertions are rolled back.
 begin;
 
 do $$
@@ -66,7 +64,6 @@ begin
 end;
 $$;
 
--- RLS must deny direct reads even when API roles have table privileges.
 grant select on public.outbox to anon, authenticated;
 
 set local role anon;

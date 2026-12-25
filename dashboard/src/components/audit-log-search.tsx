@@ -2,7 +2,6 @@ import { Search, X } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { isValidSearchText, maxQueryLength, parseFilter, searchSuggestions, type AuditFilter, type SearchSuggestion } from '../lib/audit-log-search'
 
-// Free text searches after typing pauses this long (Algolia recommends 200 ms; DataTables waits 400 ms for server-side search).
 export const SEARCH_DEBOUNCE_MS = 300
 const listboxID = 'audit-log-suggestions'
 
@@ -12,7 +11,6 @@ type AuditLogSearchProps = {
   onSearch: (filters: AuditFilter[], q: string) => void
 }
 
-// Figma Audit log › Search focus, Typing time:, and Query views. Prefixed text becomes a chip on Enter or a picked suggestion.
 export default function AuditLogSearch({ filters, q, onSearch }: AuditLogSearchProps) {
   const input = useRef<HTMLInputElement>(null)
   const debounce = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -20,7 +18,6 @@ export default function AuditLogSearch({ filters, q, onSearch }: AuditLogSearchP
   const [invalid, setInvalid] = useState(false)
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(-1)
-  // The date range suggestion starts this month and ends today.
   const [today] = useState(() => new Date())
   const suggestions = open ? searchSuggestions(text, today) : []
   const valueColumn = suggestions.some(({ kind }) => kind !== 'key')
@@ -32,7 +29,6 @@ export default function AuditLogSearch({ filters, q, onSearch }: AuditLogSearchP
     onSearch(nextFilters, nextQ)
   }
 
-  // The free text that the input would search. Prefixed text waits for Enter, so a half-typed chip never searches.
   function typedQ(value: string) {
     const freeText = value.trim()
     return parseFilter(value, new Date()) === null && (freeText === '' || isValidSearchText(freeText, maxQueryLength)) ? freeText : q
@@ -40,7 +36,6 @@ export default function AuditLogSearch({ filters, q, onSearch }: AuditLogSearchP
 
   function changeText(value: string) {
     setText(value)
-    // Too-long free text shows Invalid at once; prefixed text is checked on Enter.
     const freeText = value.trim()
     setInvalid(parseFilter(value, new Date()) === null && freeText !== '' && !isValidSearchText(freeText, maxQueryLength))
     setActive(-1)
@@ -151,7 +146,6 @@ export default function AuditLogSearch({ filters, q, onSearch }: AuditLogSearchP
               id={`${listboxID}-${index}`}
               role="option"
               aria-selected={index === active}
-              // Keep focus in the input while picking with the pointer.
               onMouseDown={(event) => event.preventDefault()}
               onMouseEnter={() => setActive(index)}
               onClick={() => choose(suggestion)}

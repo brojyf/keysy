@@ -14,7 +14,6 @@ function EnvironmentToggle() {
   )
 }
 
-// Dashboard mockup: sidebar, secrets table, and an optional side panel.
 export function ProductWindow({
   aside,
   highlightedPaths = [],

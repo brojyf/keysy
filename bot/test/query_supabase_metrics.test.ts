@@ -20,13 +20,11 @@ const connections = `sum(connection_stats_connection_count${selector})`;
 const clientsWaiting = `sum(pgbouncer_pools_client_waiting_connections${selector})`;
 const metricsTimeSeconds = 1795817780;
 const timeQuery = `last_over_time(node_time_seconds${selector}[1h])`;
-// CPU needs every cpu and mode series. The other metrics need any series, because users and pools come and go.
 const samples = (metric: string, window = "1h") =>
   `${metric === "node_cpu_seconds_total" ? "min" : "max"}(count_over_time(${metric}${selector}[${window}]))`;
 const peakMetrics = ["node_cpu_seconds_total", "node_memory_MemAvailable_bytes", "node_memory_MemTotal_bytes", "connection_stats_connection_count", "pgbouncer_pools_client_waiting_connections"];
 const allPeakSamples = (count: number, window = "1h") => peakMetrics.map((metric): [string, ReturnType<typeof sample>[]] => [samples(metric, window), [sample(count)]]);
 
-// Run every test 60 seconds after the node time, so the metrics are fresh.
 beforeEach(() => setSystemTime(new Date((metricsTimeSeconds + 60) * 1000)));
 
 afterEach(() => {

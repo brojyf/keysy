@@ -4,10 +4,8 @@ import { z } from "zod";
 const graphqlUrl = "https://api.cloudflare.com/client/v4/graphql";
 
 const unitMs: Record<string, number> = { m: 60_000, h: 3_600_000, d: 86_400_000 };
-// No dataset accepts a longer query window, so a longer since can only fail.
 const maxSinceMs = 93 * unitMs.d!;
 const sinceToMs = (since: string) => Number(since.slice(0, -1)) * unitMs[since.slice(-1)]!;
-// RFC3339 UTC without milliseconds, such as 2026-11-27T10:00:00Z.
 const toRfc3339 = (time: Date) => time.toISOString().replace(/\.\d{3}Z$/, "Z");
 
 type GraphqlResponse = { data?: unknown; errors?: { message: string }[] | null };
@@ -78,7 +76,6 @@ On an error, read the message, fix the GraphQL, and call the tool again. A time 
       signal: ctx.abortSignal,
     });
     const body = (await response.json().catch(() => null)) as GraphqlResponse | null;
-    // GraphQL reports query errors with HTTP 200, so read the errors before the status.
     if (body?.errors?.length) throw new Error(body.errors.map((error) => error.message).join("; "));
     if (!response.ok) throw new Error(`Cloudflare GraphQL returned HTTP ${response.status}`);
     if (!body?.data) throw new Error("Cloudflare GraphQL returned no data");

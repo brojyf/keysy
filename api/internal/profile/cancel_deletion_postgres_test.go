@@ -64,7 +64,6 @@ func TestCancelDeletionPostgres(t *testing.T) {
 	if !reflect.DeepEqual(payload, wantPayload) {
 		t.Fatalf("cancelled payload=%v", payload)
 	}
-	// A second cancel must not write the row, so a later cancellation event fires once.
 	var xminBefore, xminAfter string
 	if err := db.Raw("SELECT xmin::text FROM public.profiles WHERE id = ?", user).Scan(&xminBefore).Error; err != nil {
 		t.Fatal(err)
@@ -87,7 +86,6 @@ func TestCancelDeletionPostgres(t *testing.T) {
 	if err := db.Raw("SELECT deleted_at FROM public.profiles WHERE id = ?", other).Scan(&otherDeletedAt).Error; err != nil || !otherDeletedAt.Equal(time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)) {
 		t.Fatalf("other deleted_at=%v err=%v", otherDeletedAt, err)
 	}
-	// A purged account has no profile row; cancelling must not report success.
 	if err := deletion.CancelDeletion(ctx, "10000000-0000-0000-0000-000000000009"); !errors.Is(err, gorm.ErrRecordNotFound) {
 		t.Fatalf("cancel purged profile: %v", err)
 	}

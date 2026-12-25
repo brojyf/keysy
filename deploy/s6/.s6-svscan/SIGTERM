@@ -1,12 +1,8 @@
 #!/bin/sh
-# s6-svscan runs this on SIGTERM, in the scan directory, instead of stopping all services at once.
-# api calls kms, so kms stops only after api has finished its in-flight requests.
-# api, auth, notify, and kms send buffered telemetry after they stop, so the collector stops last.
 start=$(date +%s)
 for service in nginx api auth notify; do s6-svc -d "$service"; done
 s6-svwait -d -t 10000 api
 s6-svc -d kms
-# 10 s in all is their own shutdown limit and leaves the collector 5 s of Fly's 15 s. -t 0 would wait forever.
 left=$((10000 - ($(date +%s) - start) * 1000))
 [ "$left" -gt 0 ] || left=1
 s6-svwait -d -t "$left" api auth notify kms

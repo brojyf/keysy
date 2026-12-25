@@ -2,7 +2,6 @@
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
-/* Each card shares the row tracks, so previews line up however long the copy runs. */
 .channels article {
   display: grid;
   grid-row: span 4;
@@ -46,7 +45,6 @@
   overflow: hidden;
   font-size: 9px;
 }
-/* The web app and CLI windows match in size; every preview sits centered. */
 .web-app-preview,
 .tiny-terminal {
   height: calc(100% - 8px);
@@ -65,7 +63,6 @@
     9.5px "Geist Mono Variable",
     monospace;
 }
-/* Figma draws this window 243px wide; --u scales its measurements to the card. */
 .web-app-preview {
   --u: calc(100cqw / 243);
   display: grid;
@@ -249,7 +246,6 @@
     border-color 0.15s cubic-bezier(0.4, 0, 0.2, 1),
     box-shadow 0.15s cubic-bezier(0.4, 0, 0.2, 1);
 }
-/* Like Supabase's product cards: the border strengthens and the card lifts under the pointer. */
 @media (hover: hover) {
   .feature-card:hover {
     border-color: #c8c9cc;
@@ -469,7 +465,6 @@
   padding: 4px;
   border-radius: 4px;
 }
-/* The update notice sits before the version, so every version keeps the right edge. */
 .service-versions p b {
   margin-left: auto;
   color: var(--color-amber);
@@ -485,7 +480,6 @@
 .calendar > div {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
-  /* Day rows about as tall as the columns are wide, like the Figma calendar. */
   grid-template-rows: auto;
   grid-auto-rows: 26px;
   gap: 4px;
@@ -500,7 +494,6 @@
     9px "Geist Mono Variable",
     monospace;
 }
-/* A square box keeps the highlighted day round inside its wider grid cell. */
 .calendar .calendar-day {
   justify-self: center;
   aspect-ratio: 1;

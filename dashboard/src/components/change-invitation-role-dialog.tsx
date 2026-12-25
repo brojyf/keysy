@@ -1,4 +1,3 @@
-// Figma People · Invitations › Change invitation role: the Owner changes the role of a pending invitation.
 import { useEffect, useId, useRef, useState, type FormEvent, type RefObject } from 'react'
 import { closeDialog } from '../lib/dialog-controls'
 import { useChangeInvitationRole, type Invitation } from '../lib/invitation-queries'
@@ -7,7 +6,6 @@ import { useCurrentUser } from './current-user'
 import Dialog from './dialog'
 import InvitationRoleField from './invitation-role-field'
 
-// The parent remounts this dialog on every open, so the role starts at the invitation's role.
 export default function ChangeInvitationRoleDialog({ dialogRef, invitation }: {
   dialogRef: RefObject<HTMLDialogElement | null>
   invitation: Invitation

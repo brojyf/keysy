@@ -13,7 +13,6 @@ const moves = [
   ["STRIPE_SECRET_KEY", "production/payments/"],
   ["RESEND_API_KEY", "production/email/"],
 ];
-// Like the API's propose → verify → apply flow, nothing moves until permissions check out.
 const thoughts: [string, OrbState][] = [
   ["Finding affected policies…", "searching"],
   ["Verifying permissions…", "solving"],
@@ -69,7 +68,6 @@ async function movePrefix(
   );
 }
 
-// Spring flow (A) from design/web/motion/hero-motion.html.
 export async function playHeroStory(
   run: PreviewPlayback,
   root: HTMLElement,
@@ -102,8 +100,6 @@ export async function playHeroStory(
   }
   composer.classList.remove("typing");
   await run.wait(200);
-  // Sending: the bubble rises from below while the typed text fades out. The
-  // placeholder is back before the bubble lands, so nothing pops in afterwards.
   bubble.style.opacity = "0";
   bubble.hidden = false;
   await Promise.all([
@@ -153,8 +149,6 @@ export async function playHeroStory(
   checks.forEach((check) => {
     check.style.opacity = "0";
   });
-  // Stream the reply: a new character starts every 25ms and takes 500ms to clear,
-  // so about 20 fade at once and the sentence washes in rather than ticks.
   const characters = [...(text.textContent ?? "")].map((character) => {
     const span = text.ownerDocument.createElement("span");
     span.textContent = character;

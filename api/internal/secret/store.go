@@ -30,17 +30,12 @@ var (
 	ErrKMSUnavailable    = errors.New("kms unavailable")
 )
 
-// Folder is a folder that holds at least one secret, with its keys in order.
 type Folder struct {
 	Folder string   `json:"folder"`
 	Keys   []string `json:"keys"`
 }
 
-// List returns the org's folders that hold secrets, ordered by path, with their keys ordered.
-// Only the Owner and Admins can list. One statement reads the role and list from one snapshot.
 func (s Store) List(ctx context.Context, callerID, orgID string) ([]Folder, error) {
-	// One snapshot needs no transaction or lock. The inner join hides empty folders.
-	// COLLATE "C" sorts by bytes, so the order does not depend on the database locale.
 	var rows []struct {
 		Role      string
 		Path, Key *string
@@ -81,11 +76,6 @@ type row struct {
 	Exists     bool
 }
 
-// Save applies one folder's changes in one transaction: deletes, then renames, then values.
-// Only the Owner and Admins can save; Developers get access through services later.
-// The org row lock (FOR NO KEY UPDATE) serializes saves per org, so the folder rule checks see every
-// committed save. It does not block member changes, which take FOR KEY SHARE on the same row.
-// kms wraps the DEKs inside the transaction, because an existing secret keeps its ID and its AAD needs that ID.
 func (s Store) Save(ctx context.Context, requestID, callerID, orgID string, request SaveRequest) error {
 	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var orgs []int
@@ -95,7 +85,6 @@ func (s Store) Save(ctx context.Context, requestID, callerID, orgID string, requ
 		if len(orgs) == 0 {
 			return ErrOrgNotFound
 		}
-		// FOR KEY SHARE makes a member removal wait for this save, or this save see the removal.
 		var callers []struct{ Role, Email string }
 		if err := tx.Raw(`SELECT members.role, profiles.email FROM public.members AS members
 			JOIN public.profiles AS profiles ON profiles.id = members.user_id AND profiles.deleted_at IS NULL
@@ -220,7 +209,6 @@ func (s Store) Save(ctx context.Context, requestID, callerID, orgID string, requ
 				return err
 			}
 		}
-		// The org lock serializes saves, so no other save can create this folder now.
 		if creates && len(folderIDs) == 0 {
 			folderIDs = make([]string, 1)
 			if err := tx.Raw("INSERT INTO public.folders (org_id, path) VALUES (?, ?) RETURNING id", orgID, request.Folder).Scan(&folderIDs[0]).Error; err != nil {
@@ -241,8 +229,6 @@ func (s Store) Save(ctx context.Context, requestID, callerID, orgID string, requ
 	})
 }
 
-// checkFolderRule enforces that a folder holds secrets or subfolders, not both.
-// Empty folders are hidden, so only folders that hold secrets count.
 func checkFolderRule(tx *gorm.DB, orgID, folder string) error {
 	var children []int
 	if err := tx.Raw(`SELECT 1 FROM public.folders AS folders JOIN public.secrets AS secrets ON secrets.folder_id = folders.id

@@ -43,10 +43,8 @@ func (s Store) UpdateAgentAutoApply(ctx context.Context, userID string, enabled 
 	return nil
 }
 
-// OwnedOrg is an org the user owns.
 type OwnedOrg struct{ ID, Name string }
 
-// OrgOwnerError blocks account deletion and lists the orgs to hand over first.
 type OrgOwnerError struct{ Orgs []OwnedOrg }
 
 func (*OrgOwnerError) Error() string { return "user owns an organization" }
@@ -85,7 +83,6 @@ func (s Store) ScheduleDeletion(ctx context.Context, userID string) error {
 		if len(owned) > 0 {
 			return &OrgOwnerError{Orgs: owned}
 		}
-		// Only the first scheduling queues the email, so a repeated request sends none.
 		if err := tx.Exec(scheduleDeletionSQL, userID).Error; err != nil {
 			return err
 		}
@@ -93,7 +90,6 @@ func (s Store) ScheduleDeletion(ctx context.Context, userID string) error {
 	})
 }
 
-// One outbox row per cleared profile, so RowsAffected still counts cancelled deletions.
 const cancelDeletionSQL = `WITH cancelled AS (
 	UPDATE public.profiles SET deleted_at = NULL WHERE id = ? AND deleted_at IS NOT NULL
 	RETURNING email, display_name
@@ -110,7 +106,6 @@ FROM cancelled`
 
 func (s Store) CancelDeletion(ctx context.Context, userID string) error {
 	db := s.DB.WithContext(ctx)
-	// Only a pending deletion is written, so the email is queued once per cancellation.
 	result := db.Exec(cancelDeletionSQL, userID)
 	if result.Error != nil {
 		return result.Error
@@ -118,7 +113,6 @@ func (s Store) CancelDeletion(ctx context.Context, userID string) error {
 	if result.RowsAffected == 1 {
 		return nil
 	}
-	// 0 rows: the account is already active, or it was purged.
 	var exists bool
 	if err := db.Raw("SELECT EXISTS (SELECT 1 FROM public.profiles WHERE id = ?)", userID).Scan(&exists).Error; err != nil {
 		return err

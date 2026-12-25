@@ -31,7 +31,6 @@ function SessionsPage() {
 
   function requestRevoke(session: AccountSession) {
     document.getElementById(`session-menu-${session.id}`)?.hidePopover()
-    // Render the dialog for this target before opening it.
     flushSync(() => setRevoking(session))
     if (dialog.current) openDialog(dialog.current)
   }

@@ -13,7 +13,6 @@ export const tokenDark = declarations('\\.dark');
 
 const rgb = (hex: string) => hex.slice(1).match(/../g)!.map((channel) => parseInt(channel, 16)).join(' ');
 
-/** Sourcey needs RGB triples and has its own --font-sans, so the wiki theme is generated instead of imported. */
 export function writeWikiTheme() {
   const [light, dark] = [tokenLight, tokenDark];
   const brand = (mode: Record<string, string>) => ['text', 'accent', 'soft', 'raised']

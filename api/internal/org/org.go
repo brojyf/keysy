@@ -21,7 +21,6 @@ type Organizations interface {
 	Rename(context.Context, string, string, string) (bool, error)
 }
 
-// readName validates the request and returns the trimmed org name. It writes the error response itself.
 func readName(c *gin.Context) (string, bool) {
 	if c.Request.URL.RawQuery != "" {
 		middleware.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "Remove the query string and try again.")

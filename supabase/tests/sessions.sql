@@ -1,8 +1,5 @@
--- Run as a superuser against a disposable database after applying migrations.
--- All fixtures and assertions are rolled back.
 begin;
 
--- refreshed_at is UTC; a non-UTC session time zone must not shift it.
 set local timezone = 'America/Vancouver';
 
 insert into auth.users (id, email) values
@@ -10,19 +7,14 @@ insert into auth.users (id, email) values
   ('10000000-0000-0000-0000-000000000002', 'other@example.com');
 
 insert into auth.sessions (id, user_id, created_at, refreshed_at, not_after, user_agent) values
-  -- Refreshed: last used at refreshed_at.
   ('30000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001',
     '2026-11-01 08:00:00+00', '2026-11-03 12:00:00', null, 'Chrome'),
-  -- Never refreshed: last used at created_at.
   ('30000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000001',
     '2026-11-02 09:00:00+00', null, now() + interval '1 day', 'Safari'),
-  -- Same last use as the first session: ordered by ID.
   ('30000000-0000-0000-0000-000000000003', '10000000-0000-0000-0000-000000000001',
     '2026-11-03 12:00:00+00', null, null, null),
-  -- Expired.
   ('30000000-0000-0000-0000-000000000004', '10000000-0000-0000-0000-000000000001',
     '2026-11-04 08:00:00+00', null, now() - interval '1 second', 'Expired'),
-  -- Another user's session.
   ('30000000-0000-0000-0000-000000000005', '10000000-0000-0000-0000-000000000002',
     '2026-11-05 08:00:00+00', null, null, 'Other');
 
@@ -84,7 +76,6 @@ begin
 end;
 $$;
 
--- Like keysy_api, a role with only EXECUTE and no auth schema access can use the functions.
 create role sessions_test_api nologin;
 grant execute on function public.list_user_sessions(uuid) to sessions_test_api;
 grant execute on function public.revoke_user_session(uuid, uuid) to sessions_test_api;
@@ -108,8 +99,6 @@ $$;
 
 reset role;
 
--- Idle cleanup. refreshed_at is UTC wall time, so the +1 hour fixtures fail
--- under this session's Vancouver time zone if it is read as local time.
 insert into auth.sessions (id, user_id, created_at, refreshed_at, not_after, user_agent) values
   ('30000000-0000-0000-0000-000000000006', '10000000-0000-0000-0000-000000000002',
     now() - interval '40 days', (now() at time zone 'UTC') - interval '30 days 1 hour', null, 'Idle refreshed'),

@@ -16,7 +16,6 @@ export default function mount(root: HTMLElement) {
     resizeDiagram = () => {};
     const url = new URL(horizontalUrl);
     if (layout === 'vertical') url.pathname = url.pathname.replace('.html', '-vertical.html');
-    // A URL override prevents Archify's independent saved/system theme taking over.
     url.searchParams.set('theme', theme());
     frame.src = url.href;
   }
@@ -85,7 +84,6 @@ export default function mount(root: HTMLElement) {
     }
     const index = viewer.getElementById('node-outline')!;
     function resize() {
-      // The horizontal chart renders below full width so it does not dominate the page.
       const scale = layout === 'horizontal' ? 0.8 : 1;
       const diagramHeight = Math.ceil(frame.clientWidth * height / width * scale);
       viewer!.documentElement.style.setProperty('--wiki-diagram-height', `${diagramHeight}px`);
@@ -98,7 +96,6 @@ export default function mount(root: HTMLElement) {
     resize();
   });
 
-  // These document-owned listeners also survive back-forward cache restoration.
   document.addEventListener('sourcey:themechange', syncTheme);
   const layoutObserver = new document.defaultView!.ResizeObserver(() => {
     selectLayout();

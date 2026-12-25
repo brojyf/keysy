@@ -2,10 +2,6 @@ package invitation
 
 import "context"
 
-// Cancel deletes a pending or expired invitation. The Owner cancels any invitation;
-// Admins cancel only Developer invitations. No email is sent.
-// The caller read takes no lock, as in ChangeRole. The role check is part of the DELETE,
-// so a concurrent role change finishes first and the check reads the current row.
 func (s Store) Cancel(ctx context.Context, callerID, orgID, invitationID string) error {
 	db := s.DB.WithContext(ctx)
 	var caller struct{ Role string }
@@ -27,7 +23,6 @@ func (s Store) Cancel(ctx context.Context, callerID, orgID, invitationID string)
 			return nil
 		}
 	}
-	// Nothing was deleted: a missing invitation returns 404 before 403 for every caller.
 	var exists bool
 	if err := db.Raw(`SELECT EXISTS (SELECT 1 FROM public.invitations WHERE id = ? AND org_id = ?)`,
 		invitationID, orgID).Scan(&exists).Error; err != nil {
