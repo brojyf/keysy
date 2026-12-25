@@ -75,7 +75,7 @@ print(os.environ.get("DISCORD_RESPONSE", '{"id":"987654321"}'))
         self.assertEqual(request["method"], "POST")
         self.assertEqual(request["url"], self.environment["WEBHOOK_URL"] + "?wait=true")
         self.assertEqual((self.path / "outputs").read_text(), "message_id=987654321\n")
-        self.assertIn("Supabase migrations: ⏳ Pending\nFly deploy: ⏳ Pending\nCloudflare deploy: ⏳ Pending", request["payload"]["content"])
+        self.assertIn("Supabase migrations: ⏳ Pending\nFly deploy: ⏳ Pending\nWeb + Wiki deploy: ⏳ Pending", request["payload"]["content"])
 
     def test_commit_details_and_mentions_are_preserved_safely(self):
         payload = self.notify()["payload"]
@@ -92,7 +92,7 @@ print(os.environ.get("DISCORD_RESPONSE", '{"id":"987654321"}'))
                 self.assertIn("CI: ❌ " + conclusion, content)
                 self.assertIn("Supabase migrations: ⏭️ Not run (CI did not pass)", content)
                 self.assertIn("Fly deploy: ⏭️ Not run (CI did not pass)", content)
-                self.assertIn("Cloudflare deploy: ⏭️ Not run (CI did not pass)", content)
+                self.assertIn("Web + Wiki deploy: ⏭️ Not run (CI did not pass)", content)
 
     def test_update_edits_same_message_for_each_deploy_result(self):
         for result, deployed, status in [
@@ -128,7 +128,7 @@ print(os.environ.get("DISCORD_RESPONSE", '{"id":"987654321"}'))
                 )
                 self.assertEqual(request["method"], "PATCH")
                 self.assertIn(
-                    "Supabase migrations: " + status + "\nFly deploy: ⏭️ Skipped\nCloudflare deploy: ✅ Succeeded",
+                    "Supabase migrations: " + status + "\nFly deploy: ⏭️ Skipped\nWeb + Wiki deploy: ✅ Succeeded",
                     request["payload"]["content"],
                 )
 
@@ -144,13 +144,17 @@ print(os.environ.get("DISCORD_RESPONSE", '{"id":"987654321"}'))
                     MESSAGE_ID="987654321", DEPLOY_RESULT="success", DEPLOYED="true",
                     CLOUDFLARE_RESULT=result, CLOUDFLARE_DEPLOYED=deployed,
                 )["payload"]["content"]
-                self.assertIn("Fly deploy: ✅ Succeeded\nCloudflare deploy: " + status, content)
+                self.assertIn("Fly deploy: ✅ Succeeded\nWeb + Wiki deploy: " + status, content)
 
     def test_dashboard_result_is_reported_separately(self):
         content = self.notify(MESSAGE_ID="987654321", DASHBOARD_RESULT="success", DASHBOARD_DEPLOYED="true")["payload"]["content"]
         self.assertIn("Dashboard deploy: ✅ Succeeded", content)
         content = self.notify(MESSAGE_ID="987654321", DASHBOARD_RESULT="skipped")["payload"]["content"]
         self.assertIn("Dashboard deploy: ⏭️ Skipped", content)
+
+    def test_bot_result_is_reported_separately(self):
+        content = self.notify(MESSAGE_ID="987654321", VERCEL_RESULT="success", VERCEL_DEPLOYED="true")["payload"]["content"]
+        self.assertIn("Bot deploy: ✅ Succeeded", content)
 
     def test_scope_lookup_failure_keeps_notification(self):
         self.executable("gh", "#!/bin/sh\nexit 1\n")
