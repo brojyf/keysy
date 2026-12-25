@@ -4,7 +4,7 @@
 - Before proposing architecture, research online how major tech companies handle similar cases and explain options, trade-offs, and your recommendation. Implement only after I finalize or approve the architecture.
 - If anything is unclear, uncertain, questionable, or disputed, stop and ask me. Never make assumptions on my behalf.
 - Use minimal code and change only what the task requires; avoid premature abstractions, unrequested features, unused configuration, and unrelated refactoring or formatting. Abstract only when code is reused. Clean up only what you introduced. Suggest simpler alternatives.
-- In source code (not config files such as workflows), omit explanatory comments, including doc comments. Keep only tool directives and bare URLs of upstream issues. Put rationale in the PR description and lasting invariants in the nearest `AGENTS.md`.
+- Never write comments in source code, including doc comments, unless they mark an upstream issue; then leave only its URL. This rule does not cover tool directives or config files such as workflows. Put rationale in the PR description and lasting invariants in the nearest `AGENTS.md`.
 - When designing, reference the design tokens in `design/tokens`. Do not add unnecessary or redundant UI elements. Every element must serve a clear, distinct purpose.
 - Separate responsibilities, use clear domain-specific names and appropriate directories, and split large files or functions when needed.
 - Define success criteria first and a verification check for each plan step; support correctness claims with tests, logs, or results.
