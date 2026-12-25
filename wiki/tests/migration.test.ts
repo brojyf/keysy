@@ -25,7 +25,6 @@ const routes = [
   ...emailTemplates.map(([alias, title]) => [`notify/templates/${alias}`, title]),
   ['kms/overview', 'Introduction'],
   ['cli/overview', 'Introduction'],
-  ['cli/endpoints', 'Endpoint overview'],
   ['dashboard/overview', 'Introduction'],
   ['dashboard/figma', 'Figma'],
   ['dashboard/components', 'Components'],
@@ -98,6 +97,11 @@ test('Notify redirects its former endpoints and email preview pages', async () =
   expect(redirects).toContain('/notify/email-preview /notify/templates/invitation 301');
 });
 
+test('the former CLI endpoints page redirects to the CLI introduction', async () => {
+  const redirects = await Bun.file(new URL('_redirects', output)).text();
+  expect(redirects).toContain('/cli/endpoints /cli/overview 301');
+});
+
 test('the former audit overview redirects to the database schema', async () => {
   const redirects = await Bun.file(new URL('_redirects', output)).text();
   expect(redirects).toContain('/audit/overview /database-schema 301');
@@ -130,7 +134,7 @@ test('only documentation pages and declared HTML assets are published', async ()
     ...routes.map(([route]) => `${route}.html`),
     'architecture/system-architecture.html', 'architecture/system-architecture-vertical.html', '404.html',
     'audit/overview/index.html',
-    'notify/endpoints/index.html', 'notify/email-preview/index.html',
+    'notify/endpoints/index.html', 'notify/email-preview/index.html', 'cli/endpoints/index.html',
     ...emailTemplates.map(([alias]) => `notify/email-templates/${alias}.html`),
   ].sort());
   for (const spec of ['api', 'auth'] as const) {
@@ -260,7 +264,7 @@ for (const [route, title] of routes) {
     expect(await matches(html, '#theme-toggle svg g')).toHaveLength(1);
     if (!['api', 'auth'].includes(route!)) {
       expect(await matches(html, '#content-area > header .h-5')).toHaveLength(1);
-      if (route !== 'kms/overview') {
+      if (!['kms/overview', 'cli/overview'].includes(route!)) {
         const [pagination] = await matches(html, '#content-area > nav');
         expect(pagination?.['aria-label']).toBe('Previous and next page');
         expect(stylesheet).toContain(`#sourcey #content-area > nav[aria-label='${pagination!['aria-label']}']`);
