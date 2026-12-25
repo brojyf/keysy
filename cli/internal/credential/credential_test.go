@@ -6,7 +6,9 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/zalando/go-keyring"
 )
@@ -104,6 +106,35 @@ func TestFileIsPrivate(t *testing.T) {
 	entries, err := os.ReadDir(filepath.Dir(s.Path))
 	if err != nil || len(entries) != 1 {
 		t.Errorf("directory has %d entries, %v; want only the credentials file", len(entries), err)
+	}
+}
+
+func TestSaveWhileOtherCommandsRead(t *testing.T) {
+	s := newStore(t)
+	keyring.MockInitWithError(errNoKeyring)
+	save(t, s, production, "token", true)
+	stop := make(chan struct{})
+	var readers sync.WaitGroup
+	defer func() {
+		close(stop)
+		readers.Wait()
+	}()
+	for range 4 {
+		readers.Go(func() {
+			for {
+				select {
+				case <-stop:
+					return
+				case <-time.After(time.Millisecond):
+				}
+				if token, err := s.Load(production); err != nil || token != "token" {
+					t.Errorf("Load = %q, %v", token, err)
+				}
+			}
+		})
+	}
+	for range 100 {
+		save(t, s, production, "token", true)
 	}
 }
 
