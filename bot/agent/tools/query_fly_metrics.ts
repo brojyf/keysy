@@ -43,7 +43,6 @@ On a query error, read the message, fix the PromQL, and call the tool again.`,
   }),
   label: { start: () => "Query Fly metrics" },
   async execute({ query }, ctx) {
-    // The value is the full output of `fly tokens create readonly`, including the "FlyV1 " scheme.
     const token = process.env.FLY_API_TOKEN;
     if (!token) throw new Error("FLY_API_TOKEN is not set");
 

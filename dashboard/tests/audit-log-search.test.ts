@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { auditLogParams, isValidSearchText, parseFilter, searchSuggestions } from '../src/lib/audit-log-search.ts'
 
 process.env.TZ = 'America/Los_Angeles'
-const now = new Date('2026-12-01T01:30:00Z') // Nov 30, 2026, 5:30 PM in Los Angeles
+const now = new Date('2026-12-01T01:30:00Z')
 
 test('parseFilter reads the three prefixes and ignores free text', () => {
   assert.deepEqual(parseFilter('actor:alex', now), { key: 'actor', value: 'alex' })

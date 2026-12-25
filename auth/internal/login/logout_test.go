@@ -271,8 +271,6 @@ func (d deadlineRecorder) RoundTrip(r *http.Request) (*http.Response, error) {
 	return http.DefaultTransport.RoundTrip(r)
 }
 
-// Three sequential upstream calls with a 10s client timeout each can outlast
-// the 20s server write timeout, so one shared deadline must bound them all.
 func TestLogoutBoundsAllUpstreamCallsWithOneDeadline(t *testing.T) {
 	f := newFixture(t)
 	logoutCalls := 0

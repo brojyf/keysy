@@ -1,5 +1,3 @@
--- Run as a superuser against a disposable database after applying migrations.
--- All fixtures and assertions are rolled back.
 begin;
 
 insert into public.orgs (id, name) values
@@ -32,7 +30,6 @@ begin
       format('%s must have no privileges on secrets', api_role);
   end loop;
 
-  -- Valid paths, including the longest segment and the longest path.
   insert into public.folders (org_id, path) values
     ('70000000-0000-0000-0000-000000000001', 'web'),
     ('70000000-0000-0000-0000-000000000001', 'web-1/cdn_2'),
@@ -48,7 +45,6 @@ begin
 end;
 $$;
 
--- Each invalid path must fail the path check.
 do $$
 declare
   invalid_path text;
@@ -70,7 +66,6 @@ $$;
 
 do $$
 begin
-  -- Valid keys, including the longest key.
   insert into public.secrets (id, folder_id, key, value_ciphertext, wrapped_dek) values
     ('72000000-0000-0000-0000-000000000003', '71000000-0000-0000-0000-000000000001', '_PRIVATE', '\x01', '\x02'),
     ('72000000-0000-0000-0000-000000000004', '71000000-0000-0000-0000-000000000001', 'A1', '\x01', '\x02'),
@@ -106,7 +101,6 @@ begin
 end;
 $$;
 
--- Each invalid key must fail the key check.
 do $$
 declare
   invalid_key text;
@@ -122,8 +116,6 @@ begin
 end;
 $$;
 
--- Deleting a folder deletes its secrets. Deleting an org deletes its folders
--- and their secrets, and leaves other orgs alone.
 do $$
 declare
   web_folder_id uuid;
@@ -154,7 +146,6 @@ begin
 end;
 $$;
 
--- RLS must deny direct reads even when API roles have table privileges.
 grant select on public.folders, public.secrets to anon, authenticated;
 
 set local role anon;

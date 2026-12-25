@@ -8,11 +8,8 @@ import (
 
 const dekSize = 32
 
-// aad binds a ciphertext and its wrapped DEK to one secret row.
 func aad(orgID, secretID string) string { return orgID + "/" + secretID }
 
-// seal encrypts a value with a new DEK (AES-256-GCM, random nonce in front, tag after).
-// The caller wraps the returned DEK with kms and then clears it.
 func seal(value, additionalData string) (ciphertext, dek []byte, err error) {
 	dek = make([]byte, dekSize)
 	if _, err := rand.Read(dek); err != nil {

@@ -6,7 +6,6 @@ import Button from './button'
 type DialogProps = {
   ref: Ref<HTMLDialogElement>
   title: string
-  // The ID of the paragraph that says what the dialog will do; screen readers read it when the dialog opens.
   describedBy?: string
   alert?: boolean
   closable?: boolean

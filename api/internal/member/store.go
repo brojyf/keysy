@@ -18,9 +18,6 @@ type Member struct {
 
 type Store struct{ DB *gorm.DB }
 
-// List returns no rows when the org is missing, deleted, or the caller is not a member or is deleted.
-// Members with profiles scheduled for deletion are returned with Deleting true.
-// The order is not specified; clients sort the list.
 func (s Store) List(ctx context.Context, userID, orgID string) ([]Member, error) {
 	members := make([]Member, 0)
 	err := s.DB.WithContext(ctx).Raw(`SELECT members.user_id, profiles.display_name AS name, profiles.email, members.role,
@@ -50,13 +47,10 @@ func canRemove(callerRole, targetRole string) bool {
 
 func (s Store) Remove(ctx context.Context, callerID, orgID, targetID string) error {
 	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		// Lock the org row first so org deletion, which cascades to member rows in its own order, waits for this removal or makes it wait.
-		// FOR KEY SHARE does not block renames.
 		if err := tx.Exec("SELECT 1 FROM public.orgs WHERE id = ? FOR KEY SHARE", orgID).Error; err != nil {
 			return err
 		}
 		var members []struct{ UserID, Role, Email string }
-		// Consistent order prevents deadlocks. Lock rows because deletion and future role or owner changes write them.
 		if err := tx.Raw(`SELECT members.user_id, members.role, profiles.email
 			FROM public.members AS members
 			JOIN public.profiles AS profiles ON profiles.id = members.user_id
@@ -100,12 +94,10 @@ func (s Store) Remove(ctx context.Context, callerID, orgID, targetID string) err
 
 func (s Store) Leave(ctx context.Context, callerID, orgID string) error {
 	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		// Lock the org before the member so deletion cannot deadlock with leave.
 		if err := tx.Exec("SELECT 1 FROM public.orgs WHERE id = ? FOR KEY SHARE", orgID).Error; err != nil {
 			return err
 		}
 		var member struct{ Role, Email string }
-		// A committed owner transfer is seen when this lock is acquired.
 		if err := tx.Raw(`SELECT members.role, profiles.email FROM public.members AS members
 			JOIN public.profiles AS profiles ON profiles.id = members.user_id AND profiles.deleted_at IS NULL
 			WHERE members.org_id = ? AND members.user_id = ? FOR UPDATE OF members`, orgID, callerID).Scan(&member).Error; err != nil {

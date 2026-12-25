@@ -15,7 +15,6 @@ type Session struct {
 
 type Store struct{ DB *gorm.DB }
 
-// List and Revoke use SECURITY DEFINER functions because the api role cannot access schema auth.
 func (s Store) List(ctx context.Context, userID string) ([]Session, error) {
 	sessions := make([]Session, 0)
 	err := s.DB.WithContext(ctx).Raw(`SELECT id, coalesce(user_agent, '') AS user_agent, last_used_at

@@ -1,6 +1,5 @@
 import type { ToggleEvent } from 'react'
 
-// Opens a row menu below its trigger, right aligned to it.
 export function placeRowMenu(event: ToggleEvent<HTMLDivElement>) {
   if (event.newState !== 'open') return
   const menu = event.currentTarget

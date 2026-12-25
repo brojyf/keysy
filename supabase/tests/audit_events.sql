@@ -1,5 +1,3 @@
--- Run as a superuser against a disposable database after applying migrations.
--- All fixtures and assertions are rolled back.
 begin;
 
 insert into public.orgs (id, name) values

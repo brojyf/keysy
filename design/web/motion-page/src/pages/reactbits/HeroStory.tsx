@@ -5,14 +5,12 @@ import { ProductWindow } from '@/shared/Product'
 import ShinyText from '@/vendor/reactbits/ShinyText'
 import TextType from '@/vendor/reactbits/TextType'
 
-// The AI assistant moves the Stripe and Resend keys into production/shared, as in design/web/motion/hero-motion.html.
 type Stage = 'typing' | 'sent' | 'thinking' | 'done' | 'fading'
 
 const START_MS = 1200
 const TYPING_MS = 32
 const THOUGHT_MS = 1000
 const HOLD_MS = 3500
-// The paths change while the assistant shows its second thought.
 const MOVE_AT_THOUGHT = 1
 const { moves } = assistant
 const smooth = { type: 'spring', visualDuration: 0.45, bounce: 0 } as const

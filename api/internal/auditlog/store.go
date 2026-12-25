@@ -55,7 +55,6 @@ func (s Store) ListEvents(ctx context.Context, orgID uuid.UUID, f filters) (page
 	if err := db.Table("(?) AS t", limited).Count(&count).Error; err != nil {
 		return page{}, err
 	}
-	// Start a fresh session so the cursor only limits the page.
 	query := base.Session(&gorm.Session{})
 	if f.After != nil {
 		query = query.Where("(occurred_at, id) < (?, ?)", f.After.OccurredAt, f.After.ID)

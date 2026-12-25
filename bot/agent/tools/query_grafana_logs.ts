@@ -2,7 +2,6 @@ import { defineTool } from "eve/tools";
 import { z } from "zod";
 import { withUtcTimes } from "../lib/utc_times";
 
-// Grafana Cloud stack earnestsalad2096. The user is the Loki instance ID, not a secret.
 const lokiQueryRangeUrl = "https://logs-prod-021.grafana.net/loki/api/v1/query_range";
 const lokiInstantQueryUrl = "https://logs-prod-021.grafana.net/loki/api/v1/query";
 const lokiUser = "1835088";
@@ -32,7 +31,9 @@ Examples:
 - All logs of one request ID: {service_name=~"keysy-api|keysy-auth"} | request_id="68263ecb-0582-4645-bdc4-b3f37b5eb873"
 - 5xx responses of the api: {service_name="keysy-api"} | status=~"5.."
 - 5xx count per route in the last hour, with instant: true: sum by (route) (count_over_time({service_name="keysy-api"} | status=~"5.." [1h]))
-- Dropped emails: {service_name="keysy-notify"} | severity_text="ERROR"
+- Failed emails, which are not tried again: {service_name="keysy-notify"} |= "notify email failed"
+- Delayed emails, which are tried again: {service_name="keysy-notify"} |= "notify email delayed"
+- Outbox errors, when keysy-notify cannot use its database: {service_name="keysy-notify"} |= "notify outbox failed"
 
 On a query error, read the message, fix the LogQL, and call the tool again.`,
   inputSchema: z.object({
@@ -62,12 +63,10 @@ On a query error, read the message, fix the LogQL, and call the tool again.`,
       headers: { Authorization: `Basic ${btoa(`${lokiUser}:${token}`)}` },
       signal: ctx.abortSignal,
     });
-    // Loki returns errors as plain text, such as a LogQL parse error.
     if (!response.ok) {
       const message = (await response.text().catch(() => "")).trim();
       throw new Error(`Loki returned HTTP ${response.status}: ${message}`);
     }
-    // Drop data.stats: it is several KB of query engine statistics the model does not need.
     const { resultType, result } = ((await response.json()) as LokiResponse).data;
     return { resultType, result: withUtcTimes(resultType, result) };
   },

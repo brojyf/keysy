@@ -35,7 +35,6 @@ beforeEach(() => {
     ? Promise.resolve(Response.json(apiMembers))
     : Promise.reject(new Error(`Unexpected request ${url}`)))
   onSignedOut = mock(() => {})
-  // The People navigation loads the invitation count; `request` sees only the member requests.
   globalThis.fetch = ((url: string, init?: RequestInit) => url === 'https://api.keysy.net/v0/orgs/org-1/invitations'
     ? Promise.resolve(Response.json(apiInvitations))
     : request(url, init)) as typeof fetch
@@ -421,7 +420,6 @@ test('removing a member confirms, deletes, and refetches the list', async () => 
     showModal()
   }
   await openRemove()
-  // Screen readers read the dialog when it opens, so the text must already be there.
   expect(openedWith).toEqual(['Remove Alex Kim?', 'Alex Kim will lose access to platform and its secrets. You can invite Alex Kim again.'])
   expect(memberDialog().querySelector('h2')?.textContent).toBe('Remove Alex Kim?')
   expect(memberDialog().querySelector('p')?.textContent).toBe('Alex Kim will lose access to platform and its secrets. You can invite Alex Kim again.')
@@ -523,7 +521,6 @@ test('transferring ownership confirms, posts the member, and refetches with the 
   expect(memberRequests()).toEqual(['GET https://api.keysy.net/v0/orgs/org-1/members', 'POST https://api.keysy.net/v0/orgs/org-1/transfer-ownership', 'GET https://api.keysy.net/v0/orgs/org-1/members'])
   expect(JSON.parse(request.mock.calls[1][1].body)).toEqual({ userId: 'user-alex' })
   expect(client.getQueryState(['organizations', 'user-id'])?.isInvalidated).toBe(true)
-  // As an Admin, the viewer manages only Developers.
   expect(rowMenus()).toEqual({ 'More actions for Sam Rivera': ['Remove'] })
 })
 
@@ -536,7 +533,6 @@ test('a 409 transfer keeps the dialog open, explains the deletion, and refetches
   expect(transferDialog().open).toBe(true)
   expect(transferDialog().querySelector('.dialog-error')?.textContent).toBe("Alex Kim's account is being deleted. You can only remove them.")
   expect(memberRequests().filter((item) => item.startsWith('GET '))).toHaveLength(2)
-  // Another try fails the same way, so only Cancel stays enabled.
   expect([...transferDialog().querySelectorAll('button')].map((item) => [item.textContent, item.disabled])).toEqual([['Cancel', false], ['Transfer ownership', true]])
   await act(async () => transferButton('Transfer ownership').click())
   expect(memberRequests().filter((item) => item.startsWith('POST '))).toHaveLength(1)

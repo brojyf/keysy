@@ -22,11 +22,10 @@ import (
 )
 
 const (
-	oauthCookieName     = "__Host-keysy-oauth"
-	accessCookieName    = "__Secure-keysy-access"
-	refreshCookieName   = "__Host-keysy-refresh"
-	transactionLifetime = 10 * time.Minute
-	// Each refresh renews it, so only 30 idle days end the browser sign-in.
+	oauthCookieName       = "__Host-keysy-oauth"
+	accessCookieName      = "__Secure-keysy-access"
+	refreshCookieName     = "__Host-keysy-refresh"
+	transactionLifetime   = 10 * time.Minute
 	refreshCookieLifetime = 30 * 24 * time.Hour
 )
 
@@ -212,7 +211,6 @@ func (h *Handler) signIn(c *gin.Context, code, verifier, nonce string) (result s
 	return result, true
 }
 
-// setSessionCookies sets both token cookies, or none if either is invalid.
 func (h *Handler) setSessionCookies(ctx context.Context, w http.ResponseWriter, session session) bool {
 	cookies := []*http.Cookie{
 		h.newTokenCookie(accessCookieName, session.AccessToken, session.ExpiresIn),

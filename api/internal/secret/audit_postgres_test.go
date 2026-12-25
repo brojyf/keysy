@@ -34,7 +34,6 @@ func TestStoreSaveAuditPostgres(t *testing.T) {
 	save := func(k *fakeKMS, folder string, changes ...Change) error {
 		return Store{DB: db, KMS: k}.Save(ctx, "req-1", adminID, orgID, SaveRequest{Folder: folder, Changes: changes})
 	}
-	// start saves the folder's first secrets and drops their events.
 	start := func(t *testing.T) {
 		t.Helper()
 		if err := db.Exec("DELETE FROM public.folders").Error; err != nil {

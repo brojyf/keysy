@@ -9,7 +9,6 @@ test('trailing slashes are removed and the query and hash are kept', () => {
   assert.equal(canonicalURL({ origin, pathname: '/account/sessions//', search: '', hash: '' }), `${origin}/account/sessions`)
 })
 
-// A relative //signin would name another host, and replaceState would throw before the app mounts.
 test('a path with leading double slashes stays on the same origin', () => {
   assert.equal(new URL(canonicalURL({ origin, pathname: '//signin/', search: '', hash: '' })!).origin, origin)
 })

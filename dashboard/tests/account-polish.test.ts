@@ -48,10 +48,8 @@ for (const dark of [false, true]) {
       const document = window.document
       document.documentElement.classList.toggle('dark', dark)
       const style = document.createElement('style')
-      // Happy DOM cannot render forced colors. Check the transparent outline that browsers recolor.
       style.textContent = stylesheet
         .replaceAll(':focus-visible', '[data-focus-visible]')
-        // Happy DOM cannot match the descendant selector inside this :is() group.
         .replaceAll(
           '#account-menu :is(.account-menu-item, .theme-switch button)[data-focus-visible]',
           '#account-menu .account-menu-item[data-focus-visible], #account-menu .theme-switch button[data-focus-visible]',
@@ -96,7 +94,6 @@ for (const dark of [false, true]) {
         const document = window.document
         document.documentElement.classList.toggle('dark', dark)
         const style = document.createElement('style')
-        // Happy DOM does not implement these native pseudo-classes. Attributes keep their specificity.
         style.textContent = stylesheet
           .replaceAll(':popover-open', '[data-popover-open]')
           .replaceAll(':focus-visible', '[data-focus-visible]')
@@ -128,7 +125,6 @@ for (const dark of [false, true]) {
         for (const selector of ['.account-sections .theme-switch button', '.icon-button-square']) {
           assert.equal(css(selector).scale, motion === 'reduce' ? '1' : '0.97', selector)
         }
-        // Menu items close the menu on click, so a press scale is never seen and only shrinks the row highlight.
         for (const selector of ['.account-row-menu .account-menu-item', '#account-menu .account-menu-press']) {
           assert.ok(['', 'none', '1'].includes(css(selector).scale), selector)
         }
@@ -137,7 +133,6 @@ for (const dark of [false, true]) {
         assert.equal(css('.account-save-bar button').boxShadow, '')
         assert.equal(css('.account-save-bar button').scale, motion === 'reduce' ? '1' : '0.97')
 
-        // Happy DOM has no layout engine. These checks guard the CSS constraints, not pixel geometry.
         for (const selector of ['.account-row-menu', '.account-row-menu .account-menu-item']) {
           assert.ok(['', 'auto'].includes(css(selector).height), `${selector} must grow with its content`)
           assert.notEqual(css(selector).whiteSpace, 'nowrap')
@@ -150,7 +145,6 @@ for (const dark of [false, true]) {
         } else {
           assert.equal(css('.account-row-menu .account-menu-item').animation, 'account-menu-row-enter 120ms ease-out backwards')
           assert.equal(css('.account-row-menu .account-menu-item:nth-child(2)').animationDelay, '20ms')
-          // Row menus open below their trigger, so rows drop in from above.
           assert.equal(css('.account-row-menu').getPropertyValue('--menu-row-offset').trim(), '-4px')
           assert.equal(css('.account-sections .theme-switch .theme-thumb').transition, `transform 300ms ${tokens.getPropertyValue('--ease-spring')}, background-color 200ms ease`)
         }
@@ -184,7 +178,6 @@ test('account, organization, and inbox menus only fade and scale; rows do not sl
   try {
     const document = window.document
     const style = document.createElement('style')
-    // Happy DOM cannot apply @starting-style. Apply its rules to open menus to read their entrance values.
     style.textContent = stylesheet.replaceAll(':popover-open', '[data-popover-open]').replaceAll('@starting-style', '@media all')
     document.head.append(style)
     document.body.innerHTML = `
@@ -203,7 +196,6 @@ test('account, organization, and inbox menus only fade and scale; rows do not sl
       assert.equal(entrance.transform, 'scale(0.95)')
       assert.equal(entrance.transitionDuration, '160ms')
     }
-    // Happy DOM does not expand the transition shorthand, so read #account-menu's shorthand for its easing.
     assert.match(window.getComputedStyle(document.querySelector('#account-menu[data-popover-open]')!).transition, /opacity 160ms ease-out,\s+transform 160ms ease-out/)
     for (const menu of document.querySelectorAll('.account-menu:is(.organization-menu, .inbox-menu)[data-popover-open]')) {
       assert.equal(window.getComputedStyle(menu).transitionTimingFunction, 'ease-out')
@@ -268,7 +260,6 @@ for (const dark of [false, true]) {
       const style = document.createElement('style')
       style.textContent = stylesheet
         .replaceAll(':focus-visible', '[data-focus-visible]')
-        // Happy DOM cannot match the descendant selector inside this :is() group.
         .replaceAll(
           '#account-menu :is(.account-menu-item, .theme-switch button)[data-focus-visible]',
           '#account-menu .account-menu-item[data-focus-visible], #account-menu .theme-switch button[data-focus-visible]',
@@ -327,16 +318,13 @@ test('a tall dialog stays in the viewport and shrinks its list to one row before
         <ul class="account-delete-organizations">${'<li><a href="/orgs/org/settings"><span>org</span></a></li>'.repeat(8)}</ul>
         <div class="dialog-actions"><button class="button">Cancel</button></div>
       </dialog>`
-    // Happy DOM has no layout engine. These checks guard the CSS constraints, not pixel geometry.
     const dialog = window.getComputedStyle(document.querySelector('.dialog')!)
-    // The dialog is centered 8dvh above the middle, so it fits above the center only within 84dvh, minus a 16px margin on each side.
     assert.equal(dialog.maxHeight, 'calc(84dvh - 32px)')
     assert.equal(dialog.display, 'flex')
     assert.equal(dialog.flexDirection, 'column')
     const list = window.getComputedStyle(document.querySelector('.account-delete-organizations')!)
     assert.equal(list.maxHeight, '222px')
     assert.equal(list.overflowY, 'auto')
-    // The list shrinks no further than one 40px row plus its borders; below that the dialog itself scrolls.
     assert.equal(list.minHeight, '42px')
     for (const selector of ['.dialog h2', '.dialog p', '.dialog-actions']) {
       assert.ok(['', 'auto'].includes(window.getComputedStyle(document.querySelector(selector)!).minHeight), `${selector} must keep its content height`)
@@ -346,7 +334,6 @@ test('a tall dialog stays in the viewport and shrinks its list to one row before
   }
 })
 
-// Figma Invite member: a selected role radio uses the Primary button fill, so the white dot stays readable in dark mode.
 test('a selected invite role radio uses the button color', () => {
   const css = readFileSync(new URL('../src/components/invite-member-dialog.css', import.meta.url), 'utf8')
   const checked = css.match(/\.invite-options input:checked \{([^}]*)\}/)?.[1] ?? ''

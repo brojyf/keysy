@@ -2,7 +2,6 @@ import { defineTool } from "eve/tools";
 import { z } from "zod";
 import { withUtcTimes } from "../lib/utc_times";
 
-// Grafana Cloud stack earnestsalad2096. The user is the Prometheus instance ID, not a secret.
 const prometheusQueryUrl = "https://prometheus-prod-67-prod-us-west-0.grafana.net/api/prom/api/v1/query";
 const prometheusUser = "3678847";
 

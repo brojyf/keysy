@@ -8,5 +8,4 @@ if [[ "$BASE_SHA" == 0000000000000000000000000000000000000000 ]]; then
   revision_range="$HEAD_SHA"
 fi
 
-# Include side branches and changes introduced by merge commits.
 gitleaks git --redact --exit-code=2 --log-opts="--full-history -m $revision_range"

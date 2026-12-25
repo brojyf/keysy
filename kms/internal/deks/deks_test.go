@@ -119,7 +119,6 @@ func wantError(t *testing.T, response *httptest.ResponseRecorder, status int, co
 	}
 }
 
-// wrap returns the wrapped DEKs for the given AADs, all for testDEK.
 func (f fixture) wrap(t *testing.T, aads ...string) [][]byte {
 	t.Helper()
 	items := make([][2]string, len(aads))
@@ -290,13 +289,11 @@ func TestUnwrapRateLimitCountsDEKs(t *testing.T) {
 	wrapped := b64(f.wrap(t, testAAD)[0])
 	item := [2]string{wrapped, testAAD}
 
-	// An invalid request spends no tokens.
 	wantError(t, f.post("/v0/unwrap", internalKey, unwrapBody(item, [2]string{wrapped, ""})), http.StatusBadRequest, "INVALID_REQUEST")
 
 	if response := f.post("/v0/unwrap", internalKey, unwrapBody(item, item)); response.Code != http.StatusOK {
 		t.Fatalf("2 DEKs: status = %d, want 200", response.Code)
 	}
-	// One token is left, so two DEKs are refused as a whole, and the token stays.
 	response := f.post("/v0/unwrap", internalKey, unwrapBody(item, item))
 	wantError(t, response, http.StatusTooManyRequests, "RATE_LIMITED")
 	if response.Header().Get("Retry-After") == "" {
@@ -305,7 +302,6 @@ func TestUnwrapRateLimitCountsDEKs(t *testing.T) {
 	if response := f.post("/v0/unwrap", internalKey, unwrapBody(item)); response.Code != http.StatusOK {
 		t.Fatalf("1 DEK after a refused request: status = %d, want 200", response.Code)
 	}
-	// Wrap spends no tokens.
 	f.wrap(t, testAAD, testAAD, testAAD, testAAD)
 }
 

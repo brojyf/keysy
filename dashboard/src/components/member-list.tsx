@@ -18,13 +18,10 @@ import { memberQueryOptions, type Member } from '../lib/member-queries'
 
 const roleLabels = { owner: 'Owner', admin: 'Admin', developer: 'Developer' }
 
-// Figma People · Members (Owner, Admin, and Developer views), Members · Deleting member, and More menu · Deleting member.
-// An Owner manages everyone but the Owner; an Admin manages Developers.
 function canManage(viewerRole: Member['role'] | undefined, memberRole: Member['role']) {
   return (viewerRole === 'owner' && memberRole !== 'owner') || (viewerRole === 'admin' && memberRole === 'developer')
 }
 
-// Figma People · Members. The member page comes later.
 export default function MemberList() {
   const { user, organization, onSignedOut } = useCurrentUser()
   const memberQuery = useQuery({ ...memberQueryOptions(user.id, organization?.id ?? '', onSignedOut), enabled: !!organization })
@@ -39,19 +36,16 @@ export default function MemberList() {
   const [query, setQuery] = useState('')
   const [direction, setDirection] = useState<'ascending' | 'descending'>('ascending')
 
-  // The member list is newer than the cached org role.
   const viewerRole = (memberQuery.isError ? undefined : memberQuery.data?.find(({ userId }) => userId === user.id)?.role) ?? organization?.role
   const hasActions = viewerRole === 'owner' || viewerRole === 'admin'
   const columnCount = hasActions ? 4 : 3
   const search = query.trim().toLowerCase()
-  // A failed refetch keeps the old data; never show it after an error.
   const members = (memberQuery.isError ? [] : memberQuery.data ?? [])
     .filter(({ name, email }) => `${name} ${email}`.toLowerCase().includes(search))
     .sort((a, b) => (direction === 'ascending' ? 1 : -1) * a.name.localeCompare(b.name))
 
   function requestRemove(member: Member) {
     document.getElementById(`member-menu-${member.userId}`)?.hidePopover()
-    // Render the dialog for this target before opening it.
     flushSync(() => setRemoving(member))
     if (dialog.current) openDialog(dialog.current)
   }

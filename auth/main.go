@@ -34,7 +34,6 @@ func main() {
 	if err != nil {
 		log.Fatal("telemetry initialization failed")
 	}
-	// Log route templates only: callback URLs carry short-lived authorization codes.
 	requestLogger := slog.New(slog.NewMultiHandler(slog.NewJSONHandler(os.Stdout, nil), otelslog.NewHandler("github.com/brojyf/keysy/auth")))
 	slog.SetDefault(requestLogger)
 	handler, err := login.New(login.Options{
@@ -54,7 +53,6 @@ func main() {
 	}
 	gin.SetMode(gin.ReleaseMode)
 	router := gin.New()
-	// Registered before the middleware so probes add no spans, metrics, or logs.
 	router.GET("/health", health.Get)
 	router.Use(middleware.Telemetry(otel.GetTracerProvider(), otel.GetMeterProvider()), middleware.Recovery(requestLogger), middleware.RequestID(), middleware.Log(requestLogger))
 	router.HandleMethodNotAllowed = true

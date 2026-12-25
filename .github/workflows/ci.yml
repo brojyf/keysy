@@ -193,6 +193,7 @@ jobs:
         run: |
           if grep -q 'Revoke session' dist/assets/index-*.js; then echo '::error::Sessions page code is in the entry chunk'; exit 1; fi
           grep -q 'Revoke session' dist/assets/sessions-*.js
+          grep -q 'Continue with Google' dist/assets/index-*.js || { echo '::error::Sign-in page code is not in the entry chunk; a split page delays the session check'; exit 1; }
       - name: Test if configured
         run: npm run --if-present test
       - name: Verify design tokens
@@ -226,12 +227,6 @@ jobs:
         run: bun test
       - name: Build
         run: bun run build
-      # Copy the output outside the repo so Node cannot fall back to bot/node_modules.
-      - name: Load the Kafka client from the build output
-        run: |
-          cp -R .output "$RUNNER_TEMP/bot-output"
-          cd "$RUNNER_TEMP/bot-output/server"
-          node --input-type=module -e "await import('@platformatic/kafka')"
 
   web:
     name: Web

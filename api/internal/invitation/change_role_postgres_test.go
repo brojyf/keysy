@@ -26,7 +26,6 @@ func TestStoreChangeRolePostgres(t *testing.T) {
 	)
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	// Keep now() fixed so expiresAt and status can be checked exactly, and roll back all fixtures.
 	tx := db.WithContext(ctx).Begin()
 	if tx.Error != nil {
 		t.Fatal(tx.Error)
@@ -60,7 +59,7 @@ func TestStoreChangeRolePostgres(t *testing.T) {
 	type stored struct {
 		Role                  string
 		StartedAt, LastSentAt time.Time
-		RowVersion            string // ctid changes whenever the row is rewritten
+		RowVersion            string
 	}
 	read := func(t *testing.T, id string) stored {
 		t.Helper()
@@ -119,8 +118,6 @@ func TestStoreChangeRolePostgres(t *testing.T) {
 	}
 }
 
-// The Owner sets admin on an expired admin invitation while a renewal to developer holds the row.
-// The change waits for the renewal, so every response field comes from one version of the row.
 func TestStoreChangeRoleDuringRenewalPostgres(t *testing.T) {
 	db := pgtest.Open(t)
 	const (

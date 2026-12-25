@@ -110,7 +110,6 @@ func TestListEventsPagingPostgres(t *testing.T) {
 		t.Fatalf("101 rows: page=%+v err=%v", result, err)
 	}
 
-	// All 23 matching rows have the same timestamp.
 	f := filters{Action: "member_joined"}
 	for n := 0; n < 3; n++ {
 		result, err := store.ListEvents(ctx, org, f)
