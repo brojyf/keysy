@@ -12,8 +12,8 @@ A sign-in is a Supabase session from the `auth` service. It ends after 30 days
 without use. A new login ends the previous session on this device.
 
 `keysy login` listens on a random port of `127.0.0.1`, and the browser sends the
-code there. The page printed in the terminal has no port and shows the code to
-paste, for a remote machine or when no browser opens. The first correct code wins.
+code there. The browser must run on the same computer, so sign-in over SSH does
+not work yet.
 
 ## Develop
 

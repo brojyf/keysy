@@ -23,9 +23,9 @@ Only the `auth` service talks to Supabase Auth. The CLI signs in through `auth`,
 4. `auth` checks the verifier, creates a Supabase session, and returns a sealed access token and refresh token.
 5. The CLI sends the access token to `api` with each request.
 
-On a remote machine, for example over SSH, the browser cannot reach the CLI. Open the page that `keysy login` prints, select **Authorize**, and paste the code in the terminal.
+The code works once and expires after 10 minutes.
 
-The code works once and expires after 10 minutes. Never send it to anyone.
+The browser must run on the same computer as the CLI. Sign-in over SSH does not work yet.
 
 ## Session
 

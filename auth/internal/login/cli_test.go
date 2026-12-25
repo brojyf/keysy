@@ -31,10 +31,10 @@ func (f *loginFixture) postCLI(path string, body map[string]string) *httptest.Re
 	return w
 }
 
-func (f *loginFixture) cliConsentPage(t *testing.T, query string) string {
+func (f *loginFixture) cliLinks(t *testing.T) []*url.URL {
 	t.Helper()
 	w := httptest.NewRecorder()
-	f.router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "https://auth.keysy.test/v0/auth/cli?challenge="+cliChallenge()+query, nil))
+	f.router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "https://auth.keysy.test/v0/auth/cli?challenge="+cliChallenge()+"&port=51234", nil))
 	location, err := url.Parse(w.Header().Get("Location"))
 	if w.Code != http.StatusFound || err != nil || location.Query().Get("prompt") != "select_account" {
 		t.Fatalf("start = %d, location %v", w.Code, location)
@@ -51,16 +51,24 @@ func (f *loginFixture) cliConsentPage(t *testing.T, query string) string {
 	if strings.Contains(w.Body.String(), "google-code") || w.Header().Get("Cache-Control") != "no-store" {
 		t.Error("the page shows the Google code or can be cached")
 	}
-	return w.Body.String()
+	matches := regexp.MustCompile(`href="([^"]*)"`).FindAllStringSubmatch(w.Body.String(), -1)
+	if len(matches) != 2 {
+		t.Fatalf("links = %v, want Authorize and Cancel", matches)
+	}
+	var links []*url.URL
+	for _, match := range matches {
+		link, err := url.Parse(html.UnescapeString(match[1]))
+		if err != nil {
+			t.Fatal(err)
+		}
+		links = append(links, link)
+	}
+	return links
 }
 
 func (f *loginFixture) cliCode(t *testing.T) string {
 	t.Helper()
-	match := regexp.MustCompile(`<textarea[^>]*>([^<]*)</textarea>`).FindStringSubmatch(f.cliConsentPage(t, ""))
-	if match == nil {
-		t.Fatal("the page has no code to paste")
-	}
-	return html.UnescapeString(match[1])
+	return f.cliLinks(t)[0].Query().Get("code")
 }
 
 func decodeCLISession(t *testing.T, w *httptest.ResponseRecorder) (access, refresh string) {
@@ -96,23 +104,15 @@ func TestCLISession(t *testing.T) {
 
 func TestCLICallbackLinksGoOnlyToThisDevice(t *testing.T) {
 	f := newFixture(t)
-	page := f.cliConsentPage(t, "&port=51234")
-	links := regexp.MustCompile(`href="([^"]*)"`).FindAllStringSubmatch(page, -1)
-	if len(links) != 2 || strings.Contains(page, "<textarea") {
-		t.Fatalf("links = %v, want Authorize and Cancel and no code to paste", links)
-	}
-	var queries []url.Values
+	links := f.cliLinks(t)
 	for _, link := range links {
-		target, err := url.Parse(html.UnescapeString(link[1]))
-		if err != nil || target.Scheme != "http" || target.Host != "127.0.0.1:51234" || target.Path != "/callback" || target.Query().Get("state") != cliChallenge() {
-			t.Fatalf("link = %v, %v", target, err)
+		if link.Scheme != "http" || link.Host != "127.0.0.1:51234" || link.Path != "/callback" || link.Query().Get("state") != cliChallenge() {
+			t.Errorf("link = %v", link)
 		}
-		queries = append(queries, target.Query())
 	}
-	if queries[1].Get("error") != "access_denied" || queries[1].Has("code") {
-		t.Errorf("Cancel sends %v", queries[1])
+	if cancel := links[1].Query(); cancel.Get("error") != "access_denied" || cancel.Has("code") {
+		t.Errorf("Cancel sends %v", cancel)
 	}
-	decodeCLISession(t, f.postCLI("token", map[string]string{"code": queries[0].Get("code"), "codeVerifier": cliVerifier}))
 }
 
 func TestCLIDonePage(t *testing.T) {
@@ -184,7 +184,7 @@ func TestCLIUpstreamFailures(t *testing.T) {
 func TestCLIRejectsInvalidRequests(t *testing.T) {
 	f := newFixture(t)
 	for _, query := range []string{"", "?challenge=short", "?challenge=" + cliChallenge() + "&next=x", "?challenge=" + cliChallenge() + "&challenge=" + cliChallenge(),
-		"?port=51234", "?challenge=" + cliChallenge() + "&port=", "?challenge=" + cliChallenge() + "&port=0", "?challenge=" + cliChallenge() + "&port=65536",
+		"?port=51234", "?challenge=" + cliChallenge(), "?challenge=" + cliChallenge() + "&port=", "?challenge=" + cliChallenge() + "&port=0", "?challenge=" + cliChallenge() + "&port=65536",
 		"?challenge=" + cliChallenge() + "&port=80@evil.test", "?challenge=" + cliChallenge() + "&port=51234&port=51235"} {
 		w := httptest.NewRecorder()
 		f.router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "https://auth.keysy.test/v0/auth/cli"+query, nil))

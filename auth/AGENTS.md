@@ -63,9 +63,8 @@ services.
     20 s server write timeout.
   - CLI sign-in (`cli.go`) starts at `GET /v0/auth/cli` with the CLI's own PKCE
     challenge. The callback does not exchange the Google code. It puts it in a
-    sealed code and asks the user to authorize the CLI. With a `port`, the browser
-    then takes the code to `127.0.0.1` on that port. Without one, as over SSH, the
-    user pastes the code in the terminal.
+    sealed code and asks the user to authorize the CLI. The browser then takes the
+    code to `127.0.0.1` on the CLI's `port`.
     `POST /v0/auth/cli/token` checks the CLI verifier, then exchanges the Google
     code for a separate Supabase session. No server state is needed, because
     Google accepts its code only once.
@@ -92,7 +91,7 @@ Keep these unless the user approves a design change:
   status, a fixed reason, or the network error. Unwrap `url.Error` first, because it holds the URL.
 - All replicas share one `OAUTH_COOKIE_KEY`. Changing it invalidates all
   existing cookies.
-- Check the CLI verifier before using the Google code, so a wrong paste or a
+- Check the CLI verifier before using the Google code, so a wrong code or a
   stolen code does not use it up.
 - Seal every token sent to the CLI. Codes, CLI access tokens, CLI refresh tokens,
   and browser cookies each have their own AAD, so none can replace another.
@@ -100,6 +99,5 @@ Keep these unless the user approves a design change:
   must confirm it (RFC 8252, section 8.6).
 - Take only a port from the CLI, never a host or URL. The code must go only to
   `127.0.0.1`.
-- Keep the pasted code below 1024 characters. Terminals cut longer lines.
 - Only auth reads the refresh cookie. The API never refreshes sessions; the
   dashboard calls refresh after a 401 and retries once.

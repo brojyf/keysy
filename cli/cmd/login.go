@@ -43,7 +43,7 @@ func login(cmd *cobra.Command) error {
 	}
 
 	verifier := newVerifier()
-	session, err := signIn(ctx, client, verifier, cmd.InOrStdin(), stderr)
+	session, err := signIn(ctx, client, verifier, stderr)
 	if err != nil {
 		return err
 	}
@@ -73,23 +73,23 @@ func login(cmd *cobra.Command) error {
 	return nil
 }
 
-func signIn(ctx context.Context, client api.Client, verifier string, stdin io.Reader, stderr io.Writer) (api.Session, error) {
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
+func signIn(ctx context.Context, client api.Client, verifier string, stderr io.Writer) (api.Session, error) {
 	hash := sha256.Sum256([]byte(verifier))
 	challenge := base64.RawURLEncoding.EncodeToString(hash[:])
-	page := client.AuthOrigin + "/v0/auth/cli?challenge=" + challenge
-	fmt.Fprintf(stderr, "Sign in on the page in your browser. If no page opened, open this one and paste the code here:\n\n  %s\n\n", page)
-
-	codes := make(chan signInCode)
-	browserOpen := false
-	port, stop, err := startCallback(challenge, client.AuthOrigin+"/v0/auth/cli/done", codes)
-	if err == nil {
-		defer stop()
-		browserOpen = openBrowser(fmt.Sprintf("%s&port=%d", page, port)) == nil
+	port, results, stop, err := startCallback(challenge, client.AuthOrigin+"/v0/auth/cli/done")
+	if err != nil {
+		return api.Session{}, fmt.Errorf("could not wait for the browser: %w", err)
 	}
-	go readPastedCodes(ctx, stdin, codes, browserOpen)
-	return exchangeCode(ctx, client, verifier, codes, stderr)
+	defer stop()
+	page := fmt.Sprintf("%s/v0/auth/cli?challenge=%s&port=%d", client.AuthOrigin, challenge, port)
+	fmt.Fprintf(stderr, "Sign in on the page in your browser. If no page opened, open this one on this computer:\n\n  %s\n\n", page)
+	_ = openBrowser(page)
+
+	result := <-results
+	if result.err != nil {
+		return api.Session{}, result.err
+	}
+	return client.ExchangeCode(ctx, verifier, result.code)
 }
 
 func newVerifier() string {

@@ -50,8 +50,8 @@ func newFakeKeysy(t *testing.T) *fakeKeysy {
 	t.Setenv("KEYSY_API_URL", origin)
 	t.Setenv("KEYSY_AUTH_URL", origin)
 	original := openBrowser
-	openBrowser = func(page string) error { f.page = page; return errors.New("no browser") }
 	t.Cleanup(func() { openBrowser = original })
+	f.browse(t, sendCode(goodCode))
 	return f
 }
 
@@ -135,7 +135,7 @@ func expectArgs(t *testing.T, args []string, stdin string, code int, wantOut, wa
 func TestLoginWhoamiLogout(t *testing.T) {
 	f := newFakeKeysy(t)
 	expect(t, "whoami", "", exitNotSignedIn, "", "Run `keysy login` to sign in.")
-	expect(t, "login", "\n "+goodCode+" \r\n", exitOK, "Signed in as sam@acme.dev\n", "/v0/auth/cli?challenge=")
+	expect(t, "login", "", exitOK, "Signed in as sam@acme.dev\n", "/v0/auth/cli?challenge=")
 	expect(t, "whoami", "", exitOK, "sam@acme.dev\n", "")
 	expect(t, "logout", "", exitOK, "Signed out\n", "")
 	if len(f.active) != 0 {
@@ -144,24 +144,20 @@ func TestLoginWhoamiLogout(t *testing.T) {
 	expect(t, "logout", "", exitNotSignedIn, "", "not signed in")
 }
 
-func TestLoginAsksAgainAfterWrongCode(t *testing.T) {
-	newFakeKeysy(t)
-	expect(t, "login", "WRONG\n"+goodCode+"\n", exitOK, "Signed in as sam@acme.dev\n", "CLI_CODE_WRONG message\nCode: ")
-}
-
 func TestLoginStops(t *testing.T) {
 	for _, test := range []struct {
-		name, stdin string
+		name, code  string
 		unavailable bool
 		stderr      string
 	}{
-		{"no code", "", false, "no code entered"},
-		{"API unavailable", goodCode + "\n", true, "the Keysy API returned HTTP 502"},
+		{"wrong code", "WRONG", false, "CLI_CODE_WRONG message"},
+		{"API unavailable", goodCode, true, "the Keysy API returned HTTP 502"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			f := newFakeKeysy(t)
 			f.unavailable = test.unavailable
-			expect(t, "login", test.stdin, exitError, "", test.stderr)
+			f.browse(t, sendCode(test.code))
+			expect(t, "login", "", exitError, "", test.stderr)
 			expect(t, "whoami", "", exitNotSignedIn, "", "not signed in")
 		})
 	}
@@ -170,7 +166,7 @@ func TestLoginStops(t *testing.T) {
 func TestLoginEndsTheOldSession(t *testing.T) {
 	f := newFakeKeysy(t)
 	for range 2 {
-		expect(t, "login", goodCode+"\n", exitOK, "Signed in as sam@acme.dev\n", "")
+		expect(t, "login", "", exitOK, "Signed in as sam@acme.dev\n", "")
 	}
 	if !slices.Equal(f.active, []int{2}) {
 		t.Fatalf("active sessions = %v, want only 2", f.active)
@@ -180,13 +176,13 @@ func TestLoginEndsTheOldSession(t *testing.T) {
 func TestLoginWarnsAboutPlainTextToken(t *testing.T) {
 	newFakeKeysy(t)
 	keyring.MockInitWithError(errors.New("no system credential store"))
-	expect(t, "login", goodCode+"\n", exitOK, "Signed in as sam@acme.dev\n", "Warning: the system credential store is not available.")
+	expect(t, "login", "", exitOK, "Signed in as sam@acme.dev\n", "Warning: the system credential store is not available.")
 	expect(t, "whoami", "", exitOK, "sam@acme.dev\n", "")
 }
 
 func TestRevokedSession(t *testing.T) {
 	f := newFakeKeysy(t)
-	expect(t, "login", goodCode+"\n", exitOK, "Signed in as sam@acme.dev\n", "")
+	expect(t, "login", "", exitOK, "Signed in as sam@acme.dev\n", "")
 	f.active = nil
 	expect(t, "whoami", "", exitNotSignedIn, "", "expired or was revoked")
 	expect(t, "logout", "", exitOK, "Signed out\n", "")
@@ -194,7 +190,7 @@ func TestRevokedSession(t *testing.T) {
 
 func TestLogoutKeepsTheSessionWhenKeysyIsUnavailable(t *testing.T) {
 	f := newFakeKeysy(t)
-	expect(t, "login", goodCode+"\n", exitOK, "Signed in as sam@acme.dev\n", "")
+	expect(t, "login", "", exitOK, "Signed in as sam@acme.dev\n", "")
 	f.unavailable = true
 	expect(t, "logout", "", exitError, "", "you are still signed in")
 	f.unavailable = false
@@ -204,7 +200,7 @@ func TestLogoutKeepsTheSessionWhenKeysyIsUnavailable(t *testing.T) {
 func TestExpiredAccessTokenIsRefreshed(t *testing.T) {
 	f := newFakeKeysy(t)
 	f.expiresIn = 1
-	expect(t, "login", goodCode+"\n", exitOK, "Signed in as sam@acme.dev\n", "")
+	expect(t, "login", "", exitOK, "Signed in as sam@acme.dev\n", "")
 	for range 3 {
 		expect(t, "whoami", "", exitOK, "sam@acme.dev\n", "")
 	}
@@ -219,7 +215,7 @@ func TestExpiredAccessTokenIsRefreshed(t *testing.T) {
 func TestLogoutEndsTheSessionWithAnExpiredAccessToken(t *testing.T) {
 	f := newFakeKeysy(t)
 	f.expiresIn = 1
-	expect(t, "login", goodCode+"\n", exitOK, "Signed in as sam@acme.dev\n", "")
+	expect(t, "login", "", exitOK, "Signed in as sam@acme.dev\n", "")
 	expect(t, "logout", "", exitOK, "Signed out\n", "")
 	if len(f.active) != 0 {
 		t.Fatalf("active sessions after logout = %v", f.active)
@@ -230,7 +226,7 @@ func TestParallelCommandsRefreshOnce(t *testing.T) {
 	f := newFakeKeysy(t)
 	keyring.MockInitWithError(errors.New("the keyring mock is not safe for parallel use"))
 	f.expiresIn = 1
-	expect(t, "login", goodCode+"\n", exitOK, "Signed in as sam@acme.dev\n", "")
+	expect(t, "login", "", exitOK, "Signed in as sam@acme.dev\n", "")
 	f.expiresIn = 3600
 	var group sync.WaitGroup
 	for range 20 {

@@ -53,23 +53,11 @@ func cliTransaction(rawQuery string) (transaction, error) {
 	if err != nil {
 		return transaction{}, err
 	}
-	for key, values := range query {
-		if key != "challenge" && key != "port" || len(values) != 1 {
-			return transaction{}, errInvalidRequest
-		}
-	}
-	tx := transaction{Challenge: query.Get("challenge")}
-	if !challengePattern.MatchString(tx.Challenge) {
+	port, err := strconv.ParseUint(query.Get("port"), 10, 16)
+	if err != nil || port == 0 || len(query) != 2 || len(query["port"]) != 1 || len(query["challenge"]) != 1 || !challengePattern.MatchString(query.Get("challenge")) {
 		return transaction{}, errInvalidRequest
 	}
-	if query.Has("port") {
-		port, err := strconv.ParseUint(query.Get("port"), 10, 16)
-		if err != nil || port == 0 {
-			return transaction{}, errInvalidRequest
-		}
-		tx.Port = uint16(port)
-	}
-	return tx, nil
+	return transaction{Challenge: query.Get("challenge"), Port: uint16(port)}, nil
 }
 
 func (h *Handler) showCLIConsent(c *gin.Context, tx transaction, googleCode string) {
@@ -78,13 +66,11 @@ func (h *Handler) showCLIConsent(c *gin.Context, tx transaction, googleCode stri
 		respondError(c, http.StatusInternalServerError, "INTERNAL_ERROR", "Sign-in could not be completed. Try again.")
 		return
 	}
-	page := cliPage{Code: h.seal(cliCodeName, string(content))}
-	if tx.Port != 0 {
-		callback := fmt.Sprintf("http://127.0.0.1:%d/callback?", tx.Port)
-		page.AuthorizeURL = callback + url.Values{"state": {tx.Challenge}, "code": {page.Code}}.Encode()
-		page.CancelURL = callback + url.Values{"state": {tx.Challenge}, "error": {"access_denied"}}.Encode()
-	}
-	page.write(c, "consent")
+	callback := fmt.Sprintf("http://127.0.0.1:%d/callback?", tx.Port)
+	cliPage{
+		AuthorizeURL: callback + url.Values{"state": {tx.Challenge}, "code": {h.seal(cliCodeName, string(content))}}.Encode(),
+		CancelURL:    callback + url.Values{"state": {tx.Challenge}, "error": {"access_denied"}}.Encode(),
+	}.write(c, "consent")
 }
 
 func showCLIDone(c *gin.Context) {
@@ -102,7 +88,7 @@ func (h *Handler) exchangeCLICode(c *gin.Context) {
 	hash := sha256.Sum256([]byte(body.CodeVerifier))
 	challenge := base64.RawURLEncoding.EncodeToString(hash[:])
 	if err != nil || json.Unmarshal([]byte(content), &code) != nil || subtle.ConstantTimeCompare([]byte(challenge), []byte(code.Challenge)) != 1 {
-		respondError(c, http.StatusBadRequest, "CLI_CODE_WRONG", "That code is not correct. Copy the whole code and try again.")
+		respondError(c, http.StatusBadRequest, "CLI_CODE_WRONG", "This sign-in could not be verified. Run `keysy login` again.")
 		return
 	}
 	if age := h.now().Unix() - code.IssuedAt; age < 0 || age >= int64(transactionLifetime/time.Second) {

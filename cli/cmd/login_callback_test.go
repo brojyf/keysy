@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"errors"
 	"net/http"
 	"net/url"
 	"strings"
@@ -12,6 +13,7 @@ func (f *fakeKeysy) browse(t *testing.T, visits ...func(state string) url.Values
 	t.Helper()
 	var received []*http.Response
 	var group sync.WaitGroup
+	t.Cleanup(group.Wait)
 	openBrowser = func(page string) error {
 		f.page = page
 		query, err := url.Parse(page)
@@ -29,7 +31,9 @@ func (f *fakeKeysy) browse(t *testing.T, visits ...func(state string) url.Values
 					return
 				}
 				response.Body.Close()
+				f.mu.Lock()
 				received = append(received, response)
+				f.mu.Unlock()
 			}
 		})
 		return nil
@@ -44,7 +48,7 @@ func sendCode(code string) func(string) url.Values {
 func TestLoginReceivesTheCodeFromTheBrowser(t *testing.T) {
 	f := newFakeKeysy(t)
 	responses := f.browse(t, sendCode(goodCode))
-	expect(t, "login", "", exitOK, "Signed in as sam@acme.dev\n", "Code: \n")
+	expect(t, "login", "", exitOK, "Signed in as sam@acme.dev\n", "&port=")
 	if got := responses(); len(got) != 1 || got[0].StatusCode != http.StatusFound || !strings.HasSuffix(got[0].Header.Get("Location"), "/v0/auth/cli/done") {
 		t.Fatalf("browser responses = %v, want a redirect to the done page", got)
 	}
@@ -58,10 +62,9 @@ func TestLoginIgnoresOtherPages(t *testing.T) {
 	responses := f.browse(t,
 		func(string) url.Values { return url.Values{"state": {"other"}, "error": {"access_denied"}} },
 		func(string) url.Values { return url.Values{"code": {goodCode}} },
-		sendCode("WRONG"),
 		sendCode(goodCode),
 	)
-	expect(t, "login", "", exitOK, "Signed in as sam@acme.dev\n", "CLI_CODE_WRONG message")
+	expect(t, "login", "", exitOK, "Signed in as sam@acme.dev\n", "")
 	for i, response := range responses()[:2] {
 		if response.StatusCode != http.StatusNotFound {
 			t.Errorf("request %d without the state = %d, want 404", i, response.StatusCode)
@@ -76,8 +79,9 @@ func TestLoginStopsWhenTheUserCancels(t *testing.T) {
 	expect(t, "whoami", "", exitNotSignedIn, "", "not signed in")
 }
 
-func TestLoginAcceptsAPastedCodeWhileTheBrowserIsOpen(t *testing.T) {
-	f := newFakeKeysy(t)
-	f.browse(t)
-	expect(t, "login", goodCode+"\n", exitOK, "Signed in as sam@acme.dev\n", "Code: ")
+func TestLoginWaitsForThePrintedPageWhenNoBrowserOpens(t *testing.T) {
+	newFakeKeysy(t)
+	visit := openBrowser
+	openBrowser = func(page string) error { return errors.Join(visit(page), errors.New("no browser")) }
+	expect(t, "login", "", exitOK, "Signed in as sam@acme.dev\n", "&port=")
 }

@@ -7,7 +7,7 @@ info:
 
     **Sign-in:** dashboard → `GET /v0/auth/google` → Google → `GET /v0/auth/callback` → cookies set → back to the dashboard.
 
-    **CLI sign-in:** `keysy login` → `GET /v0/auth/cli` → Google → `GET /v0/auth/callback` asks the user to authorize → the browser sends a code to the CLI, or the user pastes it → `POST /v0/auth/cli/token`.
+    **CLI sign-in:** `keysy login` → `GET /v0/auth/cli` → Google → `GET /v0/auth/callback` asks the user to authorize → the browser sends a code to the CLI → `POST /v0/auth/cli/token`.
 
     **Refresh:** when the API returns 401, the dashboard calls `POST /v0/auth/refresh` once, then retries. If the refresh fails, the dashboard goes to `/signin`.
 
@@ -134,7 +134,7 @@ paths:
             maxLength: 4096
       responses:
         '200':
-          description: CLI sign-in only. A page that asks the user to authorize the CLI. With a port, its links go to `http://127.0.0.1:{port}/callback`. Without a port, it then shows the code to paste.
+          description: CLI sign-in only. A page that asks the user to authorize the CLI. Its links go to `http://127.0.0.1:{port}/callback`.
           headers:
             X-Request-ID:
               $ref: '#/components/headers/RequestID'
@@ -485,8 +485,8 @@ paths:
             pattern: '^[A-Za-z0-9_-]{43}$'
         - name: port
           in: query
-          required: false
-          description: The port where the CLI listens on 127.0.0.1. Without it, the user pastes the code.
+          required: true
+          description: The port where the CLI listens on 127.0.0.1.
           schema:
             type: integer
             minimum: 1
@@ -571,7 +571,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/CLISession'
         '400':
-          description: INVALID_REQUEST, CLI_CODE_WRONG, CLI_CODE_EXPIRED, or SIGN_IN_FAILED. After CLI_CODE_WRONG, the user can paste the code again.
+          description: INVALID_REQUEST, CLI_CODE_WRONG, CLI_CODE_EXPIRED, or SIGN_IN_FAILED.
           headers:
             X-Request-ID:
               $ref: '#/components/headers/RequestID'

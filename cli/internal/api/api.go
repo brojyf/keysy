@@ -18,16 +18,10 @@ const maxResponseBytes = 1 << 20
 
 type Error struct {
 	Status  int
-	Code    string
 	Message string
 }
 
 func (e *Error) Error() string { return e.Message }
-
-func IsCode(err error, code string) bool {
-	var apiErr *Error
-	return errors.As(err, &apiErr) && apiErr.Code == code
-}
 
 func ParseOrigin(value string) (string, error) {
 	u, err := url.Parse(value)
@@ -132,10 +126,10 @@ func responseError(status int, content []byte) error {
 		return fmt.Errorf("your sign-in has expired or was revoked: %w", credential.ErrNotSignedIn)
 	}
 	var body struct {
-		Error struct{ Code, Message string }
+		Error struct{ Message string }
 	}
 	if json.Unmarshal(content, &body) != nil || body.Error.Message == "" {
 		return &Error{Status: status, Message: fmt.Sprintf("the Keysy API returned HTTP %d", status)}
 	}
-	return &Error{Status: status, Code: body.Error.Code, Message: body.Error.Message}
+	return &Error{Status: status, Message: body.Error.Message}
 }
