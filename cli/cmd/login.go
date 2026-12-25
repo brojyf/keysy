@@ -44,12 +44,12 @@ func login(cmd *cobra.Command) error {
 	}
 
 	verifier := newVerifier()
-	results, finish, err := openSignInPage(client, verifier, stderr)
+	callback, err := openSignInPage(client, verifier, stderr)
 	if err != nil {
 		return err
 	}
-	session, err := completeSignIn(ctx, client, store, verifier, <-results, stderr)
-	finish(err)
+	session, err := completeSignIn(ctx, client, store, verifier, <-callback.results, stderr)
+	callback.finish(err)
 	if err != nil {
 		return err
 	}
@@ -63,17 +63,17 @@ func login(cmd *cobra.Command) error {
 	return nil
 }
 
-func openSignInPage(client api.Client, verifier string, stderr io.Writer) (results <-chan callbackResult, finish func(error), err error) {
+func openSignInPage(client api.Client, verifier string, stderr io.Writer) (*callbackServer, error) {
 	hash := sha256.Sum256([]byte(verifier))
 	challenge := base64.RawURLEncoding.EncodeToString(hash[:])
-	port, results, finish, err := startCallback(challenge, client.AuthOrigin+"/v0/auth/cli/done")
+	callback, err := startCallback(challenge, client.AuthOrigin+"/v0/auth/cli/done")
 	if err != nil {
-		return nil, nil, fmt.Errorf("could not wait for the browser: %w", err)
+		return nil, fmt.Errorf("could not wait for the browser: %w", err)
 	}
-	page := fmt.Sprintf("%s/v0/auth/cli?challenge=%s&port=%d", client.AuthOrigin, challenge, port)
+	page := fmt.Sprintf("%s/v0/auth/cli?challenge=%s&port=%d", client.AuthOrigin, challenge, callback.port)
 	fmt.Fprintf(stderr, "Sign in on the page in your browser. If no page opened, open this one on this computer:\n\n  %s\n\nPress Ctrl+C to cancel.\n\n", page)
 	_ = openBrowser(page)
-	return results, finish, nil
+	return callback, nil
 }
 
 func completeSignIn(ctx context.Context, client api.Client, store credential.Store, verifier string, result callbackResult, stderr io.Writer) (api.Session, error) {

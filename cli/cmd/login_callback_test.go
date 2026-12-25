@@ -64,7 +64,7 @@ func expectDonePage(t *testing.T, responses []*http.Response, results ...string)
 func TestLoginReceivesTheCodeFromTheBrowser(t *testing.T) {
 	f := newFakeKeysy(t)
 	responses := f.browse(t, sendCode(goodCode))
-	expect(t, "login", "", exitOK, "Signed in as sam@acme.dev\n", "&port=")
+	expect(t, "login", exitOK, "Signed in as sam@acme.dev\n", "&port=")
 	expectDonePage(t, responses(), "signed-in")
 	if len(f.active) != 1 {
 		t.Fatalf("active sessions = %v, want 1", f.active)
@@ -78,7 +78,7 @@ func TestLoginIgnoresOtherPages(t *testing.T) {
 		func(string) url.Values { return url.Values{"code": {goodCode}} },
 		sendCode(goodCode),
 	)
-	expect(t, "login", "", exitOK, "Signed in as sam@acme.dev\n", "")
+	expect(t, "login", exitOK, "Signed in as sam@acme.dev\n", "")
 	for i, response := range responses()[:2] {
 		if response.StatusCode != http.StatusNotFound {
 			t.Errorf("request %d without the state = %d, want 404", i, response.StatusCode)
@@ -89,16 +89,16 @@ func TestLoginIgnoresOtherPages(t *testing.T) {
 func TestLoginStopsWhenTheUserCancels(t *testing.T) {
 	f := newFakeKeysy(t)
 	responses := f.browse(t, func(state string) url.Values { return url.Values{"state": {state}, "error": {"access_denied"}} })
-	expect(t, "login", "", exitError, "", "Press Ctrl+C to cancel.\n\nError: sign-in was canceled")
+	expect(t, "login", exitError, "", "Press Ctrl+C to cancel.\n\nError: sign-in was canceled")
 	expectDonePage(t, responses(), "canceled")
-	expect(t, "whoami", "", exitNotSignedIn, "", "not signed in")
+	expect(t, "whoami", exitNotSignedIn, "", "not signed in")
 }
 
 func TestLoginWaitsForThePrintedPageWhenNoBrowserOpens(t *testing.T) {
 	newFakeKeysy(t)
 	visit := openBrowser
 	openBrowser = func(page string) error { return errors.Join(visit(page), errors.New("no browser")) }
-	expect(t, "login", "", exitOK, "Signed in as sam@acme.dev\n", "&port=")
+	expect(t, "login", exitOK, "Signed in as sam@acme.dev\n", "&port=")
 }
 
 func TestLoginShowsAFailureWhenTheSignInIsNotSaved(t *testing.T) {
@@ -112,7 +112,7 @@ func TestLoginShowsAFailureWhenTheSignInIsNotSaved(t *testing.T) {
 	if err := os.WriteFile(notADirectory, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	expect(t, "login", "", exitError, "", "not a directory")
+	expect(t, "login", exitError, "", "not a directory")
 	expectDonePage(t, responses(), "failed")
 	if len(f.active) != 0 {
 		t.Fatalf("active sessions = %v, want none", f.active)

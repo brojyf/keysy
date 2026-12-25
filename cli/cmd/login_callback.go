@@ -15,15 +15,26 @@ type callbackResult struct {
 	err  error
 }
 
-func startCallback(challenge, donePage string) (port int, results <-chan callbackResult, finish func(error), err error) {
+type callbackServer struct {
+	server   *http.Server
+	port     int
+	results  chan callbackResult
+	finished chan struct{}
+	outcome  string
+}
+
+func startCallback(challenge, donePage string) (*callbackServer, error) {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
-		return 0, nil, nil, err
+		return nil, err
 	}
-	received := make(chan callbackResult, 1)
-	finished := make(chan struct{})
-	outcome := "signed-in"
-	server := &http.Server{
+	callback := &callbackServer{
+		port:     listener.Addr().(*net.TCPAddr).Port,
+		results:  make(chan callbackResult, 1),
+		finished: make(chan struct{}),
+		outcome:  "signed-in",
+	}
+	callback.server = &http.Server{
 		ReadHeaderTimeout: 5 * time.Second,
 		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			query := r.URL.Query()
@@ -36,23 +47,25 @@ func startCallback(challenge, donePage string) (port int, results <-chan callbac
 				result.err = errCanceled
 			}
 			select {
-			case received <- result:
+			case callback.results <- result:
 			default:
 			}
-			<-finished
-			http.Redirect(w, r, donePage+"?result="+outcome, http.StatusFound)
+			<-callback.finished
+			http.Redirect(w, r, donePage+"?result="+callback.outcome, http.StatusFound)
 		}),
 	}
-	go server.Serve(listener)
-	return listener.Addr().(*net.TCPAddr).Port, received, func(err error) {
-		if errors.Is(err, errCanceled) {
-			outcome = "canceled"
-		} else if err != nil {
-			outcome = "failed"
-		}
-		close(finished)
-		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
-		defer cancel()
-		_ = server.Shutdown(ctx)
-	}, nil
+	go callback.server.Serve(listener)
+	return callback, nil
+}
+
+func (s *callbackServer) finish(err error) {
+	if errors.Is(err, errCanceled) {
+		s.outcome = "canceled"
+	} else if err != nil {
+		s.outcome = "failed"
+	}
+	close(s.finished)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	_ = s.server.Shutdown(ctx)
 }
