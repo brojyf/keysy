@@ -75,7 +75,7 @@ print(os.environ.get("DISCORD_RESPONSE", '{"id":"987654321"}'))
         self.assertEqual(request["method"], "POST")
         self.assertEqual(request["url"], self.environment["WEBHOOK_URL"] + "?wait=true")
         self.assertEqual((self.path / "outputs").read_text(), "message_id=987654321\n")
-        self.assertIn("Supabase migrations: ⏳ Pending\nFly deploy: ⏳ Pending\nWeb + Wiki deploy: ⏳ Pending", request["payload"]["content"])
+        self.assertIn("Supabase migrations: ⏳ Pending\nBackend deploy: ⏳ Pending\nWeb + Wiki deploy: ⏳ Pending", request["payload"]["content"])
 
     def test_commit_details_and_mentions_are_preserved_safely(self):
         payload = self.notify()["payload"]
@@ -91,7 +91,7 @@ print(os.environ.get("DISCORD_RESPONSE", '{"id":"987654321"}'))
                 content = self.notify(CI_CONCLUSION=conclusion)["payload"]["content"]
                 self.assertIn("CI: ❌ " + conclusion, content)
                 self.assertIn("Supabase migrations: ⏭️ Not run (CI did not pass)", content)
-                self.assertIn("Fly deploy: ⏭️ Not run (CI did not pass)", content)
+                self.assertIn("Backend deploy: ⏭️ Not run (CI did not pass)", content)
                 self.assertIn("Web + Wiki deploy: ⏭️ Not run (CI did not pass)", content)
 
     def test_update_edits_same_message_for_each_deploy_result(self):
@@ -110,7 +110,7 @@ print(os.environ.get("DISCORD_RESPONSE", '{"id":"987654321"}'))
                 self.assertEqual(
                     request["url"], self.environment["WEBHOOK_URL"] + "/messages/987654321"
                 )
-                self.assertIn("Fly deploy: " + status, request["payload"]["content"])
+                self.assertIn("Backend deploy: " + status, request["payload"]["content"])
                 self.assertEqual(request["payload"]["allowed_mentions"], {"parse": []})
 
     def test_update_reports_migrations_separately_from_blocked_fly_deploy(self):
@@ -128,7 +128,7 @@ print(os.environ.get("DISCORD_RESPONSE", '{"id":"987654321"}'))
                 )
                 self.assertEqual(request["method"], "PATCH")
                 self.assertIn(
-                    "Supabase migrations: " + status + "\nFly deploy: ⏭️ Skipped\nWeb + Wiki deploy: ✅ Succeeded",
+                    "Supabase migrations: " + status + "\nBackend deploy: ⏭️ Skipped\nWeb + Wiki deploy: ✅ Succeeded",
                     request["payload"]["content"],
                 )
 
@@ -144,7 +144,7 @@ print(os.environ.get("DISCORD_RESPONSE", '{"id":"987654321"}'))
                     MESSAGE_ID="987654321", DEPLOY_RESULT="success", DEPLOYED="true",
                     CLOUDFLARE_RESULT=result, CLOUDFLARE_DEPLOYED=deployed,
                 )["payload"]["content"]
-                self.assertIn("Fly deploy: ✅ Succeeded\nWeb + Wiki deploy: " + status, content)
+                self.assertIn("Backend deploy: ✅ Succeeded\nWeb + Wiki deploy: " + status, content)
 
     def test_dashboard_result_is_reported_separately(self):
         content = self.notify(MESSAGE_ID="987654321", DASHBOARD_RESULT="success", DASHBOARD_DEPLOYED="true")["payload"]["content"]

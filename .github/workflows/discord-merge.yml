@@ -114,7 +114,7 @@ jobs:
               "\nBy: " + $author +
               "\nCI: " + (if $conclusion == "success" then "✅ Passed" else "❌ " + $conclusion end) +
               "\nSupabase migrations: " + status($migrations_result; $migrated) +
-              "\nFly deploy: " + status($deploy_result; $deployed) +
+              "\nBackend deploy: " + status($deploy_result; $deployed) +
               "\nWeb + Wiki deploy: " + status($cloudflare_result; $cloudflare_deployed) +
               "\nDashboard deploy: " + status($dashboard_result; $dashboard_deployed) +
               "\nBot deploy: " + status($vercel_result; $vercel_deployed)),
