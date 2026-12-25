@@ -64,7 +64,6 @@ test('the sign out dialog follows the Figma Dialog component', () => {
   assert.equal(value(dialog, 'width'), 'min(440px, calc(100vw - 32px))')
   assert.equal(value(dialog, 'border-radius'), 'var(--radius-lg)')
   assert.equal(value(dialog, 'background'), 'var(--color-raised)')
-  // The menu line matches the line in light mode and is stronger in dark mode, like the menus.
   assert.equal(value(dialog, 'border'), '1px solid var(--color-menu-line)')
   assert.equal(value(dialog, 'box-shadow'), 'var(--shadow-dialog)')
   assert.equal(value(rule(files[4], '.dialog::backdrop'), 'background'), 'color-mix(in srgb, var(--color-text) 24%, transparent)')
@@ -201,7 +200,6 @@ test('custom tooltips accept the pointer and bridge the gap from their triggers'
 })
 
 
-// Figma People · Invitations › Invitations · Expiry tooltip: the tooltip opens below the badge on every row, so the Invitations table must not clip it.
 test('the invitation table lets the expiry tooltip overflow on the last row', () => {
   assert.doesNotMatch(files[1], /tr:last-child \.invitation-status/)
   const css = readFileSync(new URL('../src/components/member-list.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
@@ -209,12 +207,10 @@ test('the invitation table lets the expiry tooltip overflow on the last row', ()
   assert.equal(value(rule(css, '.invitation-table table'), 'border-collapse'), 'separate')
 })
 
-// Figma Search/local: every page search box shares one border token.
 test('page search boxes use the search line border', () => {
   assert.equal(value(rule(files[2], '.account-search'), 'border'), '1px solid var(--color-search-line)')
 })
 
-// Figma People · Invitations: the Pending badge fill is one step darker than the soft fill.
 test('the Pending badge uses the line fill and muted text', () => {
   const css = readFileSync(new URL('../src/components/member-list.css', import.meta.url), 'utf8')
   assert.equal(value(rule(css, '.invitation-status-pending'), 'background'), 'var(--color-line)')
@@ -244,7 +240,6 @@ test('shared buttons use the specified size and interaction styles', () => {
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)\s*\{[\s\S]*?\.button:not\(:disabled\):active\s*\{\s*scale:\s*1;/)
 })
 
-// Figma Search/local: the audit log search box keeps the shared .account-search border.
 test('the audit log search box does not override the shared search border', () => {
   const css = readFileSync(new URL('../src/pages/audit-log.css', import.meta.url), 'utf8')
   assert.doesNotMatch(rule(css, '.audit-log-search'), /\bborder(?:-color)?\s*:/)

@@ -291,7 +291,6 @@ func TestCallbackRejectsInvalidLoginTransactions(t *testing.T) {
 			if w.Code != http.StatusBadRequest {
 				t.Fatalf("callback status = %d: %s", w.Code, w.Body.String())
 			}
-			// Malformed queries fail validation before the transaction cookie is read.
 			wantMessage := "Your sign-in session is invalid or expired. Start sign-in again."
 			switch name {
 			case "wrong-state", "missing-code", "duplicate-code", "provider-error":

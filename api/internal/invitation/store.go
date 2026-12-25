@@ -12,24 +12,19 @@ type Invitation struct {
 	Email     string    `json:"email"`
 	Role      string    `json:"role"`
 	Status    string    `json:"status"`
-	ExpiresAt time.Time `json:"expiresAt"` // UTC
+	ExpiresAt time.Time `json:"expiresAt"`
 }
 
-// The SQL and Go code use these values. The migrations and the OpenAPI spec state both in words;
-// api/README.md states the 7 days.
 const (
-	expiryHours = 7 * 24 // An invitation expires 7 days (168 hours) after started_at, whatever the session time zone.
-	windowSends = 50     // An org sends at most 50 invitation emails per 24-hour window.
+	expiryHours = 7 * 24
+	windowSends = 50
 )
 
-// WebAppURL is the dashboard origin. Invitation emails link to its /invitations/{id} page.
 type Store struct {
 	DB        *gorm.DB
 	WebAppURL string
 }
 
-// List reports visibility separately so an authorized empty org returns an empty array.
-// The order is not specified; clients sort the list.
 func (s Store) List(ctx context.Context, userID, orgID string) ([]Invitation, bool, error) {
 	invitations := make([]Invitation, 0)
 	err := s.DB.WithContext(ctx).Raw(`SELECT invitations.id, invitations.email, invitations.role,
@@ -43,7 +38,6 @@ func (s Store) List(ctx context.Context, userID, orgID string) ([]Invitation, bo
 	if err != nil || len(invitations) == 0 {
 		return nil, false, err
 	}
-	// A visible org without invitations produces one row with a null invitation ID.
 	if invitations[0].ID == "" {
 		invitations = invitations[:0]
 	}

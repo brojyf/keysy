@@ -1,4 +1,3 @@
-// Run on Linux with the nginx package from deploy/Dockerfile: default buffers follow the page size.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createServer, get } from "node:http";
@@ -8,7 +7,6 @@ import { fileURLToPath } from "node:url";
 const authHost = "auth.keysy.net";
 const authCode = "review-secret-code";
 const callbackPath = `/v0/auth/callback?code=${authCode}&state=review-state`;
-// auth rejects a cookie over 4096 bytes, and a callback response clears a third one.
 const largestAuthCookies = [
   "__Host-oauth=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax",
   `access=${"a".repeat(4096 - "access=".length)}`,
@@ -20,7 +18,6 @@ const authUpstream = createServer((request, response) => {
   response.writeHead(303, { Location: "https://dashboard.keysy.net/", "Set-Cookie": largestAuthCookies });
   response.end();
 });
-// Each echo upstream answers with its name and the path nginx sent.
 const echoUpstream = (name) => createServer((request, response) => response.end(`${name} ${request.url}`));
 const apiUpstream = echoUpstream("api");
 const kmsUpstream = echoUpstream("kms");
@@ -85,7 +82,6 @@ test("returns 404 for unknown hosts", async () => {
   assert.equal((await requestHost("unknown.example", "/")).statusCode, 404);
 });
 
-// This test stops the auth upstream, so it stays last.
 test("keeps authorization codes out of the error log", async () => {
   authUpstream.closeAllConnections();
   await new Promise((resolve) => authUpstream.close(resolve));
@@ -93,12 +89,10 @@ test("keeps authorization codes out of the error log", async () => {
   assert.equal((await requestAuth(callbackPath)).statusCode, 502);
   assert.equal((await requestAuth("/v0/auth/google")).statusCode, 502);
 
-  // The second request proves that nginx still logs upstream errors for other auth paths.
   await waitFor(() => nginxLog.includes("/v0/auth/google"));
   assert.ok(!nginxLog.includes(authCode), nginxLog);
 });
 
-// This test stops the api upstream, so it stays last.
 test("keeps searched email addresses out of the error log", async () => {
   apiUpstream.closeAllConnections();
   await new Promise((resolve) => apiUpstream.close(resolve));
@@ -110,7 +104,6 @@ test("keeps searched email addresses out of the error log", async () => {
   }
   assert.equal((await requestHost("api.keysy.net", "/v0/orgs")).statusCode, 502);
 
-  // The last request proves that nginx still logs upstream errors for other api paths.
   await waitFor(() => nginxLog.includes("/v0/orgs HTTP"));
   assert.ok(!nginxLog.includes(email), nginxLog);
 });

@@ -48,7 +48,6 @@ export function parseAuditLogPage(value: unknown): AuditLogPage {
   return { events: page.events.map(parseEvent), total: page.total as number, totalCapped: page.totalCapped, nextCursor: page.nextCursor }
 }
 
-// `params` carries the search and the `to` snapshot; `after` is the cursor of the page before this one.
 export function auditLogQueryOptions(userID: string, organizationID: string, params: string, after: string | undefined, onSignedOut: () => void) {
   return queryOptions({
     queryKey: ['audit-log', userID, organizationID, params, after ?? null],
@@ -57,12 +56,10 @@ export function auditLogQueryOptions(userID: string, organizationID: string, par
       if (after) search.set('after', after)
       const response = await apiFetch(`/v0/orgs/${encodeURIComponent(organizationID)}/audit-log?${search}`, { signal })
       if (response.status === 401) { onSignedOut(); throw new Error('Session expired') }
-      // 404 means the org is gone or the viewer left it; the refreshed org list lets SessionGate show Organization unavailable.
       if (response.status === 404) void client.invalidateQueries({ queryKey: ['organizations', userID], exact: true })
       if (!response.ok) throw new Error('Audit log check failed')
       return parseAuditLogPage(await response.json())
     },
-    // Keep the current rows while the next page or search loads, so the table does not flash.
     placeholderData: keepPreviousData,
     retry: false,
     refetchOnWindowFocus: false,

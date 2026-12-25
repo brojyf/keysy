@@ -1,16 +1,13 @@
 import { defineTool } from "eve/tools";
 import { z } from "zod";
 
-// Grafana Cloud stack earnestsalad2096. The user is the Prometheus instance ID, not a secret.
 const prometheusQueryUrl = "https://prometheus-prod-67-prod-us-west-0.grafana.net/api/prom/api/v1/query";
 const prometheusUser = "3678847";
 const projectRef = "fwlaxjslfaqarfxiuskd";
 const bytesPerMiB = 1024 ** 2;
 const bytesPerGiB = 1024 ** 3;
-// Prometheus keeps the last sample of a series for 5 minutes, so data older than this is not current.
 const maxDataAgeMinutes = 5;
 const windowMinutes = { "1h": 60, "6h": 360, "24h": 1440 };
-// Grafana scrapes once a minute, so allow a little scrape jitter before a peak counts as partial.
 const allowedMissingMinutes = 2;
 
 type Labels = Record<string, string | undefined>;
@@ -85,8 +82,6 @@ How to read it:
     let queryCount = 0;
     let failedCount = 0;
     let firstFailure = "";
-    // A failed query returns no samples, so one failure keeps the other measurements.
-    // The field names the output field that the query fills.
     const query = async (field: string, expression: string): Promise<Sample[]> => {
       queryCount++;
       const url = new URL(prometheusQueryUrl);
@@ -113,8 +108,6 @@ How to read it:
       }
     };
     const value = async (field: string, expression: string) => (await query(field, expression))[0]?.value ?? null;
-    // The coverage counts the raw samples of each metric. A subquery would count steps that reuse the last sample.
-    // "min" needs every series of the metric. "max" needs any series, for metrics whose series come and go.
     const samples = (series: "min" | "max", metric: string) => ({ series, metric });
     const peak = async (
       field: string, expression: string, decimals: number, inputs: ReturnType<typeof samples>[],
@@ -151,7 +144,6 @@ How to read it:
       connectionSamples, max, supavisorSamples, pgbouncerClientsWaiting,
       peakCpuBusy, peakMemoryUsed, peakConnections, peakClientsWaiting,
     ] = await Promise.all([
-      // An instant query returns nothing after 5 minutes without data, so read the last sample in the window.
       value("metricsAt", `last_over_time(${selector("node_time_seconds")}[${window}])`),
       value("databaseUp", selector("pg_up")),
       value("poolerUp", selector("pgbouncer_up")),

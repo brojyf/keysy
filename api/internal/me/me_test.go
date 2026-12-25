@@ -75,7 +75,6 @@ func TestMe(t *testing.T) {
 				}
 				return
 			}
-			// A purged account keeps a valid JWT until it expires; the dashboard signs out only on 401.
 			if scenario == "missing-profile" {
 				if w.Code != 401 || w.Body.String() != `{"error":{"code":"UNAUTHENTICATED","message":"Your session is invalid or has expired. Sign in again."}}` {
 					t.Fatalf("%d %s", w.Code, w.Body.String())
@@ -364,7 +363,6 @@ func TestPatchProfileReadError(t *testing.T) {
 		want    string
 	}{
 		{name: "store error", readErr: errors.New("private"), status: 500, want: `{"error":{"code":"INTERNAL_ERROR","message":"Your profile could not be loaded. Try again later."}}`},
-		// A purged account keeps a valid JWT until it expires; the dashboard signs out only on 401.
 		{name: "purged account", readErr: gorm.ErrRecordNotFound, status: 401, want: `{"error":{"code":"UNAUTHENTICATED","message":"Your session is invalid or has expired. Sign in again."}}`},
 	} {
 		for _, body := range []string{`{"displayName":"Ada"}`, `{"agentAutoApply":true}`} {

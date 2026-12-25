@@ -19,7 +19,6 @@ function storage(initial: Record<string, string> = {}) {
   };
 }
 
-// Run Sourcey's patched sidebar script on a page whose Account group holds /api/me.
 function loadSidebar({ marked = false, groupOpen = false } = {}) {
   const documentListeners: Record<string, Listener> = {};
   const attributes = new Set(marked ? ['data-keysy-nav-reveal'] : []);
@@ -89,7 +88,6 @@ test('a search jump into a collapsed sidebar group asks the next page to reveal 
   expect(sessionStorage.items['keysy:nav-reveal']).toBe('/api/me');
 });
 
-// Run Sourcey's patched search script with one result, /api/me, and open its dialog.
 async function openSearch() {
   const documentListeners: Record<string, Listener[]> = {};
   let onResultClick: Listener = () => {};
@@ -165,7 +163,6 @@ test('pressing Enter on a search result announces the jump before it leaves the 
   expect(location.jumpedTo).toBe('/api/me');
 });
 
-// Run Sourcey's patched head script, which marks the page before paint.
 function loadThemeInit({ saved = '/api/me', pathname = '/api/me', reducedMotion = false } = {}) {
   const attributes = new Set<string>();
   const sessionStorage = storage({ 'keysy:nav-reveal': saved });

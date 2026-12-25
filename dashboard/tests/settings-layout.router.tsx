@@ -1,4 +1,3 @@
-// Runs without tests/setup.ts: the router mock there renders plain links, so it cannot show TanStack's active state.
 import { Window } from 'happy-dom'
 import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { act } from 'react'
@@ -13,7 +12,6 @@ let container: HTMLDivElement
 
 beforeEach(() => {
   browser = new Window({ url: 'https://dashboard.keysy.net' })
-  // The router restores scroll with the bare global scrollTo.
   Object.assign(globalThis, { window: browser, document: browser.document, scrollTo: () => {}, IS_REACT_ACT_ENVIRONMENT: true })
   container = document.createElement('div')
   document.body.append(container)

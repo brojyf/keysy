@@ -46,7 +46,6 @@ export function usePreviewPlayback(
         return;
       }
       const current = createPreviewPlayback();
-      // The deadline has its own clock so story playback speed cannot change it.
       const currentDeadline = createPreviewPlayback();
       run = current;
       deadline = currentDeadline;
@@ -62,7 +61,6 @@ export function usePreviewPlayback(
           completed = true;
           playing = false;
           current.stop();
-          // Motion flushes sampled styles on its next render step.
           if (renderFinalOnComplete || timedOut)
             frame.postRender(() => {
               if (scope.current === root) renderFinal(root);

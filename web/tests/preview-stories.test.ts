@@ -32,7 +32,6 @@ type Checkpoint = {
   composer?: string | null;
 };
 
-// Step through the story without simulating spring physics or browser layout.
 function immediatePlayback(root: HTMLElement) {
   const checkpoints: Checkpoint[] = [];
   const animate: TestAnimation = (targets, frames) => {
@@ -106,7 +105,6 @@ describe("HTML demo stories", () => {
         step.thought === "Finding affected policies…" && step.ms === 900,
     );
     expect(finding!.path).toContain("production/payments/");
-    // Nothing moves until the permissions check is done.
     const verifying = run.checkpoints.find(
       (step) => step.thought === "Verifying permissions…" && step.ms === 900,
     );
@@ -129,7 +127,6 @@ describe("HTML demo stories", () => {
 
   test("mounts the thinking orb before the AI starts so its row never shifts", () => {
     const thinking = scene().querySelector<HTMLElement>(".thinking")!;
-    // Mounting it mid-fade pushed the phrase sideways and flashed its first frames.
     expect(thinking.firstElementChild!.tagName).toBe("CANVAS");
     expect(thinking.lastElementChild!.className).toBe("thinking-text");
   });
@@ -153,7 +150,6 @@ describe("HTML demo stories", () => {
     const characters = stream!.targets as Element[];
     expect(characters.map((span) => span.textContent).join("")).toBe(sentence);
     expect(characters).toHaveLength(sentence.length);
-    // Once streamed, the sentence is plain text again so no filter lingers on it.
     expect(text.textContent).toBe(sentence);
     expect(text.children).toHaveLength(0);
     expect(stream!.frames.filter).toEqual(["blur(4px)", "blur(0px)"]);
@@ -161,7 +157,6 @@ describe("HTML demo stories", () => {
     const total = characters.length;
     const step =
       (stream!.options!.delay as (index: number, total: number) => number)(1, total) - (stream!.options!.delay as (index: number, total: number) => number)(0, total);
-    // Each fade spans many characters, so the sentence washes in instead of ticking.
     expect(stream!.options!.duration! / step).toBeGreaterThanOrEqual(15);
   });
 
@@ -170,7 +165,6 @@ describe("HTML demo stories", () => {
     const run = immediatePlayback(root);
     const composer = root.querySelector<HTMLElement>(".composer-text")!;
     const bubble = root.querySelector<HTMLElement>(".assistant-prompt")!;
-    // Hold the bubble's entrance open to inspect the frame while it is still rising.
     let finishRise: (() => void) | undefined;
     let rise: { frames: DOMKeyframesDefinition; opacityBeforeStart: string } | undefined;
     const animate = run.animate;
@@ -184,13 +178,10 @@ describe("HTML demo stories", () => {
     const story = playHeroStory(run as unknown as PreviewPlayback, root, () => {});
     while (!finishRise) await new Promise((resolve) => setTimeout(resolve, 0));
     await new Promise((resolve) => setTimeout(resolve, 0));
-    // Unhidden while still transparent, so no frame shows it before the fade starts.
     expect(rise!.opacityBeforeStart).toBe("0");
-    // It rises from below with no scaling.
     expect((rise!.frames.y as number[])[0]).toBeGreaterThanOrEqual(16);
     expect((rise!.frames.y as number[]).at(-1)).toBe(0);
     expect(rise!.frames.scale).toBeUndefined();
-    // The composer already shows its placeholder; nothing reappears once the bubble lands.
     expect(composer.textContent).toBe("");
     finishRise!();
     await story;

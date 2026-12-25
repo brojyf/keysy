@@ -39,7 +39,6 @@ async function errorMessage(response: Response) {
   return revokeFailed
 }
 
-// Resolves when the dialog can close: revoked, already gone, or signed out.
 export function useRevokeSession(userID: string, onSignedOut: () => void) {
   const queryClient = useQueryClient()
   const { queryKey } = sessionQueryOptions(userID, onSignedOut)

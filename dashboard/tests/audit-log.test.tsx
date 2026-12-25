@@ -76,7 +76,6 @@ test('Audit log skeleton shows five columns', async () => {
   expect([...container.querySelectorAll('.skeleton-table-row')].map((row) => row.children.length)).toEqual([5, 5, 5, 5, 5, 5])
 })
 
-// Figma Loading › Audit log: in the 940px table (938px inside the border), no bone is wider than its cell minus 14px padding on each side.
 test('Audit log skeleton bones fit their cells in the 940px table', async () => {
   await act(() => root.render(<LoadingSkeleton pathname="/audit-log" />))
   const fractions = [...container.querySelector('.skeleton-table-header')!.getAttribute('style')!.matchAll(/(\d+)fr/g)].map((match) => Number(match[1]))
@@ -90,7 +89,6 @@ test('Audit log skeleton bones fit their cells in the 940px table', async () => 
   }
 })
 
-// Figma Audit log: the table columns are 110 | 190 | 180 | 170 | 288 of the 938px inside the border, the same as the skeleton.
 test('Audit log table columns match the skeleton columns', async () => {
   await render()
   const widths = [...container.querySelectorAll<HTMLElement>('.audit-log-table col')].map((col) => parseFloat(col.style.width))

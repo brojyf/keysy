@@ -100,7 +100,6 @@ func TestCancelDeletion(t *testing.T) {
 		existsErr error
 		want      error
 	}{
-		// Only a pending deletion is written; the existence check never runs.
 		{scenario: "pending", rows: 1},
 		{scenario: "active", exists: new(true)},
 		{scenario: "purged", exists: new(false), want: gorm.ErrRecordNotFound},

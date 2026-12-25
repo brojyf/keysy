@@ -13,7 +13,6 @@ type Event struct {
 	Details                   any
 }
 
-// Record writes one audit event in the caller's transaction.
 func Record(tx *gorm.DB, event Event) error {
 	details, err := json.Marshal(event.Details)
 	if err != nil {

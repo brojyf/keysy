@@ -1,6 +1,5 @@
 import type { ComponentProps } from 'react'
 
-// Mirrors the Figma Icon button component set: Shape = Round | Square.
 const shapeClasses = {
   round: 'icon-button icon-button-round',
   square: 'icon-button icon-button-square',

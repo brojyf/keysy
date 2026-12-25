@@ -4,7 +4,6 @@ import { useCurrentUser } from './current-user'
 import Button from './button'
 import Dialog from './dialog'
 
-// Figma 9 · Settings · General › Leave organization.
 export default function LeaveOrganizationDialog({ ref, organization }: { ref: Ref<HTMLDialogElement>; organization: Organization }) {
   const { leaveOrganization } = useCurrentUser()
   const descriptionId = useId()

@@ -12,7 +12,7 @@ and infrastructure files live in a single Git repository.
 | --- | --- |
 | `api/` | Reserved for the application API service. |
 | `auth/` | Reserved for the authentication service. |
-| `notify/` | Go process that consumes email requests from Kafka and sends them through Resend. |
+| `notify/` | Go process that reads email requests from the outbox and sends them through Resend. |
 | `kms/` | Go service that wraps and unwraps DEKs on the Fly machine over loopback; the API does not call it yet. |
 | `status/` | Reserved for health checks that report whether the services are up. |
 | `cli/` | Go CLI, built with Cobra. |

@@ -37,14 +37,10 @@ func (h *Handler) exchangeIDToken(ctx context.Context, idToken, accessToken, non
 	}, userAgent)
 }
 
-// refreshSession rotates the refresh token. Supabase accepts the old token
-// again only within its reuse interval, so callers must store the new pair.
 func (h *Handler) refreshSession(ctx context.Context, refreshToken, userAgent string) (session, int) {
 	return h.requestSession(ctx, "refresh_token", map[string]string{"refresh_token": refreshToken}, userAgent)
 }
 
-// requestSession returns 400 when Supabase rejects the grant, 503 when it is
-// unavailable, and 502 for an invalid session response.
 func (h *Handler) requestSession(ctx context.Context, grantType string, grant map[string]string, userAgent string) (session, int) {
 	body, _ := json.Marshal(grant)
 	r, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(h.supabaseURL, "/")+"/auth/v1/token?grant_type="+grantType, bytes.NewReader(body))
@@ -53,8 +49,6 @@ func (h *Handler) requestSession(ctx context.Context, grantType string, grant ma
 	}
 	r.Header.Set("Content-Type", "application/json")
 	r.Header.Set("apikey", h.supabaseKey)
-	// Supabase persists this browser context on auth.sessions. Never forward
-	// the inbound Cookie, Authorization, or forwarding headers.
 	r.Header.Set("User-Agent", userAgent)
 	response, err := h.httpClient.Do(r)
 	if err != nil {

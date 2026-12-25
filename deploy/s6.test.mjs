@@ -1,4 +1,3 @@
-// Run on Linux with the s6 package from deploy/Dockerfile.
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -19,7 +18,6 @@ test("keeps restarting the api while it exits during startup", async () => {
 
   const supervise = spawn("s6-supervise", [serviceDirectory], { stdio: "ignore" });
   try {
-    // s6 waits one second between restarts. Five attempts prove it does not give up after the first few.
     const deadline = Date.now() + 20_000;
     let attempts = 0;
     while (attempts < 5 && Date.now() < deadline) {
@@ -33,7 +31,6 @@ test("keeps restarting the api while it exits during startup", async () => {
   }
 });
 
-// nginx forwards /health/kms to kms on port 8083.
 test("starts kms on loopback port 8083", async () => {
   const script = (await readFile(new URL("s6/kms/run", import.meta.url), "utf8")).replace("exec /usr/local/bin/keysy-kms", 'printf %s "$HOST:$PORT"');
   assert.equal(execFileSync("sh", ["-c", script], { encoding: "utf8", env: { PATH: process.env.PATH, PORT: "9999" } }), "127.0.0.1:8083");
@@ -49,8 +46,6 @@ test("stops kms after api and the collector after api, auth, notify, and kms flu
 
   const fakeCollector = join(directory, "otelcol");
   await writeFile(fakeCollector, `#!/bin/sh\ntouch ${collectorUp}\ntrap 'rm ${collectorUp}; exit 0' TERM\nwhile :; do sleep 0.1; done\n`, { mode: 0o755 });
-  // Like api, auth, notify, and kms, the fake stops serving first and sends buffered telemetry after.
-  // kms records whether api was already down when kms was told to stop.
   const fakeService = (name) => `#!/bin/sh
 trap '${name === "kms" ? `test -e ${apiDown} && echo kms-after-api >> ${flushLog} || echo kms-before-api >> ${flushLog}; ` : ""}sleep 0.5; test -e ${collectorUp} && echo ${name}-flushed >> ${flushLog} || echo ${name}-lost >> ${flushLog}; ${name === "api" ? `touch ${apiDown}; ` : ""}exit 0' TERM
 while :; do sleep 0.1; done
@@ -67,7 +62,6 @@ while :; do sleep 0.1; done
   }
   await writeFile(join(scanDirectory, "nginx/run"), "#!/bin/sh\ntrap '' TERM\nwhile :; do sleep 0.1; done\n", { mode: 0o755 });
 
-  // The image's CMD; Fly's init sends it SIGTERM on stop.
   const svscan = spawn("s6-svscan", [scanDirectory], { stdio: "ignore" });
   const exited = new Promise((resolve) => svscan.once("exit", resolve));
   const collectorRunning = () => readFile(collectorUp).then(() => true, () => false);
@@ -79,7 +73,6 @@ while :; do sleep 0.1; done
     await new Promise((resolve) => setTimeout(resolve, 500));
 
     svscan.kill("SIGTERM");
-    // Fly sends SIGKILL 15 seconds after SIGTERM; the collector needs part of that to export.
     deadline = Date.now() + 12_000;
     while ((await collectorRunning()) && Date.now() < deadline) {
       await new Promise((resolve) => setTimeout(resolve, 100));

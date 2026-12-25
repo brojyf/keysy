@@ -1,4 +1,3 @@
-// Paths match design/logo; dashboard.css sets the color for each theme.
 export default function KeysySymbol({ size }: { size: number }) {
   return (
     <svg className="keysy-symbol" width={size} height={size} viewBox="0 0 52 52" fill="currentColor" role="img" aria-label="Keysy">

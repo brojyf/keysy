@@ -9,10 +9,15 @@ test('the implemented schema shows the diagram of the implemented tables', () =>
   expect(schema).toContain('<ThemedImage src="/architecture/implemented-schema.svg" darkSrc="/architecture/implemented-schema-dark.svg" alt="Implemented Supabase tables" />');
   for (const name of ['profiles', 'orgs', 'members', 'org_id', 'user_id', 'role', 'display_name', 'agent_auto_apply', 'deleted_at', 'auth.users.id',
     'invitations', 'started_at', 'last_sent_at', 'invited_by_email', 'invitation_window_started_at', 'invitation_window_sends',
-    'outbox', 'event_id', 'type', 'payload', 'created_at',
+    'outbox', 'event_id', 'type', 'payload', 'created_at', 'attempts', 'next_attempt_at', 'failed_at', 'failure_reason',
     'folders', 'path', 'secrets', 'folder_id', 'key', 'value_ciphertext', 'wrapped_dek']) {
     for (const diagram of diagrams) expect(diagram).toContain(`>${name}</text>`);
   }
+});
+
+test('the light and dark diagrams differ only in their styles', () => {
+  const [light, dark] = diagrams.map((diagram) => diagram.replace(/<style>.*?<\/style>/s, ''));
+  expect(dark).toBe(light);
 });
 
 test('audit events show their nullable target', () => {
@@ -47,13 +52,15 @@ test('the ERD section shows only the diagram', () => {
   expect(schema.slice(schema.indexOf('## ERD'))).toBe('## ERD\n\n<ThemedImage src="/architecture/erd.svg" darkSrc="/architecture/erd-dark.svg" alt="Entity relationship diagram" />\n');
 });
 
-test('architecture sources show email delivery without the audit service', async () => {
-  for (const name of ['system-architecture.json', 'system-architecture-vertical.json']) {
-    const source = await Bun.file(new URL(`../public/architecture/${name}`, import.meta.url)).json();
-    expect(source.components.map((node: { id: string }) => node.id)).not.toContain('audit');
-    expect(source.components.map((node: { id: string }) => node.id)).not.toContain('auditdb');
-    expect(source.components.find((node: { id: string }) => node.id === 'kafka').sublabel).toBe('email');
-    expect(source.connections.some((edge: { from: string; to: string }) => ['audit', 'auditdb'].includes(edge.from) || ['audit', 'auditdb'].includes(edge.to))).toBe(false);
+test('both architecture layouts show notify polling the outbox without Kafka or the audit service', async () => {
+  for (const name of ['system-architecture', 'system-architecture-vertical']) {
+    const source = await Bun.file(new URL(`../public/architecture/${name}.json`, import.meta.url)).json();
+    const removed = ['audit', 'auditdb', 'relay', 'kafka'];
+    expect(source.components.some((node: { id: string }) => removed.includes(node.id))).toBe(false);
+    expect(source.connections.some((edge: { from: string; to: string }) => removed.includes(edge.from) || removed.includes(edge.to))).toBe(false);
+    expect(source.connections).toContainEqual(expect.objectContaining({ from: 'supabase', to: 'notify', label: 'poll outbox' }));
+    const html = await Bun.file(new URL(`../public/architecture/${name}.html`, import.meta.url)).text();
+    expect(html).toContain('data-edge-from="supabase" data-edge-to="notify"');
   }
 });
 

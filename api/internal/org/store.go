@@ -57,8 +57,6 @@ func (s Store) List(ctx context.Context, userID string) ([]Membership, error) {
 	return memberships, err
 }
 
-// Delete locks the org row before the Owner check. The check is a new statement,
-// so it sees an ownership transfer that committed while Delete waited for the lock.
 func (s Store) Delete(ctx context.Context, userID, orgID string) (bool, error) {
 	var deleted bool
 	err := s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -75,7 +73,6 @@ func (s Store) Delete(ctx context.Context, userID, orgID string) (bool, error) {
 	return deleted, nil
 }
 
-// Rename reports false when the org is missing, deleted, or the caller is not its owner.
 func (s Store) Rename(ctx context.Context, userID, orgID, name string) (bool, error) {
 	result := s.DB.WithContext(ctx).Exec(`UPDATE public.orgs SET name = ? WHERE id = ? AND EXISTS (SELECT 1 FROM public.members AS members
 		WHERE members.org_id = orgs.id AND members.user_id = ? AND members.role = 'owner')`, name, orgID, userID)

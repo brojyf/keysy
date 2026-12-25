@@ -1,6 +1,5 @@
 export type FolderNode = { name: string; path: string; children: FolderNode[] }
 
-// GET /v0/orgs/{orgId}/secrets lists only folders that hold secrets, so parent folders come from the paths.
 export function buildFolderTree(paths: string[]): FolderNode[] {
   const top: FolderNode[] = []
   const byPath = new Map<string, FolderNode>()
@@ -22,13 +21,11 @@ export function buildFolderTree(paths: string[]): FolderNode[] {
   return top
 }
 
-// Byte order, like the API: `a` before `a-b`, although the path `a-b/x` sorts before `a/y`.
 function sortByName(nodes: FolderNode[]) {
   nodes.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
   for (const node of nodes) sortByName(node.children)
 }
 
-// `production/api` → [`production`, `production/api`].
 export function pathAndAncestors(path: string): string[] {
   if (!path) return []
   const segments = path.split('/')

@@ -15,7 +15,6 @@ function PageHeader({ width, action = false }: { width: number; action?: boolean
   )
 }
 
-// A null cell stays empty, like a hover-only row action.
 function Table({ columns, headers, rows, sortColumn, rowHeight = 43, boneHeight = 12, className = '' }: { columns: number[]; headers: (number | null)[]; rows: (number | number[] | null)[][]; sortColumn?: number; rowHeight?: number; boneHeight?: number; className?: string }) {
   const style = { gridTemplateColumns: columns.map((width) => `minmax(0, ${width}fr)`).join(' ') } as CSSProperties
   return (
@@ -84,7 +83,6 @@ function Services() {
     </div>
   )
 }
-// The member table of Loading › Members; the Members page also shows it while its list loads.
 export function MemberTableSkeleton() {
   return (
     <div className="skeleton-member-table" aria-busy="true">
@@ -93,7 +91,6 @@ export function MemberTableSkeleton() {
   )
 }
 
-// Figma has no Loading › Invitations; this follows the Members table skeleton with the People · Invitations columns.
 export function InvitationTableSkeleton() {
   return (
     <div className="skeleton-member-table" aria-busy="true">
@@ -125,7 +122,6 @@ function Invitations() {
     </>
   )
 }
-// The table of Loading › Audit log; the Audit log page also shows it while its first page loads.
 export function AuditLogTableSkeleton() {
   return <Table className="skeleton-audit-table" columns={[110, 190, 180, 170, 288]} headers={[27, 14, 41, 36, 34]} rows={[[59, 53, 132, 53, 194], [67, 67, 132, 67, 160], [61, 67, 133, 67, 149], [71, 67, 133, 67, 112], [41, 53, 132, 53, 165], [40, 53, 81, 53, 81]]} />
 }
@@ -193,7 +189,6 @@ function Account() {
   )
 }
 
-// The table part of Loading › Sessions; the Sessions page also shows it while its list loads.
 export function SessionsSkeleton() {
   return (
     <div className="skeleton-sessions">
@@ -245,7 +240,6 @@ function SkeletonRail() {
   )
 }
 
-// More specific paths come first.
 const pages = { secrets: Secrets, services: Services, 'people/invitations': Invitations, people: Members, 'audit-log': AuditLog, settings: Settings, 'account/sessions': AccountSessions, account: Account }
 
 export default function LoadingSkeleton({ pathname }: { pathname: string }) {

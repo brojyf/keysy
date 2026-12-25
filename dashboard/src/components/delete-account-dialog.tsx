@@ -14,7 +14,6 @@ import Dialog from './dialog'
 
 type OwnedOrganization = { id: string; name: string }
 
-// A 409 ORG_OWNER lists the orgs the user owns; any other body gives an empty list.
 async function ownedOrganizationsFrom(response: Response): Promise<OwnedOrganization[]> {
   try {
     const { error } = await response.json() as { error?: { organizations?: unknown } }
@@ -24,7 +23,6 @@ async function ownedOrganizationsFrom(response: Response): Promise<OwnedOrganiza
   return []
 }
 
-// The DELETE may have committed even when its response is lost, so read the account state again.
 async function deletionScheduled() {
   try {
     const response = await apiFetch('/v0/me')
@@ -46,8 +44,6 @@ export default function DeleteAccountDialog({ ref }: { ref: Ref<HTMLDialogElemen
   const [listedOrganizations, setListedOrganizations] = useState<OwnedOrganization[] | null>(null)
   const mounted = useRef(false)
   useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
-  // The api refuses to delete an org owner, so show what to hand over first.
-  // The api list replaces the dashboard list when that one is out of date.
   const ownedOrganizations = listedOrganizations ?? organizations.filter((organization) => organization.role === 'owner')
   const valid = ownedOrganizations.length === 0 && confirmation === user.email
 
@@ -63,14 +59,11 @@ export default function DeleteAccountDialog({ ref }: { ref: Ref<HTMLDialogElemen
     }
     const outcomeUnknown = !response || response.status >= 500
     if (response?.status === 204 || (outcomeUnknown && await deletionScheduled())) {
-      // The api revokes every session, but the access cookie stays valid until it expires, so clear it too.
       await logoutSession(serviceURLs().authURL).catch(() => {})
-      // A full page load drops all signed-in state before the signed-out page shows.
       window.location.replace('/account-deleted')
       return
     }
     const listed = response?.status === 409 ? await ownedOrganizationsFrom(response) : []
-    // The session gate checks org routes against the shared org list, so refresh it to open the listed orgs.
     if (listed.length > 0) void queryClient.invalidateQueries({ queryKey: organizationQueryOptions(user.id, undefined, onSignedOut).queryKey, exact: true })
     if (!mounted.current) return
     if (listed.length > 0) setListedOrganizations(listed)

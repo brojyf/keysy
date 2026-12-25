@@ -201,7 +201,6 @@ describe("product previews", () => {
     const nativeAnimate = browser.Element.prototype.animate;
     const waapi = spyOn(browser.Element.prototype, "animate").mockImplementation(function (this: Element, ...args) {
       const animation = nativeAnimate.apply(this, args);
-      // Happy DOM eagerly creates this promise; Motion uses its own completion promise.
       void animation.finished.catch((error) => {
         if (error.name !== "AbortError") throw error;
       });
@@ -416,7 +415,6 @@ describe("product previews", () => {
     const nativeAnimate = browser.Element.prototype.animate;
     const waapi = spyOn(browser.Element.prototype, "animate").mockImplementation(function (this: Element, ...args) {
       const animation = nativeAnimate.apply(this, args);
-      // Happy DOM stores playbackRate as a field without rescheduling its finish timer.
       let rate = animation.playbackRate;
       Object.defineProperty(animation, "playbackRate", {
         get: () => rate,

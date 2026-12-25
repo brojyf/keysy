@@ -5,5 +5,4 @@ export default defineAgent({
   model: google("gemini-helium"),
   reasoning: "high",
   defaultTools: false,
-  build: { externalDependencies: ["@platformatic/kafka"] },
 });

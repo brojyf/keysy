@@ -18,8 +18,6 @@ export default function HeroAssistant({
       <div className="assistant-thread" aria-hidden="true">
         <p className="assistant-prompt">{prompt}</p>
         <div className="thinking" hidden>
-          {/* Mounted up front: mounting it mid-entrance pushed the phrase aside and
-              flashed the orb's first frames. It idles, paused, until the AI thinks. */}
           <ThinkingOrb
             state={orbState ?? "searching"}
             size={20}

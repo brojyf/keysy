@@ -1,12 +1,10 @@
 import { defineTool } from "eve/tools";
 import { z } from "zod";
 
-// Not officially supported for external use, but flyctl depends on it. It keeps about 7 days.
 const flyLogsUrl = "https://api.fly.io/api/v1/apps/keysy/logs";
 const pageSize = 100;
 const maxPages = 100;
 const sinceUnitMs = { m: 60_000, h: 3_600_000, d: 86_400_000 } as const;
-// Older lines are gone, so a longer since would read 7 days and still report complete.
 const maxSinceMs = 7 * sinceUnitMs.d;
 
 function sinceToMs(since: string) {
@@ -18,7 +16,6 @@ type FlyLogsResponse = {
   meta: { next_token: string };
 };
 
-// api and auth write one JSON "request" line per HTTP request. Loki has them, and they hide everything else.
 function isRequestLine(message: string) {
   if (!message.startsWith("{")) return false;
   try {
@@ -59,7 +56,6 @@ How to query:
     if (!token) throw new Error("FLY_API_TOKEN is not set");
 
     const sinceMs = sinceToMs(since);
-    // The API pages forward from next_token, a start time in nanoseconds.
     let nextToken = String(BigInt(Date.now() - sinceMs) * 1_000_000n);
     const needle = contains?.toLowerCase();
     const lines: { time: string; provider: string; machine: string; message: string }[] = [];
@@ -72,7 +68,6 @@ How to query:
       const body = (await response.json()) as FlyLogsResponse;
 
       for (const { attributes } of body.data) {
-        // Strip ANSI color codes from Fly init output.
         const message = attributes.message.replace(/\x1b\[[0-9;]*m/g, "");
         if (isRequestLine(message)) continue;
         if (needle && !message.toLowerCase().includes(needle)) continue;

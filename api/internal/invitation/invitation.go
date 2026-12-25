@@ -62,7 +62,6 @@ func List(invitations Invitations) gin.HandlerFunc {
 	}
 }
 
-// readInvitation validates the request and returns the lowercase email and the role. It writes the error response itself.
 func readInvitation(c *gin.Context) (string, string, bool) {
 	if c.Request.URL.RawQuery != "" {
 		middleware.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "Remove the query string and try again.")
@@ -81,11 +80,8 @@ func readInvitation(c *gin.Context) (string, string, bool) {
 		return "", "", false
 	}
 	email = strings.TrimSpace(email)
-	// Only ASCII is allowed, checked before lowercasing: Go and Postgres lowercase some other letters
-	// differently, and Go lowercases İ to the ASCII i.
 	nonASCII := strings.ContainsFunc(email, func(r rune) bool { return r > unicode.MaxASCII })
 	email = strings.ToLower(email)
-	// ParseAddress also accepts display names and comments, so the parsed address must equal the input.
 	address, err := mail.ParseAddress(email)
 	if len(email) > 254 || nonASCII || err != nil || address.Address != email {
 		middleware.Error(c, http.StatusBadRequest, "INVALID_EMAIL", "Enter a valid email address.")

@@ -24,9 +24,6 @@ import { useTooltipDismissal } from '../lib/use-tooltip-dismissal'
 const roleLabels = { admin: 'Admin', developer: 'Developer' }
 const statusLabels = { pending: 'Pending', expired: 'Expired' }
 
-// Figma People · Invitations. Every member sees the list; the Owner and Admins get a row menu.
-// Resend emails pending invitations again and renews expired ones (the Owner picks the role first).
-// Change role (Owner, pending only) and Cancel or Delete each open a dialog.
 export default function InvitationList() {
   const { user, organization, onSignedOut } = useCurrentUser()
   const invitationQuery = useQuery({ ...invitationQueryOptions(user.id, organization?.id ?? '', onSignedOut), enabled: !!organization })
@@ -36,14 +33,12 @@ export default function InvitationList() {
   const inviteDialog = useRef<HTMLDialogElement>(null)
   const failedDialog = useRef<HTMLDialogElement>(null)
   const resendDialog = useRef<HTMLDialogElement>(null)
-  // `opening` changes on every open, so the dialog remounts and starts from the invitation's role.
   const [resendTarget, setResendTarget] = useState<{ email: string; role: 'admin' | 'developer'; opening: number } | null>(null)
   const roleDialog = useRef<HTMLDialogElement>(null)
   const cancelDialog = useRef<HTMLDialogElement>(null)
   const [roleTarget, setRoleTarget] = useState<{ invitation: Invitation; opening: number } | null>(null)
   const [cancelTarget, setCancelTarget] = useState<{ invitation: Invitation; opening: number } | null>(null)
   const mounted = useRef(false)
-  // Failures wait in line, so a later one never replaces the failure on screen.
   const [failures, setFailures] = useState<Array<{ message: string; requestId: string | null; retry: (() => void) | null }>>([])
   const [sentToast, setSentToast] = useState<ToastMessage | null>(null)
   const dismissToast = useCallback((toastId: number) => setSentToast((current) => (current?.id === toastId ? null : current)), [])
@@ -62,7 +57,6 @@ export default function InvitationList() {
   const hasActions = owner || organization?.role === 'admin'
   const columnCount = hasActions ? 4 : 3
   const search = query.trim().toLowerCase()
-  // A failed refetch keeps the old data; never show it after an error.
   const invitations = (invitationQuery.isError ? [] : invitationQuery.data ?? [])
     .filter(({ email }) => email.includes(search))
     .sort((a, b) => (direction === 'ascending' ? 1 : -1) * a.email.localeCompare(b.email))
@@ -83,8 +77,6 @@ export default function InvitationList() {
       }
       if (response.status === 404) void client.invalidateQueries({ queryKey: ['organizations', user.id], exact: true })
       const body = response.status === 201 ? null : await response.json().catch(() => null)
-      // INVITATION_EXISTS: an earlier click or another admin already renewed it. The database
-      // sends no second email, so there is no lock here; the refetch shows the invitation as it is.
       if (response.status === 201 || body?.error?.code === 'INVITATION_EXISTS') {
         void client.invalidateQueries({ queryKey: ['invitations', user.id, organization.id] })
         return
@@ -93,13 +85,10 @@ export default function InvitationList() {
       if (response.status === 429 && body?.error?.code === 'INVITATION_LIMIT_REACHED' && typeof body.error.message === 'string') {
         message = body.error.message
       }
-    } catch {
-      // Network failures use the generic message.
-    }
+    } catch {}
     if (mounted.current) setFailures((current) => [...current, { message, requestId, retry: () => void renew(email, role) }])
   }
 
-  // Resends a pending invitation. Retry shows only when retrying can succeed (network, 5xx, org email limit).
   async function resendPending(id: string, email: string) {
     if (!organization) return
     let message = `Keysy couldn't send the invitation to ${email}. Try again in a moment.`
@@ -118,24 +107,19 @@ export default function InvitationList() {
       const body = await response.json().catch(() => null)
       const code = body?.error?.code
       if (response.status === 403 || code === 'ORG_NOT_FOUND') void client.invalidateQueries({ queryKey: ['organizations', user.id], exact: true })
-      // A 403 can also mean the Owner changed the invitation's role.
       if (response.status === 403 || code === 'INVITATION_NOT_FOUND' || code === 'INVITATION_EXPIRED') void client.invalidateQueries({ queryKey: ['invitations', user.id, organization.id] })
       if (response.status < 500 && typeof body?.error?.message === 'string') message = body.error.message
       if (response.status < 500 && code !== 'INVITATION_LIMIT_REACHED') retry = null
       else requestId = response.headers.get('X-Request-ID') || null
-    } catch {
-      // Network failures use the generic message.
-    }
+    } catch {}
     if (mounted.current) setFailures((current) => [...current, { message, requestId, retry }])
   }
 
-  // The list is not refetched while the page stays open, so count the days left when the tooltip opens.
   function showExpiry(badge: HTMLElement, expiresAt: string) {
     badge.dataset.tooltip = expiryLabel(expiresAt, Date.now())
   }
 
   function openResendDialog(email: string, role: 'admin' | 'developer') {
-    // Render the dialog for this invitation before opening it.
     flushSync(() => setResendTarget((target) => ({ email, role, opening: (target?.opening ?? 0) + 1 })))
     if (resendDialog.current) openDialog(resendDialog.current)
   }
@@ -163,7 +147,6 @@ export default function InvitationList() {
         <TableSearch label="Search invitations" value={query} onChange={setQuery} />
         {hasActions && <Button variant="primary" onClick={openInviteDialog}>Invite member</Button>}
       </div>
-      {/* Always mounted, so the tooltip dismissal attaches before the list loads. */}
       <div ref={tooltipRef} className="invitation-table-region">
         {invitationQuery.isPending ? (
           <>

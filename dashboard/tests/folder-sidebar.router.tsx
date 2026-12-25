@@ -1,4 +1,3 @@
-// Runs without tests/setup.ts: the router mock there renders plain links, so it cannot show TanStack's active state.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from '@tanstack/react-router'
 import { Window } from 'happy-dom'
@@ -15,7 +14,6 @@ const originalFetch = globalThis.fetch
 
 beforeEach(() => {
   browser = new Window({ url: 'https://dashboard.keysy.net' })
-  // The router restores scroll with the bare global scrollTo.
   Object.assign(globalThis, { window: browser, document: browser.document, scrollTo: () => {}, IS_REACT_ACT_ENVIRONMENT: true })
   globalThis.fetch = (async () => Response.json([{ folder: 'production/api', keys: ['DATABASE_URL'] }])) as unknown as typeof fetch
   container = document.createElement('div')

@@ -14,10 +14,6 @@ import (
 
 const instrumentationName = "github.com/brojyf/keysy/auth/internal/middleware"
 
-// Telemetry records one server span and one duration measurement per request.
-// Like Log, it records only the method, route template, status, and request ID:
-// never raw paths, queries, headers, client addresses, or user agents.
-// It runs first so the span covers recovery and sees the final status.
 func Telemetry(tracerProvider trace.TracerProvider, meterProvider metric.MeterProvider) gin.HandlerFunc {
 	tracer := tracerProvider.Tracer(instrumentationName)
 	duration, err := meterProvider.Meter(instrumentationName).Float64Histogram("http.server.request.duration",
@@ -46,7 +42,6 @@ func Telemetry(tracerProvider trace.TracerProvider, meterProvider metric.MeterPr
 	}
 }
 
-// requestMethod maps unknown methods to "_OTHER" so arbitrary input cannot create new series.
 func requestMethod(method string) string {
 	switch method {
 	case http.MethodGet, http.MethodHead, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete, http.MethodConnect, http.MethodOptions, http.MethodTrace:
