@@ -112,7 +112,7 @@ func TestLoginShowsAFailureWhenTheSignInIsNotSaved(t *testing.T) {
 	if err := os.WriteFile(notADirectory, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	expect(t, "login", exitError, "", "not a directory")
+	expect(t, "login", exitError, "", "Error: mkdir "+notADirectory)
 	expectDonePage(t, responses(), "failed")
 	if len(f.active) != 0 {
 		t.Fatalf("active sessions = %v, want none", f.active)
