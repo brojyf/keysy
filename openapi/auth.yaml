@@ -671,7 +671,7 @@ paths:
       operationId: logoutCLI
       security: []
       summary: Sign out the CLI
-      description: Revokes the CLI session. Access tokens already issued stay valid until they expire.
+      description: Renews the CLI session, then revokes it, so an expired access token cannot leave the session active. Access tokens already issued stay valid until they expire.
       requestBody:
         required: true
         content:
@@ -679,11 +679,11 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [accessToken]
+              required: [refreshToken]
               properties:
-                accessToken:
+                refreshToken:
                   type: string
-                  description: An access token that has not expired.
+                  description: The current refresh token.
       responses:
         '204':
           description: Signed out.
@@ -708,7 +708,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '401':
-          description: SESSION_EXPIRED. The access token is not valid.
+          description: SESSION_EXPIRED. The refresh token is not valid.
           headers:
             X-Request-ID:
               $ref: '#/components/headers/RequestID'

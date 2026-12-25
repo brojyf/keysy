@@ -1951,11 +1951,11 @@ components:
           description: The Supabase session ID.
         client:
           type: string
-          enum: [web]
-          description: The client that created the session. Only `web` exists today.
+          enum: [web, cli]
+          description: The client that created the session.
         device:
           type: string
-          description: Formatted as `<Browser> on <OS>`, for example `Chrome on macOS`. `Unknown device` when it cannot be detected.
+          description: Formatted as `<Browser> on <OS>` for `web`, for example `Chrome on macOS`, and as the operating system for `cli`. `Unknown device` when it cannot be detected.
           example: Chrome on macOS
         lastUsedAt:
           type: string

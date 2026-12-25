@@ -251,7 +251,7 @@ test('the organization row menu links to the dashboard and settings', async () =
 
 const minute = 60_000
 const apiSessions = () => [
-  { id: 'session-old', client: 'web', device: 'Firefox on Linux', lastUsedAt: '2025-10-12T09:00:00Z', current: false },
+  { id: 'session-old', client: 'cli', device: 'Linux', lastUsedAt: '2025-10-12T09:00:00Z', current: false },
   { id: 'session-current', client: 'web', device: 'Chrome on macOS', lastUsedAt: new Date(Date.now() - 3 * minute).toISOString(), current: true },
   { id: 'session-phone', client: 'web', device: 'Safari on iOS', lastUsedAt: new Date(Date.now() - 125 * minute).toISOString(), current: false },
 ]
@@ -310,7 +310,7 @@ test('Sessions lists API sessions newest first and marks the current one', async
   expect(tableRows().map((row) => row.slice(0, 3))).toEqual([
     ['Web', 'Chrome on macOS', 'Now'],
     ['Web', 'Safari on iOS', '2 hours ago'],
-    ['Web', 'Firefox on Linux', 'Oct 12, 2025'],
+    ['CLI', 'Linux', 'Oct 12, 2025'],
   ])
   expect(headerSort('Last used').getAttribute('aria-sort')).toBe('descending')
   const rows = [...container.querySelectorAll('tbody tr')]
@@ -318,7 +318,7 @@ test('Sessions lists API sessions newest first and marks the current one', async
   expect(rows[0].querySelector('.account-session-status')?.textContent).toBe('This session')
   expect([...container.querySelectorAll<HTMLButtonElement>('tbody button.icon-button-square')].map((button) => button.getAttribute('aria-label'))).toEqual([
     'More actions for Safari on iOS',
-    'More actions for Firefox on Linux',
+    'More actions for Linux',
   ])
 })
 
@@ -334,7 +334,9 @@ test('Sessions search matches the client or the device', async () => {
   sessionsAPI()
   await renderSessions()
   await search('web')
-  expect(tableRows()).toHaveLength(3)
+  expect(tableRows()).toHaveLength(2)
+  await search('cli')
+  expect(tableRows().map((row) => row[1])).toEqual(['Linux'])
   await search('SAFARI')
   expect(tableRows().map((row) => row[1])).toEqual(['Safari on iOS'])
   await search('acme')
@@ -382,7 +384,7 @@ test('revoking a session confirms, deletes it, and refetches the list', async ()
     'DELETE https://api.keysy.net/v0/me/sessions/session-phone',
     'GET https://api.keysy.net/v0/me/sessions',
   ])
-  expect(tableRows().map((row) => row[1])).toEqual(['Chrome on macOS', 'Firefox on Linux'])
+  expect(tableRows().map((row) => row[1])).toEqual(['Chrome on macOS', 'Linux'])
 })
 
 test('a session that is already gone closes the dialog and refetches the list', async () => {

@@ -67,6 +67,8 @@ services.
     `POST /v0/auth/cli/token` checks the CLI verifier, then exchanges the Google
     code for a separate Supabase session. No server state is needed, because
     Google accepts its code only once.
+  - `POST /v0/auth/cli/logout` takes the refresh token and refreshes first, so an
+    expired access token cannot leave the session active.
   - Credentialed CORS is allowed only for logout and refresh, and only from the
     exact origin of `WEB_APP_URL`.
 

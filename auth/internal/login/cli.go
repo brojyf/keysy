@@ -1,6 +1,7 @@
 package login
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -106,22 +107,31 @@ func (h *Handler) refreshCLI(c *gin.Context) {
 }
 
 func (h *Handler) logoutCLI(c *gin.Context) {
-	var body struct{ AccessToken string }
+	var body struct{ RefreshToken string }
 	if !readCLIBody(c, &body) {
 		return
 	}
-	token, err := h.openTokenCookie(cliAccessName, body.AccessToken)
+	token, err := h.openTokenCookie(cliRefreshName, body.RefreshToken)
 	if err != nil {
 		respondError(c, http.StatusUnauthorized, "SESSION_EXPIRED", "Your session has expired. Sign in again.")
 		return
 	}
-	status, err := h.revokeSession(c.Request.Context(), token)
-	if err != nil || (status != http.StatusNoContent && status != http.StatusUnauthorized && status != http.StatusForbidden) {
-		logSignOutFailure(c.Request.Context(), status, err)
-		respondError(c, http.StatusServiceUnavailable, "LOGOUT_UNAVAILABLE", "Sign-out is temporarily unavailable. Try again later.")
+	ctx, cancel := context.WithTimeout(c.Request.Context(), logoutTimeout)
+	defer cancel()
+	refreshed, status := h.refreshSession(ctx, token, c.Request.UserAgent())
+	if status == http.StatusBadRequest {
+		c.Status(http.StatusNoContent)
 		return
 	}
-	c.Status(http.StatusNoContent)
+	if status == 0 {
+		status, err = h.revokeSession(ctx, refreshed.AccessToken)
+		if err == nil && status == http.StatusNoContent {
+			c.Status(http.StatusNoContent)
+			return
+		}
+		logSignOutFailure(ctx, status, err)
+	}
+	respondError(c, http.StatusServiceUnavailable, "LOGOUT_UNAVAILABLE", "Sign-out is temporarily unavailable. Try again later.")
 }
 
 func (h *Handler) respondCLISession(c *gin.Context, s session) {

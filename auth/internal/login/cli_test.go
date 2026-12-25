@@ -76,12 +76,12 @@ func TestCLISession(t *testing.T) {
 	if f.googleForm.Get("code") != "google-code" || f.googleForm.Get("code_verifier") == "" || f.supabaseAgent != "keysy-cli/test (darwin)" {
 		t.Errorf("Google form %v, Supabase agent %q", f.googleForm, f.supabaseAgent)
 	}
-	access, _ := decodeCLISession(t, f.postCLI("refresh", map[string]string{"refreshToken": refresh}))
+	_, refresh = decodeCLISession(t, f.postCLI("refresh", map[string]string{"refreshToken": refresh}))
 	if f.refreshGrant["refresh_token"] != "keysy-refresh" {
 		t.Errorf("refresh grant = %v", f.refreshGrant)
 	}
 	f.logoutToken = "keysy-access-2"
-	if w := f.postCLI("logout", map[string]string{"accessToken": access}); w.Code != http.StatusNoContent || f.logoutCalls != 1 {
+	if w := f.postCLI("logout", map[string]string{"refreshToken": refresh}); w.Code != http.StatusNoContent || f.logoutCalls != 1 || f.refreshGrant["refresh_token"] != "keysy-refresh-2" {
 		t.Errorf("logout = %d, calls %d", w.Code, f.logoutCalls)
 	}
 }
@@ -110,9 +110,8 @@ func TestBrowserAndCLITokensAreNotInterchangeable(t *testing.T) {
 	if w := f.postCLI("refresh", map[string]string{"refreshToken": browser}); w.Code != http.StatusUnauthorized {
 		t.Errorf("browser refresh token = %d", w.Code)
 	}
-	access := sealTestCookie(f.handler, accessCookieName, "keysy-access")
-	if w := f.postCLI("logout", map[string]string{"accessToken": access}); w.Code != http.StatusUnauthorized {
-		t.Errorf("browser access token = %d", w.Code)
+	if w := f.postCLI("logout", map[string]string{"refreshToken": browser}); w.Code != http.StatusUnauthorized {
+		t.Errorf("logout with a browser refresh token = %d", w.Code)
 	}
 	if f.refreshCalls != 0 || f.logoutCalls != 0 {
 		t.Error("a browser token reached Supabase")
@@ -128,10 +127,18 @@ func TestCLIUpstreamFailures(t *testing.T) {
 			t.Errorf("refresh with Supabase %d = %d, want %d", upstream, w.Code, want)
 		}
 	}
-	for upstream, want := range map[int]int{403: 204, 500: 503} {
-		f.logoutStatus = upstream
-		if w := f.postCLI("logout", map[string]string{"accessToken": sealTestCookie(f.handler, cliAccessName, "keysy-access")}); w.Code != want {
-			t.Errorf("logout with Supabase %d = %d, want %d", upstream, w.Code, want)
+	f.logoutToken = "keysy-access-2"
+	for _, tc := range []struct{ refresh, logout, want, logoutCalls int }{
+		{400, 204, 204, 0},
+		{500, 204, 503, 0},
+		{200, 401, 503, 1},
+		{200, 403, 503, 1},
+		{200, 500, 503, 1},
+		{200, 204, 204, 1},
+	} {
+		f.refreshStatus, f.logoutStatus, f.logoutCalls = tc.refresh, tc.logout, 0
+		if w := f.postCLI("logout", refresh); w.Code != tc.want || f.logoutCalls != tc.logoutCalls {
+			t.Errorf("logout with Supabase refresh %d and logout %d = %d after %d calls, want %d after %d", tc.refresh, tc.logout, w.Code, f.logoutCalls, tc.want, tc.logoutCalls)
 		}
 	}
 }

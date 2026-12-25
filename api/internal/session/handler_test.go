@@ -62,7 +62,7 @@ func TestList(t *testing.T) {
 					return nil, ctx.Err()
 				}
 				return []Session{
-					{ID: otherSessionID, UserAgent: "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0", LastUsedAt: time.Date(2026, 11, 3, 4, 0, 0, 0, vancouver)},
+					{ID: otherSessionID, UserAgent: "keysy-cli/0.1.0 (linux)", LastUsedAt: time.Date(2026, 11, 3, 4, 0, 0, 0, vancouver)},
 					{ID: currentSessionID, LastUsedAt: time.Date(2026, 11, 2, 9, 30, 15, 123, time.UTC)},
 				}, nil
 			}})
@@ -85,7 +85,7 @@ func TestList(t *testing.T) {
 					t.Fatalf("%d %s", w.Code, w.Body.String())
 				}
 			default:
-				want := `[{"id":"` + otherSessionID + `","client":"web","device":"Firefox on Linux","lastUsedAt":"2026-11-03T12:00:00Z","current":false},` +
+				want := `[{"id":"` + otherSessionID + `","client":"cli","device":"Linux","lastUsedAt":"2026-11-03T12:00:00Z","current":false},` +
 					`{"id":"` + currentSessionID + `","client":"web","device":"Unknown device","lastUsedAt":"2026-11-02T09:30:15.000000123Z","current":true}]`
 				if w.Code != 200 || w.Body.String() != want {
 					t.Fatalf("%d %s", w.Code, w.Body.String())

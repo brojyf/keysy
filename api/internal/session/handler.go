@@ -42,10 +42,11 @@ func List(sessions Sessions) gin.HandlerFunc {
 		}
 		response := make([]sessionResponse, 0, len(found))
 		for _, s := range found {
+			client, device := describe(s.UserAgent)
 			response = append(response, sessionResponse{
 				ID:         s.ID,
-				Client:     "web",
-				Device:     deviceName(s.UserAgent),
+				Client:     client,
+				Device:     device,
 				LastUsedAt: s.LastUsedAt.UTC().Format(time.RFC3339Nano),
 				Current:    s.ID == c.GetString("session_id"),
 			})

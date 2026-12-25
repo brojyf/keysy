@@ -19,3 +19,18 @@ func TestDeviceName(t *testing.T) {
 		}
 	}
 }
+
+func TestDescribe(t *testing.T) {
+	for _, tc := range []struct{ userAgent, client, device string }{
+		{"keysy-cli/dev (darwin)", "cli", "macOS"},
+		{"keysy-cli/0.1.0 (linux)", "cli", "Linux"},
+		{"keysy-cli/0.1.0 (windows)", "cli", "Windows"},
+		{"keysy-cli/0.1.0", "cli", "Unknown device"},
+		{"Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0", "web", "Firefox on Linux"},
+		{"", "web", "Unknown device"},
+	} {
+		if client, device := describe(tc.userAgent); client != tc.client || device != tc.device {
+			t.Errorf("describe(%q) = %q, %q, want %q, %q", tc.userAgent, client, device, tc.client, tc.device)
+		}
+	}
+}
