@@ -118,17 +118,23 @@ func TestCLICallbackLinksGoOnlyToThisDevice(t *testing.T) {
 	}
 }
 
-func TestCancelOnTheGooglePageStopsTheCLI(t *testing.T) {
+func TestGoogleErrorsStopTheCLI(t *testing.T) {
 	f := newFixture(t)
-	start := f.get("/v0/auth/cli?challenge=" + cliChallenge() + "&port=51234")
-	location, err := url.Parse(start.Header().Get("Location"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	w := f.callback(start.Result().Cookies()[0], url.Values{"state": {location.Query().Get("state")}, "error": {"access_denied"}})
-	want := "http://127.0.0.1:51234/callback?" + url.Values{"state": {cliChallenge()}, "error": {"access_denied"}}.Encode()
-	if w.Code != http.StatusFound || w.Header().Get("Location") != want {
-		t.Errorf("cancel = %d %q, want a redirect to %q", w.Code, w.Header().Get("Location"), want)
+	for googleError, cliError := range map[string]string{
+		"access_denied":           "access_denied",
+		"server_error":            "server_error",
+		"temporarily_unavailable": "server_error",
+	} {
+		start := f.get("/v0/auth/cli?challenge=" + cliChallenge() + "&port=51234")
+		location, err := url.Parse(start.Header().Get("Location"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		w := f.callback(start.Result().Cookies()[0], url.Values{"state": {location.Query().Get("state")}, "error": {googleError}})
+		want := "http://127.0.0.1:51234/callback?" + url.Values{"state": {cliChallenge()}, "error": {cliError}}.Encode()
+		if w.Code != http.StatusFound || w.Header().Get("Location") != want {
+			t.Errorf("%s = %d %q, want a redirect to %q", googleError, w.Code, w.Header().Get("Location"), want)
+		}
 	}
 }
 

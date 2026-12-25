@@ -43,8 +43,10 @@ func startCallback(challenge, donePage string) (*callbackServer, error) {
 				return
 			}
 			result := callbackResult{code: query.Get("code")}
-			if query.Has("error") {
+			if query.Get("error") == "access_denied" {
 				result.err = errCanceled
+			} else if query.Has("error") {
+				result.err = errors.New("Google did not complete the sign-in; run `keysy login` again")
 			}
 			select {
 			case callback.results <- result:

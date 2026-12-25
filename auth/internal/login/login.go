@@ -158,7 +158,12 @@ func (h *Handler) callback(c *gin.Context) {
 		return
 	}
 	if query.Has("error") && tx.Challenge != "" {
-		c.Redirect(http.StatusFound, cliCancelURL(tx))
+		if query.Get("error") == "access_denied" {
+			c.Redirect(http.StatusFound, cliCancelURL(tx))
+			return
+		}
+		slog.ErrorContext(c.Request.Context(), "google sign-in failed", "code", query.Get("error"))
+		c.Redirect(http.StatusFound, cliCallbackURL(tx, "error", "server_error"))
 		return
 	}
 	if query.Has("error") {

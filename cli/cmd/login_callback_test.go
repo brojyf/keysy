@@ -94,6 +94,13 @@ func TestLoginStopsWhenTheUserCancels(t *testing.T) {
 	expect(t, "whoami", exitNotSignedIn, "", "not signed in")
 }
 
+func TestLoginFailsWhenGoogleFails(t *testing.T) {
+	f := newFakeKeysy(t)
+	responses := f.browse(t, func(state string) url.Values { return url.Values{"state": {state}, "error": {"server_error"}} })
+	expect(t, "login", exitError, "", "Error: Google did not complete the sign-in; run `keysy login` again")
+	expectDonePage(t, responses(), "failed")
+}
+
 func TestLoginWaitsForThePrintedPageWhenNoBrowserOpens(t *testing.T) {
 	newFakeKeysy(t)
 	visit := openBrowser

@@ -86,7 +86,7 @@ paths:
         - name: error
           in: query
           required: false
-          description: The Google error code. Send this or `code`, not both. The service returns `SIGN_IN_FAILED`, or tells the CLI that the sign-in was canceled.
+          description: The Google error code. Send this or `code`, not both. The service returns `SIGN_IN_FAILED`, or tells the CLI that the sign-in was canceled or failed.
           schema:
             type: string
             maxLength: 4096
@@ -147,12 +147,12 @@ paths:
               schema:
                 type: string
         '302':
-          description: CLI sign-in only. The user canceled on the Google page. Redirect to the CLI.
+          description: CLI sign-in only. The user canceled on the Google page, or Google returned an error. Redirect to the CLI.
           headers:
             X-Request-ID:
               $ref: '#/components/headers/RequestID'
             Location:
-              description: "`http://127.0.0.1:{port}/callback` with `error=access_denied`."
+              description: "`http://127.0.0.1:{port}/callback` with `error=access_denied` if the user canceled, or `error=server_error` for all other errors."
               schema:
                 type: string
                 format: uri
