@@ -15,7 +15,7 @@ func newLogoutCommand() *cobra.Command {
 		Args:  usageArgs(cobra.NoArgs),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx := cmd.Context()
-			client, store, err := newClient()
+			client, store, err := newClient(cmd.ErrOrStderr())
 			if err != nil {
 				return err
 			}

@@ -27,7 +27,7 @@ func originFromEnv(name, fallback string) (string, error) {
 	return origin, nil
 }
 
-func newClient() (api.Client, credential.Store, error) {
+func newClient(stderr io.Writer) (api.Client, credential.Store, error) {
 	origin, err := originFromEnv("KEYSY_API_URL", "https://api.keysy.net")
 	if err != nil {
 		return api.Client{}, credential.Store{}, err
@@ -40,11 +40,11 @@ func newClient() (api.Client, credential.Store, error) {
 	if err != nil {
 		return api.Client{}, credential.Store{}, err
 	}
-	return api.Client{Origin: origin, AuthOrigin: auth, UserAgent: "keysy-cli/" + version + " (" + runtime.GOOS + ")"}, credential.Store{Path: path}, nil
+	return api.Client{Origin: origin, AuthOrigin: auth, UserAgent: "keysy-cli/" + version + " (" + runtime.GOOS + ")"}, credential.Store{Path: path, Stderr: stderr}, nil
 }
 
 func signedInClient(ctx context.Context, stderr io.Writer) (api.Client, error) {
-	client, store, err := newClient()
+	client, store, err := newClient(stderr)
 	if err != nil {
 		return client, err
 	}
@@ -61,7 +61,7 @@ func signedInClient(ctx context.Context, stderr io.Writer) (api.Client, error) {
 		return client, err
 	}
 	defer unlock()
-	client.Token, err = currentToken(ctx, client, store, stderr)
+	client.Token, err = currentToken(ctx, client, store)
 	return client, err
 }
 
@@ -82,14 +82,14 @@ func loadSession(store credential.Store, origin string) (savedSession, error) {
 	return saved, err
 }
 
-func saveSession(store credential.Store, origin string, s api.Session, stderr io.Writer) error {
+func saveSession(store credential.Store, origin string, s api.Session) error {
 	content, err := json.Marshal(savedSession{s.AccessToken, s.RefreshToken, time.Now().Add(time.Duration(s.ExpiresIn) * time.Second)})
 	if err != nil {
 		return err
 	}
 	systemStoreErr, err := store.Save(origin, string(content))
 	if systemStoreErr != nil {
-		fmt.Fprintf(stderr, "Warning: the system credential store did not save the sign-in: %v\nThe sign-in is in %s as plain text.\n", systemStoreErr, store.Path)
+		fmt.Fprintf(store.Stderr, "Warning: the system credential store did not save the sign-in: %v\nThe sign-in is in %s as plain text.\n", systemStoreErr, store.Path)
 	}
 	return err
 }
@@ -107,7 +107,7 @@ func lockSession(ctx context.Context, store credential.Store) (unlock func(), er
 	return func() { _ = lock.Unlock() }, nil
 }
 
-func currentToken(ctx context.Context, client api.Client, store credential.Store, stderr io.Writer) (string, error) {
+func currentToken(ctx context.Context, client api.Client, store credential.Store) (string, error) {
 	saved, err := loadSession(store, client.Origin)
 	if err != nil {
 		return "", err
@@ -119,5 +119,5 @@ func currentToken(ctx context.Context, client api.Client, store credential.Store
 	if err != nil {
 		return "", err
 	}
-	return session.AccessToken, saveSession(store, client.Origin, session, stderr)
+	return session.AccessToken, saveSession(store, client.Origin, session)
 }

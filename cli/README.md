@@ -56,5 +56,8 @@ no store, no answer in 60 seconds, or a session over the store's size limit
 `Load` reads the file first, because a token is there only when the system store did
 not accept it. After a save to the system store, remove the old token from the file.
 
+If the system store gives no answer, `Load` returns `ErrNoAnswer`, not `ErrNotSignedIn`,
+because a sign-in can still be there. `login` then saves to the file without a second wait.
+
 `Save` and `Delete` return the system store's error apart from their own error. The
 operation succeeded with the file only, so warn the user and continue.
