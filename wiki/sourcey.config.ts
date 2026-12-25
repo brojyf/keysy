@@ -39,6 +39,7 @@ export default defineConfig({
   prettyUrls: 'strip',
   redirects: {
     '/audit/overview': '/database-schema',
+    '/cli/endpoints': '/cli/overview',
     '/notify/endpoints': '/notify/overview',
     '/notify/email-preview': '/notify/templates/invitation',
   },
@@ -110,10 +111,7 @@ export default defineConfig({
         source: markdown({
           root: './cli',
           slugs: 'file',
-          groups: [
-            { group: 'General', pages: ['overview'] },
-            { group: 'API endpoints', pages: ['endpoints'] },
-          ],
+          groups: [{ group: 'General', pages: ['overview'] }],
         }),
       },
       {
