@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/brojyf/keysy/cli/internal/api"
+	"github.com/brojyf/keysy/cli/internal/credential"
 	"github.com/spf13/cobra"
 )
 
@@ -39,7 +40,7 @@ func newLoginCommand() *cobra.Command {
 
 func login(cmd *cobra.Command) error {
 	ctx, stderr := cmd.Context(), cmd.ErrOrStderr()
-	client, store, err := newClient()
+	client, store, err := newClient(stderr)
 	if err != nil {
 		return err
 	}
@@ -60,13 +61,13 @@ func login(cmd *cobra.Command) error {
 		return errors.Join(err, client.Logout(ctx, session.RefreshToken))
 	}
 	defer unlock()
-	old, _ := loadSession(store, client.Origin)
-	inFile, err := saveSession(store, client.Origin, session)
-	if err != nil {
+	old, err := loadSession(store, client.Origin)
+	store.NoAnswer = errors.Is(err, credential.ErrNoAnswer)
+	if err := saveSession(store, client.Origin, session); err != nil {
 		return errors.Join(err, client.Logout(ctx, session.RefreshToken))
 	}
-	if inFile {
-		fmt.Fprintf(stderr, "Warning: the system credential store is not available. The sign-in is in %s as plain text.\n", store.Path)
+	if store.NoAnswer {
+		fmt.Fprintln(stderr, "Warning: an earlier sign-in on this device can still be active. To end it, open Sessions in the Keysy dashboard.")
 	}
 	if old.RefreshToken != "" {
 		_ = client.Logout(ctx, old.RefreshToken)

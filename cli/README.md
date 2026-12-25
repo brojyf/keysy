@@ -48,8 +48,16 @@ Scripts depend on these exit codes, so do not change them.
 
 `internal/credential` keeps the access and refresh tokens in the system credential store: macOS
 Keychain, Windows Credential Manager, or Linux Secret Service. If that store does
-not work, they go to `keysy/credentials.json` in the user's configuration
-directory, as plain text with mode 0600, and the command must warn the user.
+not save them, they go to `keysy/credentials.json` in the user's configuration
+directory, as plain text with mode 0600, and the command must warn the user. Causes are
+no store, no answer in 60 seconds, or a session over the store's size limit
+(2560 bytes on Windows).
 
 `Load` reads the file first, because a token is there only when the system store did
 not accept it. After a save to the system store, remove the old token from the file.
+
+If the system store gives no answer, `Load` returns `ErrNoAnswer`, not `ErrNotSignedIn`,
+because a sign-in can still be there. `login` then saves to the file without a second wait.
+
+`Save` and `Delete` return the system store's error apart from their own error. The
+operation succeeded with the file only, so warn the user and continue.

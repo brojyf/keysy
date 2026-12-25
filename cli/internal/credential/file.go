@@ -19,7 +19,11 @@ func DefaultPath() (string, error) {
 
 func (s Store) readFile() (map[string]string, error) {
 	tokens := map[string]string{}
-	content, err := os.ReadFile(s.Path)
+	var content []byte
+	err := retryWhileInUse(func() (err error) {
+		content, err = os.ReadFile(s.Path)
+		return err
+	})
 	if errors.Is(err, fs.ErrNotExist) {
 		return tokens, nil
 	}
@@ -54,7 +58,7 @@ func (s Store) deleteFromFile(apiURL string) (bool, error) {
 	}
 	delete(tokens, apiURL)
 	if len(tokens) == 0 {
-		return true, os.Remove(s.Path)
+		return true, retryWhileInUse(func() error { return os.Remove(s.Path) })
 	}
 	return true, s.writeFile(tokens)
 }
@@ -77,5 +81,5 @@ func (s Store) writeFile(tokens map[string]string) error {
 	if err := errors.Join(writeErr, temp.Close()); err != nil {
 		return err
 	}
-	return os.Rename(temp.Name(), s.Path)
+	return retryWhileInUse(func() error { return os.Rename(temp.Name(), s.Path) })
 }

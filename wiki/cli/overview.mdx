@@ -35,7 +35,9 @@ The code works once and expires after 10 minutes. Never send it to anyone.
 
 ## Token storage
 
-The CLI keeps its tokens in the system credential store: macOS Keychain, Windows Credential Manager, or Linux Secret Service. If that store does not work, the CLI writes them as plain text to `keysy/credentials.json` in your configuration directory. Only your user can read the file, and `keysy login` shows a warning.
+The CLI keeps its tokens in the system credential store: macOS Keychain, Windows Credential Manager, or Linux Secret Service. If that store does not save them, the CLI writes them as plain text to `keysy/credentials.json` in your configuration directory. Only your user can read the file, and the CLI shows a warning with the reason.
+
+`keysy logout` also shows a warning if it cannot check the system credential store, because an older sign-in can still be there.
 
 ## Local development
 
