@@ -29,9 +29,9 @@ func newStore(t *testing.T) Store {
 
 func save(t *testing.T, s Store, apiURL, token string, wantInFile bool) {
 	t.Helper()
-	inFile, err := s.Save(apiURL, token)
-	if err != nil || inFile != wantInFile {
-		t.Fatalf("Save = %v, %v; want %v, nil", inFile, err, wantInFile)
+	systemStoreErr, err := s.Save(apiURL, token)
+	if err != nil || (systemStoreErr != nil) != wantInFile {
+		t.Fatalf("Save = %v, %v; want in file %v", systemStoreErr, err, wantInFile)
 	}
 }
 
@@ -77,7 +77,7 @@ func TestStore(t *testing.T) {
 				wantNoFile(t, s)
 			}
 			for _, apiURL := range []string{production, local} {
-				if err := s.Delete(apiURL); err != nil {
+				if _, err := s.Delete(apiURL); err != nil {
 					t.Fatal(err)
 				}
 				wantNotSignedIn(t, s, apiURL)
@@ -165,7 +165,11 @@ func TestDamagedFile(t *testing.T) {
 func TestDeleteReportsSystemStoreFailure(t *testing.T) {
 	s := newStore(t)
 	keyring.MockInitWithError(errNoKeyring)
-	if err := s.Delete(production); !errors.Is(err, errNoKeyring) {
+	if _, err := s.Delete(production); !errors.Is(err, errNoKeyring) {
 		t.Fatalf("Delete error = %v, want the system store error", err)
+	}
+	save(t, s, production, "token", true)
+	if systemStoreErr, err := s.Delete(production); err != nil || !errors.Is(systemStoreErr, errNoKeyring) {
+		t.Fatalf("Delete = %v, %v; want the system store error, nil", systemStoreErr, err)
 	}
 }

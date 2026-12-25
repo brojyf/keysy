@@ -61,12 +61,8 @@ func login(cmd *cobra.Command) error {
 	}
 	defer unlock()
 	old, _ := loadSession(store, client.Origin)
-	inFile, err := saveSession(store, client.Origin, session)
-	if err != nil {
+	if err := saveSession(store, client.Origin, session, stderr); err != nil {
 		return errors.Join(err, client.Logout(ctx, session.RefreshToken))
-	}
-	if inFile {
-		fmt.Fprintf(stderr, "Warning: the system credential store is not available. The sign-in is in %s as plain text.\n", store.Path)
 	}
 	if old.RefreshToken != "" {
 		_ = client.Logout(ctx, old.RefreshToken)

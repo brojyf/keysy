@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -42,7 +43,7 @@ func newClient() (api.Client, credential.Store, error) {
 	return api.Client{Origin: origin, AuthOrigin: auth, UserAgent: "keysy-cli/" + version + " (" + runtime.GOOS + ")"}, credential.Store{Path: path}, nil
 }
 
-func signedInClient(ctx context.Context) (api.Client, error) {
+func signedInClient(ctx context.Context, stderr io.Writer) (api.Client, error) {
 	client, store, err := newClient()
 	if err != nil {
 		return client, err
@@ -60,7 +61,7 @@ func signedInClient(ctx context.Context) (api.Client, error) {
 		return client, err
 	}
 	defer unlock()
-	client.Token, err = currentToken(ctx, client, store)
+	client.Token, err = currentToken(ctx, client, store, stderr)
 	return client, err
 }
 
@@ -81,12 +82,16 @@ func loadSession(store credential.Store, origin string) (savedSession, error) {
 	return saved, err
 }
 
-func saveSession(store credential.Store, origin string, s api.Session) (inFile bool, err error) {
+func saveSession(store credential.Store, origin string, s api.Session, stderr io.Writer) error {
 	content, err := json.Marshal(savedSession{s.AccessToken, s.RefreshToken, time.Now().Add(time.Duration(s.ExpiresIn) * time.Second)})
 	if err != nil {
-		return false, err
+		return err
 	}
-	return store.Save(origin, string(content))
+	systemStoreErr, err := store.Save(origin, string(content))
+	if systemStoreErr != nil {
+		fmt.Fprintf(stderr, "Warning: the system credential store did not save the sign-in: %v\nThe sign-in is in %s as plain text.\n", systemStoreErr, store.Path)
+	}
+	return err
 }
 
 func lockSession(ctx context.Context, store credential.Store) (unlock func(), err error) {
@@ -102,7 +107,7 @@ func lockSession(ctx context.Context, store credential.Store) (unlock func(), er
 	return func() { _ = lock.Unlock() }, nil
 }
 
-func currentToken(ctx context.Context, client api.Client, store credential.Store) (string, error) {
+func currentToken(ctx context.Context, client api.Client, store credential.Store, stderr io.Writer) (string, error) {
 	saved, err := loadSession(store, client.Origin)
 	if err != nil {
 		return "", err
@@ -114,6 +119,5 @@ func currentToken(ctx context.Context, client api.Client, store credential.Store
 	if err != nil {
 		return "", err
 	}
-	_, err = saveSession(store, client.Origin, session)
-	return session.AccessToken, err
+	return session.AccessToken, saveSession(store, client.Origin, session, stderr)
 }

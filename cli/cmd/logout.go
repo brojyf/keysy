@@ -31,8 +31,12 @@ func newLogoutCommand() *cobra.Command {
 			if err := client.Logout(ctx, saved.RefreshToken); err != nil && !errors.Is(err, credential.ErrNotSignedIn) {
 				return fmt.Errorf("you are still signed in: %w", err)
 			}
-			if err := store.Delete(client.Origin); err != nil {
+			systemStoreErr, err := store.Delete(client.Origin)
+			if err != nil {
 				return err
+			}
+			if systemStoreErr != nil {
+				fmt.Fprintf(cmd.ErrOrStderr(), "Warning: could not check the system credential store for an older sign-in: %v\n", systemStoreErr)
 			}
 			fmt.Fprintln(cmd.OutOrStdout(), "Signed out")
 			return nil
