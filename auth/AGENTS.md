@@ -67,7 +67,10 @@ services.
     code to `127.0.0.1` on the CLI's `port`.
     `POST /v0/auth/cli/token` checks the CLI verifier, then exchanges the Google
     code for a separate Supabase session. No server state is needed, because
-    Google accepts its code only once.
+    Google accepts its code only once. The CLI answers the browser only after
+    sign-in ends, so `GET /v0/auth/cli/done` shows the real result.
+    `assets/tokens.css` is a copy of `design/tokens/tokens.css`, because the
+    Docker build has only `auth/`. Run `go generate ./...` after the tokens change.
   - `POST /v0/auth/cli/logout` takes the refresh token and refreshes first, so an
     expired access token cannot leave the session active.
   - Credentialed CORS is allowed only for logout and refresh, and only from the

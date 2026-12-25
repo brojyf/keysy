@@ -156,8 +156,9 @@ func TestLoginStops(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			f := newFakeKeysy(t)
 			f.unavailable = test.unavailable
-			f.browse(t, sendCode(test.code))
+			responses := f.browse(t, sendCode(test.code))
 			expect(t, "login", "", exitError, "", test.stderr)
+			expectDonePage(t, responses(), "failed")
 			expect(t, "whoami", "", exitNotSignedIn, "", "not signed in")
 		})
 	}

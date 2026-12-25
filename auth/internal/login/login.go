@@ -104,6 +104,7 @@ func (h *Handler) Register(router *gin.Engine) {
 	router.OPTIONS("/v0/auth/refresh", h.dashboardCORS())
 	router.GET("/v0/auth/cli", h.startCLI)
 	router.GET("/v0/auth/cli/done", showCLIDone)
+	registerCLIAssets(router)
 	router.POST("/v0/auth/cli/token", h.exchangeCLICode)
 	router.POST("/v0/auth/cli/refresh", h.refreshCLI)
 	router.POST("/v0/auth/cli/logout", h.logoutCLI)

@@ -518,8 +518,16 @@ paths:
       tags: [CLI]
       operationId: showCLIDone
       security: []
-      summary: Show the end of CLI sign-in
-      description: The CLI sends the browser here after it receives the code. The page tells the user to return to the terminal.
+      summary: Show the result of CLI sign-in
+      description: The CLI sends the browser here when sign-in ends.
+      parameters:
+        - name: result
+          in: query
+          required: true
+          description: The result to show.
+          schema:
+            type: string
+            enum: [signed-in, canceled, failed]
       responses:
         '200':
           description: The page.
@@ -534,6 +542,8 @@ paths:
             text/html:
               schema:
                 type: string
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
   /v0/auth/cli/token:
     post:
       tags: [CLI]

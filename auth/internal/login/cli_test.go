@@ -1,6 +1,7 @@
 package login
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
@@ -8,6 +9,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path"
 	"regexp"
 	"strings"
 	"testing"
@@ -51,9 +54,9 @@ func (f *loginFixture) cliLinks(t *testing.T) []*url.URL {
 	if strings.Contains(w.Body.String(), "google-code") || w.Header().Get("Cache-Control") != "no-store" {
 		t.Error("the page shows the Google code or can be cached")
 	}
-	matches := regexp.MustCompile(`href="([^"]*)"`).FindAllStringSubmatch(w.Body.String(), -1)
+	matches := regexp.MustCompile(`<a [^>]*href="([^"]*)"`).FindAllStringSubmatch(w.Body.String(), -1)
 	if len(matches) != 2 {
-		t.Fatalf("links = %v, want Authorize and Cancel", matches)
+		t.Fatalf("links = %v, want Cancel and Authorize", matches)
 	}
 	var links []*url.URL
 	for _, match := range matches {
@@ -68,7 +71,7 @@ func (f *loginFixture) cliLinks(t *testing.T) []*url.URL {
 
 func (f *loginFixture) cliCode(t *testing.T) string {
 	t.Helper()
-	return f.cliLinks(t)[0].Query().Get("code")
+	return f.cliLinks(t)[1].Query().Get("code")
 }
 
 func decodeCLISession(t *testing.T, w *httptest.ResponseRecorder) (access, refresh string) {
@@ -110,17 +113,69 @@ func TestCLICallbackLinksGoOnlyToThisDevice(t *testing.T) {
 			t.Errorf("link = %v", link)
 		}
 	}
-	if cancel := links[1].Query(); cancel.Get("error") != "access_denied" || cancel.Has("code") {
+	if cancel := links[0].Query(); cancel.Get("error") != "access_denied" || cancel.Has("code") {
 		t.Errorf("Cancel sends %v", cancel)
 	}
 }
 
+func (f *loginFixture) get(path string) *httptest.ResponseRecorder {
+	w := httptest.NewRecorder()
+	f.router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "https://auth.keysy.test"+path, nil))
+	return w
+}
+
 func TestCLIDonePage(t *testing.T) {
 	f := newFixture(t)
-	w := httptest.NewRecorder()
-	f.router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "https://auth.keysy.test/v0/auth/cli/done", nil))
-	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "Return to your terminal") {
-		t.Errorf("done = %d %s", w.Code, w.Body)
+	for result, want := range map[string]struct {
+		status int
+		text   string
+	}{
+		"?result=signed-in": {200, "You&#39;re signed in"},
+		"?result=canceled":  {200, "Sign-in canceled"},
+		"?result=failed":    {200, "Sign-in failed"},
+		"?result=consent":   {400, "INVALID_REQUEST"},
+		"":                  {400, "INVALID_REQUEST"},
+	} {
+		if w := f.get("/v0/auth/cli/done" + result); w.Code != want.status || !strings.Contains(strings.ReplaceAll(w.Body.String(), "'", "&#39;"), want.text) {
+			t.Errorf("done%s = %d %s", result, w.Code, w.Body)
+		}
+	}
+}
+
+func TestCLIPageLoadsItsAssets(t *testing.T) {
+	f := newFixture(t)
+	page := f.get("/v0/auth/cli/done?result=signed-in")
+	if policy := page.Header().Get("Content-Security-Policy"); !strings.Contains(policy, "default-src 'none'") || strings.Contains(policy, "unsafe") {
+		t.Errorf("Content-Security-Policy = %q", policy)
+	}
+	assets := regexp.MustCompile(`(?:href|src)="(/[^"]*)"`).FindAllStringSubmatch(page.Body.String(), -1)
+	if len(assets) == 0 {
+		t.Fatal("the page has no assets")
+	}
+	for _, asset := range assets {
+		w := f.get(asset[1])
+		if w.Code != http.StatusOK {
+			t.Errorf("%s = %d", asset[1], w.Code)
+		}
+		for _, linked := range regexp.MustCompile(`url\('\./([^']*)'\)`).FindAllStringSubmatch(w.Body.String(), -1) {
+			if path := path.Join(path.Dir(asset[1]), linked[1]); f.get(path).Code != http.StatusOK {
+				t.Errorf("%s = %d", path, f.get(path).Code)
+			}
+		}
+	}
+	if w := f.get("/v0/auth/cli/assets/"); w.Code != http.StatusNotFound {
+		t.Errorf("asset list = %d, want 404", w.Code)
+	}
+}
+
+func TestCLIPageUsesTheDesignTokens(t *testing.T) {
+	design, err := os.ReadFile("../../../design/tokens/tokens.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	served, err := os.ReadFile("assets/tokens.css")
+	if err != nil || !bytes.Equal(design, served) {
+		t.Errorf("assets/tokens.css is not design/tokens/tokens.css (%v). Run `go generate ./...` in auth.", err)
 	}
 }
 

@@ -59,6 +59,7 @@ jobs:
               - '.github/**'
             auth:
               - 'auth/**'
+              - 'design/tokens/**'
               - '.github/**'
             web:
               - 'web/**'

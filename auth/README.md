@@ -15,7 +15,8 @@ Supabase JWKS for local JWT verification.
 | `POST /v0/auth/refresh` | Exchange the refresh cookie with Supabase and set new access and refresh cookies. |
 | `OPTIONS /v0/auth/refresh` | Validate the dashboard origin and requested method for CORS preflight. |
 | `GET /v0/auth/cli` | Start a CLI sign-in. The callback then asks the user to authorize the CLI. |
-| `GET /v0/auth/cli/done` | Tell the user to return to the terminal. |
+| `GET /v0/auth/cli/done` | Show if the CLI sign-in worked, failed, or was canceled. |
+| `GET /v0/auth/cli/assets/*` | Serve the styles, fonts, and script of the CLI pages. |
 | `POST /v0/auth/cli/token` | Exchange the code and the CLI's PKCE verifier for sealed tokens. |
 | `POST /v0/auth/cli/refresh` | Exchange a sealed refresh token for new sealed tokens. |
 | `POST /v0/auth/cli/logout` | Revoke the Supabase session of a sealed refresh token. |

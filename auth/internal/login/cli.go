@@ -67,15 +67,20 @@ func (h *Handler) showCLIConsent(c *gin.Context, tx transaction, googleCode stri
 		return
 	}
 	callback := fmt.Sprintf("http://127.0.0.1:%d/callback?", tx.Port)
-	cliPage{
+	writeCLIPage(c, "consent", cliConsent{
 		AuthorizeURL: callback + url.Values{"state": {tx.Challenge}, "code": {h.seal(cliCodeName, string(content))}}.Encode(),
 		CancelURL:    callback + url.Values{"state": {tx.Challenge}, "error": {"access_denied"}}.Encode(),
-	}.write(c, "consent")
+	})
 }
 
 func showCLIDone(c *gin.Context) {
 	sensitiveResponse(c)
-	cliPage{}.write(c, "done")
+	switch result := c.Query("result"); result {
+	case "signed-in", "canceled", "failed":
+		writeCLIPage(c, result, cliConsent{})
+	default:
+		respondError(c, http.StatusBadRequest, "INVALID_REQUEST", "Run `keysy login` again.")
+	}
 }
 
 func (h *Handler) exchangeCLICode(c *gin.Context) {

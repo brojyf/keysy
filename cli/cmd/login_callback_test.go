@@ -4,9 +4,13 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/zalando/go-keyring"
 )
 
 func (f *fakeKeysy) browse(t *testing.T, visits ...func(state string) url.Values) (responses func() []*http.Response) {
@@ -45,13 +49,23 @@ func sendCode(code string) func(string) url.Values {
 	return func(state string) url.Values { return url.Values{"state": {state}, "code": {code}} }
 }
 
+func expectDonePage(t *testing.T, responses []*http.Response, results ...string) {
+	t.Helper()
+	if len(responses) != len(results) {
+		t.Fatalf("browser responses = %d, want %d", len(responses), len(results))
+	}
+	for i, response := range responses {
+		if location := response.Header.Get("Location"); response.StatusCode != http.StatusFound || !strings.HasSuffix(location, "/v0/auth/cli/done?result="+results[i]) {
+			t.Errorf("browser response %d = %d %q, want a redirect with the result %s", i, response.StatusCode, location, results[i])
+		}
+	}
+}
+
 func TestLoginReceivesTheCodeFromTheBrowser(t *testing.T) {
 	f := newFakeKeysy(t)
 	responses := f.browse(t, sendCode(goodCode))
 	expect(t, "login", "", exitOK, "Signed in as sam@acme.dev\n", "&port=")
-	if got := responses(); len(got) != 1 || got[0].StatusCode != http.StatusFound || !strings.HasSuffix(got[0].Header.Get("Location"), "/v0/auth/cli/done") {
-		t.Fatalf("browser responses = %v, want a redirect to the done page", got)
-	}
+	expectDonePage(t, responses(), "signed-in")
 	if len(f.active) != 1 {
 		t.Fatalf("active sessions = %v, want 1", f.active)
 	}
@@ -74,8 +88,9 @@ func TestLoginIgnoresOtherPages(t *testing.T) {
 
 func TestLoginStopsWhenTheUserCancels(t *testing.T) {
 	f := newFakeKeysy(t)
-	f.browse(t, func(state string) url.Values { return url.Values{"state": {state}, "error": {"access_denied"}} })
+	responses := f.browse(t, func(state string) url.Values { return url.Values{"state": {state}, "error": {"access_denied"}} })
 	expect(t, "login", "", exitError, "", "sign-in was canceled")
+	expectDonePage(t, responses(), "canceled")
 	expect(t, "whoami", "", exitNotSignedIn, "", "not signed in")
 }
 
@@ -84,4 +99,22 @@ func TestLoginWaitsForThePrintedPageWhenNoBrowserOpens(t *testing.T) {
 	visit := openBrowser
 	openBrowser = func(page string) error { return errors.Join(visit(page), errors.New("no browser")) }
 	expect(t, "login", "", exitOK, "Signed in as sam@acme.dev\n", "&port=")
+}
+
+func TestLoginShowsAFailureWhenTheSignInIsNotSaved(t *testing.T) {
+	f := newFakeKeysy(t)
+	responses := f.browse(t, sendCode(goodCode))
+	keyring.MockInitWithError(errors.New("no system credential store"))
+	notADirectory := filepath.Join(t.TempDir(), "file")
+	for _, name := range []string{"HOME", "XDG_CONFIG_HOME", "AppData"} {
+		t.Setenv(name, notADirectory)
+	}
+	if err := os.WriteFile(notADirectory, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	expect(t, "login", "", exitError, "", "not a directory")
+	expectDonePage(t, responses(), "failed")
+	if len(f.active) != 0 {
+		t.Fatalf("active sessions = %v, want none", f.active)
+	}
 }
