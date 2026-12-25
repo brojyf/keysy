@@ -2,17 +2,17 @@ package login
 
 import (
 	"context"
-	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"html/template"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -40,25 +40,52 @@ type cliCode struct {
 
 func (h *Handler) startCLI(c *gin.Context) {
 	sensitiveResponse(c)
-	query, err := url.ParseQuery(c.Request.URL.RawQuery)
-	if err != nil || len(query) != 1 || len(query["challenge"]) != 1 || !challengePattern.MatchString(query.Get("challenge")) {
+	tx, err := cliTransaction(c.Request.URL.RawQuery)
+	if err != nil {
 		respondError(c, http.StatusBadRequest, "INVALID_REQUEST", "Run `keysy login` again.")
 		return
 	}
-	h.redirectToGoogle(c, query.Get("challenge"), oauth2.SetAuthURLParam("prompt", "select_account"))
+	h.redirectToGoogle(c, tx, oauth2.SetAuthURLParam("prompt", "select_account"))
 }
 
-func (h *Handler) showCLICode(c *gin.Context, tx transaction, googleCode string) {
+func cliTransaction(rawQuery string) (transaction, error) {
+	query, err := url.ParseQuery(rawQuery)
+	if err != nil {
+		return transaction{}, err
+	}
+	port, err := strconv.ParseUint(query.Get("port"), 10, 16)
+	if err != nil || port == 0 || len(query) != 2 || len(query["port"]) != 1 || len(query["challenge"]) != 1 || !challengePattern.MatchString(query.Get("challenge")) {
+		return transaction{}, errInvalidRequest
+	}
+	return transaction{Challenge: query.Get("challenge"), Port: uint16(port)}, nil
+}
+
+func (h *Handler) showCLIConsent(c *gin.Context, tx transaction, googleCode string) {
 	content, err := json.Marshal(cliCode{googleCode, tx.Verifier, tx.Nonce, tx.Challenge, tx.IssuedAt})
 	if err != nil {
 		respondError(c, http.StatusInternalServerError, "INTERNAL_ERROR", "Sign-in could not be completed. Try again.")
 		return
 	}
-	nonce := rand.Text()
-	c.Header("Content-Security-Policy", "default-src 'none'; style-src 'nonce-"+nonce+"'; script-src 'nonce-"+nonce+"'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
-	c.Header("Content-Type", "text/html; charset=utf-8")
-	c.Status(http.StatusOK)
-	_ = cliPage.Execute(c.Writer, map[string]string{"Code": h.seal(cliCodeName, string(content)), "Nonce": nonce})
+	writeCLIPage(c, "consent", cliConsent{
+		AuthorizeURL: cliCallbackURL(tx, "code", h.seal(cliCodeName, string(content))),
+		CancelURL:    cliCancelURL(tx),
+	})
+}
+
+func cliCancelURL(tx transaction) string { return cliCallbackURL(tx, "error", "access_denied") }
+
+func cliCallbackURL(tx transaction, name, value string) string {
+	return fmt.Sprintf("http://127.0.0.1:%d/callback?", tx.Port) + url.Values{"state": {tx.Challenge}, name: {value}}.Encode()
+}
+
+func showCLIDone(c *gin.Context) {
+	sensitiveResponse(c)
+	switch result := c.Query("result"); result {
+	case "signed-in", "canceled", "failed":
+		writeCLIPage(c, result, cliConsent{})
+	default:
+		respondError(c, http.StatusBadRequest, "INVALID_REQUEST", "Run `keysy login` again.")
+	}
 }
 
 func (h *Handler) exchangeCLICode(c *gin.Context) {
@@ -71,11 +98,11 @@ func (h *Handler) exchangeCLICode(c *gin.Context) {
 	hash := sha256.Sum256([]byte(body.CodeVerifier))
 	challenge := base64.RawURLEncoding.EncodeToString(hash[:])
 	if err != nil || json.Unmarshal([]byte(content), &code) != nil || subtle.ConstantTimeCompare([]byte(challenge), []byte(code.Challenge)) != 1 {
-		respondError(c, http.StatusBadRequest, "CLI_CODE_WRONG", "That code is not correct. Copy the whole code and try again.")
+		respondError(c, http.StatusBadRequest, "CLI_CODE_WRONG", "This sign-in could not be verified. Run `keysy login` again.")
 		return
 	}
 	if age := h.now().Unix() - code.IssuedAt; age < 0 || age >= int64(transactionLifetime/time.Second) {
-		respondError(c, http.StatusBadRequest, "CLI_CODE_EXPIRED", "That code has expired. Run `keysy login` again.")
+		respondError(c, http.StatusBadRequest, "CLI_CODE_EXPIRED", "This sign-in has expired. Run `keysy login` again.")
 		return
 	}
 	if session, ok := h.signIn(c, code.GoogleCode, code.Verifier, code.Nonce); ok {
@@ -163,26 +190,3 @@ func readCLIBody(c *gin.Context, target any) bool {
 	}
 	return true
 }
-
-var cliPage = template.Must(template.New("cli").Parse(`<!DOCTYPE html>
-<html lang="en">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width">
-<title>Sign in to the Keysy CLI</title>
-<style nonce="{{.Nonce}}">
-body { font: 16px/1.5 system-ui, sans-serif; max-width: 32rem; margin: 15vh auto; padding: 0 1rem }
-textarea { box-sizing: border-box; width: 100%; height: 9rem; font: 13px monospace; word-break: break-all }
-</style>
-<h1>Paste this code in your terminal</h1>
-<p>Continue only if you ran <code>keysy login</code>. Never send this code to anyone.</p>
-<textarea id="code" aria-label="Code" readonly>{{.Code}}</textarea>
-<p><button id="copy">Copy code</button></p>
-<p>The code works once and expires in 10 minutes.</p>
-<script nonce="{{.Nonce}}">
-document.getElementById('copy').onclick = async (event) => {
-  await navigator.clipboard.writeText(document.getElementById('code').value)
-  event.target.textContent = 'Copied'
-}
-</script>
-</html>
-`))

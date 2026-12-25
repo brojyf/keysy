@@ -5,7 +5,7 @@ env_files = [".env.local"]
 [build]
 cmd = "go build -o ./tmp/keysy-auth ."
 entrypoint = ["./tmp/keysy-auth"]
-include_ext = ["go"]
+include_ext = ["go", "html", "css", "js"]
 include_file = ["go.mod", "go.sum", ".env.local"]
 exclude_dir = ["tmp", "vendor", "testdata"]
 delay = 300

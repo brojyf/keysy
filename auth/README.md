@@ -14,8 +14,10 @@ Supabase JWKS for local JWT verification.
 | `OPTIONS /v0/auth/logout` | Validate the dashboard origin and requested method for CORS preflight. |
 | `POST /v0/auth/refresh` | Exchange the refresh cookie with Supabase and set new access and refresh cookies. |
 | `OPTIONS /v0/auth/refresh` | Validate the dashboard origin and requested method for CORS preflight. |
-| `GET /v0/auth/cli` | Start a CLI sign-in. The callback then shows a code to paste in the terminal. |
-| `POST /v0/auth/cli/token` | Exchange the pasted code and the CLI's PKCE verifier for sealed tokens. |
+| `GET /v0/auth/cli` | Start a CLI sign-in. The callback then asks the user to authorize the CLI. |
+| `GET /v0/auth/cli/done` | Show if the CLI sign-in worked, failed, or was canceled. |
+| `GET /v0/auth/cli/assets/*` | Serve the styles, fonts, and script of the CLI pages. |
+| `POST /v0/auth/cli/token` | Exchange the code and the CLI's PKCE verifier for sealed tokens. |
 | `POST /v0/auth/cli/refresh` | Exchange a sealed refresh token for new sealed tokens. |
 | `POST /v0/auth/cli/logout` | Revoke the Supabase session of a sealed refresh token. |
 
@@ -126,7 +128,8 @@ air
 ```
 
 Air reads `.air.toml` and `.env.local`. It rebuilds and restarts the service on
-port 8080 when Go source files, `go.mod`, `go.sum`, or `.env.local` change.
+port 8080 when Go, HTML, CSS, or JavaScript files, `go.mod`, `go.sum`, or
+`.env.local` change.
 Test-only Go files are excluded. Air does not overwrite variables exported before
 it starts. Build failures stop the old binary instead of serving stale code.
 Generated binaries and build errors stay in the ignored `tmp/` directory.
