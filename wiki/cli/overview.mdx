@@ -18,10 +18,12 @@ description: "Go command-line tool built with Cobra."
 Only the `auth` service talks to Supabase Auth. The CLI signs in through `auth`, then calls `api`.
 
 1. `keysy login` opens `auth` in the browser. The request has a PKCE challenge, and only that terminal has the matching verifier.
-2. You sign in with Google. The browser shows a sealed code.
-3. You paste the code in the terminal. The CLI sends the code and its verifier to `auth`.
+2. You sign in with Google and select **Authorize**.
+3. The browser sends a sealed code to the CLI on `127.0.0.1`. The CLI sends the code and its verifier to `auth`.
 4. `auth` checks the verifier, creates a Supabase session, and returns a sealed access token and refresh token.
 5. The CLI sends the access token to `api` with each request.
+
+On a remote machine, for example over SSH, the browser cannot reach the CLI. Open the page that `keysy login` prints, select **Authorize**, and paste the code in the terminal.
 
 The code works once and expires after 10 minutes. Never send it to anyone.
 

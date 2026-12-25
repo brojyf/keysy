@@ -31,17 +31,16 @@ func (f *loginFixture) postCLI(path string, body map[string]string) *httptest.Re
 	return w
 }
 
-func (f *loginFixture) cliCode(t *testing.T) string {
+func (f *loginFixture) cliConsentPage(t *testing.T, query string) string {
 	t.Helper()
 	w := httptest.NewRecorder()
-	f.router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "https://auth.keysy.test/v0/auth/cli?challenge="+cliChallenge(), nil))
+	f.router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "https://auth.keysy.test/v0/auth/cli?challenge="+cliChallenge()+query, nil))
 	location, err := url.Parse(w.Header().Get("Location"))
 	if w.Code != http.StatusFound || err != nil || location.Query().Get("prompt") != "select_account" {
 		t.Fatalf("start = %d, location %v", w.Code, location)
 	}
 	w = f.callback(w.Result().Cookies()[0], url.Values{"state": {location.Query().Get("state")}, "code": {"google-code"}})
-	match := regexp.MustCompile(`<textarea[^>]*>([^<]*)</textarea>`).FindStringSubmatch(w.Body.String())
-	if w.Code != http.StatusOK || match == nil || f.googleCalls != 0 || f.supabaseCalls != 0 {
+	if w.Code != http.StatusOK || f.googleCalls != 0 || f.supabaseCalls != 0 {
 		t.Fatalf("callback = %d, Google calls %d, Supabase calls %d", w.Code, f.googleCalls, f.supabaseCalls)
 	}
 	for _, cookie := range w.Result().Cookies() {
@@ -51,6 +50,15 @@ func (f *loginFixture) cliCode(t *testing.T) string {
 	}
 	if strings.Contains(w.Body.String(), "google-code") || w.Header().Get("Cache-Control") != "no-store" {
 		t.Error("the page shows the Google code or can be cached")
+	}
+	return w.Body.String()
+}
+
+func (f *loginFixture) cliCode(t *testing.T) string {
+	t.Helper()
+	match := regexp.MustCompile(`<textarea[^>]*>([^<]*)</textarea>`).FindStringSubmatch(f.cliConsentPage(t, ""))
+	if match == nil {
+		t.Fatal("the page has no code to paste")
 	}
 	return html.UnescapeString(match[1])
 }
@@ -83,6 +91,36 @@ func TestCLISession(t *testing.T) {
 	f.logoutToken = "keysy-access-2"
 	if w := f.postCLI("logout", map[string]string{"refreshToken": refresh}); w.Code != http.StatusNoContent || f.logoutCalls != 1 || f.refreshGrant["refresh_token"] != "keysy-refresh-2" {
 		t.Errorf("logout = %d, calls %d", w.Code, f.logoutCalls)
+	}
+}
+
+func TestCLICallbackLinksGoOnlyToThisDevice(t *testing.T) {
+	f := newFixture(t)
+	page := f.cliConsentPage(t, "&port=51234")
+	links := regexp.MustCompile(`href="([^"]*)"`).FindAllStringSubmatch(page, -1)
+	if len(links) != 2 || strings.Contains(page, "<textarea") {
+		t.Fatalf("links = %v, want Authorize and Cancel and no code to paste", links)
+	}
+	var queries []url.Values
+	for _, link := range links {
+		target, err := url.Parse(html.UnescapeString(link[1]))
+		if err != nil || target.Scheme != "http" || target.Host != "127.0.0.1:51234" || target.Path != "/callback" || target.Query().Get("state") != cliChallenge() {
+			t.Fatalf("link = %v, %v", target, err)
+		}
+		queries = append(queries, target.Query())
+	}
+	if queries[1].Get("error") != "access_denied" || queries[1].Has("code") {
+		t.Errorf("Cancel sends %v", queries[1])
+	}
+	decodeCLISession(t, f.postCLI("token", map[string]string{"code": queries[0].Get("code"), "codeVerifier": cliVerifier}))
+}
+
+func TestCLIDonePage(t *testing.T) {
+	f := newFixture(t)
+	w := httptest.NewRecorder()
+	f.router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "https://auth.keysy.test/v0/auth/cli/done", nil))
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "Return to your terminal") {
+		t.Errorf("done = %d %s", w.Code, w.Body)
 	}
 }
 
@@ -145,7 +183,9 @@ func TestCLIUpstreamFailures(t *testing.T) {
 
 func TestCLIRejectsInvalidRequests(t *testing.T) {
 	f := newFixture(t)
-	for _, query := range []string{"", "?challenge=short", "?challenge=" + cliChallenge() + "&next=x", "?challenge=" + cliChallenge() + "&challenge=" + cliChallenge()} {
+	for _, query := range []string{"", "?challenge=short", "?challenge=" + cliChallenge() + "&next=x", "?challenge=" + cliChallenge() + "&challenge=" + cliChallenge(),
+		"?port=51234", "?challenge=" + cliChallenge() + "&port=", "?challenge=" + cliChallenge() + "&port=0", "?challenge=" + cliChallenge() + "&port=65536",
+		"?challenge=" + cliChallenge() + "&port=80@evil.test", "?challenge=" + cliChallenge() + "&port=51234&port=51235"} {
 		w := httptest.NewRecorder()
 		f.router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "https://auth.keysy.test/v0/auth/cli"+query, nil))
 		if w.Code != http.StatusBadRequest {

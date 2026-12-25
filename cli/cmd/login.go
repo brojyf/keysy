@@ -1,7 +1,6 @@
 package cmd
 
 import (
-	"bufio"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -11,7 +10,6 @@ import (
 	"io"
 	"os/exec"
 	"runtime"
-	"strings"
 
 	"github.com/brojyf/keysy/cli/internal/api"
 	"github.com/spf13/cobra"
@@ -45,12 +43,7 @@ func login(cmd *cobra.Command) error {
 	}
 
 	verifier := newVerifier()
-	challenge := sha256.Sum256([]byte(verifier))
-	page := client.AuthOrigin + "/v0/auth/cli?challenge=" + base64.RawURLEncoding.EncodeToString(challenge[:])
-	fmt.Fprintf(stderr, "Sign in on this page, then paste the code here:\n\n  %s\n\n", page)
-	_ = openBrowser(page)
-
-	session, err := exchangeCode(ctx, client, verifier, cmd.InOrStdin(), stderr)
+	session, err := signIn(ctx, client, verifier, cmd.InOrStdin(), stderr)
 	if err != nil {
 		return err
 	}
@@ -80,24 +73,23 @@ func login(cmd *cobra.Command) error {
 	return nil
 }
 
-func exchangeCode(ctx context.Context, client api.Client, verifier string, stdin io.Reader, stderr io.Writer) (api.Session, error) {
-	lines := bufio.NewScanner(stdin)
-	for {
-		fmt.Fprint(stderr, "Code: ")
-		if !lines.Scan() {
-			fmt.Fprintln(stderr)
-			return api.Session{}, errors.Join(errors.New("no code entered"), lines.Err())
-		}
-		code := strings.TrimSpace(lines.Text())
-		if code == "" {
-			continue
-		}
-		session, err := client.ExchangeCode(ctx, verifier, code)
-		if !api.IsCode(err, "CLI_CODE_WRONG") {
-			return session, err
-		}
-		fmt.Fprintln(stderr, err)
+func signIn(ctx context.Context, client api.Client, verifier string, stdin io.Reader, stderr io.Writer) (api.Session, error) {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	hash := sha256.Sum256([]byte(verifier))
+	challenge := base64.RawURLEncoding.EncodeToString(hash[:])
+	page := client.AuthOrigin + "/v0/auth/cli?challenge=" + challenge
+	fmt.Fprintf(stderr, "Sign in on the page in your browser. If no page opened, open this one and paste the code here:\n\n  %s\n\n", page)
+
+	codes := make(chan signInCode)
+	browserOpen := false
+	port, stop, err := startCallback(challenge, client.AuthOrigin+"/v0/auth/cli/done", codes)
+	if err == nil {
+		defer stop()
+		browserOpen = openBrowser(fmt.Sprintf("%s&port=%d", page, port)) == nil
 	}
+	go readPastedCodes(ctx, stdin, codes, browserOpen)
+	return exchangeCode(ctx, client, verifier, codes, stderr)
 }
 
 func newVerifier() string {
