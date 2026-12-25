@@ -7,7 +7,7 @@ info:
 
     **Sign-in:** dashboard → `GET /v0/auth/google` → Google → `GET /v0/auth/callback` → cookies set → back to the dashboard.
 
-    **CLI sign-in:** `keysy login` → `GET /v0/auth/cli` → Google → `GET /v0/auth/callback` shows a code → the user pastes it → `POST /v0/auth/cli/token`.
+    **CLI sign-in:** `keysy login` → `GET /v0/auth/cli` → Google → `GET /v0/auth/callback` asks the user to authorize → the browser sends a code to the CLI → `POST /v0/auth/cli/token`.
 
     **Refresh:** when the API returns 401, the dashboard calls `POST /v0/auth/refresh` once, then retries. If the refresh fails, the dashboard goes to `/signin`.
 
@@ -86,7 +86,7 @@ paths:
         - name: error
           in: query
           required: false
-          description: The Google error code. Send this or `code`, not both. The service returns `SIGN_IN_FAILED`.
+          description: The Google error code. Send this or `code`, not both. The service returns `SIGN_IN_FAILED`, or tells the CLI that the sign-in was canceled or failed.
           schema:
             type: string
             maxLength: 4096
@@ -134,7 +134,7 @@ paths:
             maxLength: 4096
       responses:
         '200':
-          description: CLI sign-in only. A page with the code to paste in the terminal.
+          description: CLI sign-in only. A page that asks the user to authorize the CLI. Its links go to `http://127.0.0.1:{port}/callback`.
           headers:
             X-Request-ID:
               $ref: '#/components/headers/RequestID'
@@ -146,6 +146,24 @@ paths:
             text/html:
               schema:
                 type: string
+        '302':
+          description: CLI sign-in only. The user canceled on the Google page, or Google returned an error. Redirect to the CLI.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Location:
+              description: "`http://127.0.0.1:{port}/callback` with `error=access_denied` if the user canceled, or `error=server_error` for all other errors."
+              schema:
+                type: string
+                format: uri
+            Set-Cookie:
+              description: An expired `__Host-keysy-oauth` cookie.
+              schema:
+                type: string
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+            Referrer-Policy:
+              $ref: '#/components/headers/ReferrerPolicy'
         '303':
           description: Signed in. Redirect to the dashboard.
           headers:
@@ -474,7 +492,7 @@ paths:
       operationId: startCLISignIn
       security: []
       summary: Start CLI sign-in
-      description: Starts Google sign-in for `keysy login`. After Google, the callback shows a code to paste in the terminal and sets no session cookies.
+      description: Starts Google sign-in for `keysy login`. After Google, the callback asks the user to authorize the CLI and sets no session cookies.
       parameters:
         - name: challenge
           in: query
@@ -483,6 +501,14 @@ paths:
           schema:
             type: string
             pattern: '^[A-Za-z0-9_-]{43}$'
+        - name: port
+          in: query
+          required: true
+          description: The port where the CLI listens on 127.0.0.1.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 65535
       responses:
         '302':
           description: Redirect to Google.
@@ -505,12 +531,43 @@ paths:
           $ref: '#/components/responses/InvalidRequest'
         '500':
           $ref: '#/components/responses/InternalError'
+  /v0/auth/cli/done:
+    get:
+      tags: [CLI]
+      operationId: showCLIDone
+      security: []
+      summary: Show the result of CLI sign-in
+      description: The CLI sends the browser here when sign-in ends.
+      parameters:
+        - name: result
+          in: query
+          required: true
+          description: The result to show.
+          schema:
+            type: string
+            enum: [signed-in, canceled, failed]
+      responses:
+        '200':
+          description: The page.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+            Referrer-Policy:
+              $ref: '#/components/headers/ReferrerPolicy'
+          content:
+            text/html:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
   /v0/auth/cli/token:
     post:
       tags: [CLI]
       operationId: exchangeCLICode
       security: []
-      summary: Exchange the pasted code
+      summary: Exchange the code
       description: Creates a separate session for the CLI. The code works once and expires after 10 minutes. A wrong code or verifier does not use it up.
       requestBody:
         required: true
@@ -542,7 +599,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/CLISession'
         '400':
-          description: INVALID_REQUEST, CLI_CODE_WRONG, CLI_CODE_EXPIRED, or SIGN_IN_FAILED. After CLI_CODE_WRONG, the user can paste the code again.
+          description: INVALID_REQUEST, CLI_CODE_WRONG, CLI_CODE_EXPIRED, or SIGN_IN_FAILED.
           headers:
             X-Request-ID:
               $ref: '#/components/headers/RequestID'

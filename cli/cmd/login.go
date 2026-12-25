@@ -1,7 +1,6 @@
 package cmd
 
 import (
-	"bufio"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -11,7 +10,6 @@ import (
 	"io"
 	"os/exec"
 	"runtime"
-	"strings"
 
 	"github.com/brojyf/keysy/cli/internal/api"
 	"github.com/brojyf/keysy/cli/internal/credential"
@@ -46,33 +44,17 @@ func login(cmd *cobra.Command) error {
 	}
 
 	verifier := newVerifier()
-	challenge := sha256.Sum256([]byte(verifier))
-	page := client.AuthOrigin + "/v0/auth/cli?challenge=" + base64.RawURLEncoding.EncodeToString(challenge[:])
-	fmt.Fprintf(stderr, "Sign in on this page, then paste the code here:\n\n  %s\n\n", page)
-	_ = openBrowser(page)
-
-	session, err := exchangeCode(ctx, client, verifier, cmd.InOrStdin(), stderr)
+	callback, err := openSignInPage(client, verifier, stderr)
 	if err != nil {
 		return err
 	}
-	client.Token = session.AccessToken
-	unlock, err := lockSession(ctx, store)
+	session, err := completeSignIn(ctx, client, store, verifier, <-callback.results, stderr)
+	callback.finish(err)
 	if err != nil {
-		return errors.Join(err, client.Logout(ctx, session.RefreshToken))
-	}
-	defer unlock()
-	old, err := loadSession(store, client.Origin)
-	store.NoAnswer = errors.Is(err, credential.ErrNoAnswer)
-	if err := saveSession(store, client.Origin, session); err != nil {
-		return errors.Join(err, client.Logout(ctx, session.RefreshToken))
-	}
-	if store.NoAnswer {
-		fmt.Fprintln(stderr, "Warning: an earlier sign-in on this device can still be active. To end it, open Sessions in the Keysy dashboard.")
-	}
-	if old.RefreshToken != "" {
-		_ = client.Logout(ctx, old.RefreshToken)
+		return err
 	}
 
+	client.Token = session.AccessToken
 	email, err := client.Email(ctx)
 	if err != nil {
 		return fmt.Errorf("signed in, but could not load your account: %w", err)
@@ -81,24 +63,44 @@ func login(cmd *cobra.Command) error {
 	return nil
 }
 
-func exchangeCode(ctx context.Context, client api.Client, verifier string, stdin io.Reader, stderr io.Writer) (api.Session, error) {
-	lines := bufio.NewScanner(stdin)
-	for {
-		fmt.Fprint(stderr, "Code: ")
-		if !lines.Scan() {
-			fmt.Fprintln(stderr)
-			return api.Session{}, errors.Join(errors.New("no code entered"), lines.Err())
-		}
-		code := strings.TrimSpace(lines.Text())
-		if code == "" {
-			continue
-		}
-		session, err := client.ExchangeCode(ctx, verifier, code)
-		if !api.IsCode(err, "CLI_CODE_WRONG") {
-			return session, err
-		}
-		fmt.Fprintln(stderr, err)
+func openSignInPage(client api.Client, verifier string, stderr io.Writer) (*callbackServer, error) {
+	hash := sha256.Sum256([]byte(verifier))
+	challenge := base64.RawURLEncoding.EncodeToString(hash[:])
+	callback, err := startCallback(challenge, client.AuthOrigin+"/v0/auth/cli/done")
+	if err != nil {
+		return nil, fmt.Errorf("could not wait for the browser: %w", err)
 	}
+	page := fmt.Sprintf("%s/v0/auth/cli?challenge=%s&port=%d", client.AuthOrigin, challenge, callback.port)
+	fmt.Fprintf(stderr, "Sign in on the page in your browser. If no page opened, open this one on this computer:\n\n  %s\n\nPress Ctrl+C to cancel.\n\n", page)
+	_ = openBrowser(page)
+	return callback, nil
+}
+
+func completeSignIn(ctx context.Context, client api.Client, store credential.Store, verifier string, result callbackResult, stderr io.Writer) (api.Session, error) {
+	if result.err != nil {
+		return api.Session{}, result.err
+	}
+	session, err := client.ExchangeCode(ctx, verifier, result.code)
+	if err != nil {
+		return api.Session{}, err
+	}
+	unlock, err := lockSession(ctx, store)
+	if err != nil {
+		return api.Session{}, errors.Join(err, client.Logout(ctx, session.RefreshToken))
+	}
+	defer unlock()
+	old, err := loadSession(store, client.Origin)
+	store.NoAnswer = errors.Is(err, credential.ErrNoAnswer)
+	if err := saveSession(store, client.Origin, session); err != nil {
+		return api.Session{}, errors.Join(err, client.Logout(ctx, session.RefreshToken))
+	}
+	if store.NoAnswer {
+		fmt.Fprintln(stderr, "Warning: an earlier sign-in on this device can still be active. To end it, open Sessions in the Keysy dashboard.")
+	}
+	if old.RefreshToken != "" {
+		_ = client.Logout(ctx, old.RefreshToken)
+	}
+	return session, nil
 }
 
 func newVerifier() string {

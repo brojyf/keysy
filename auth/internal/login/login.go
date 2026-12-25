@@ -58,6 +58,7 @@ type transaction struct {
 	Nonce     string `json:"nonce"`
 	IssuedAt  int64  `json:"issuedAt"`
 	Challenge string `json:"challenge,omitempty"`
+	Port      uint16 `json:"port,omitempty"`
 }
 
 func New(options Options) (*Handler, error) {
@@ -102,6 +103,8 @@ func (h *Handler) Register(router *gin.Engine) {
 	router.POST("/v0/auth/refresh", h.dashboardCORS(), h.refresh)
 	router.OPTIONS("/v0/auth/refresh", h.dashboardCORS())
 	router.GET("/v0/auth/cli", h.startCLI)
+	router.GET("/v0/auth/cli/done", showCLIDone)
+	registerCLIAssets(router)
 	router.POST("/v0/auth/cli/token", h.exchangeCLICode)
 	router.POST("/v0/auth/cli/refresh", h.refreshCLI)
 	router.POST("/v0/auth/cli/logout", h.logoutCLI)
@@ -118,14 +121,14 @@ func (h *Handler) start(c *gin.Context) {
 		respondError(c, 400, "INVALID_REQUEST", "Check your sign-in request and try again.")
 		return
 	}
-	h.redirectToGoogle(c, "")
+	h.redirectToGoogle(c, transaction{})
 }
 
-func (h *Handler) redirectToGoogle(c *gin.Context, challenge string, options ...oauth2.AuthCodeOption) {
-	tx := transaction{
-		State: randomToken(), Verifier: oauth2.GenerateVerifier(),
-		Nonce: randomToken(), IssuedAt: h.now().Unix(), Challenge: challenge,
-	}
+func (h *Handler) redirectToGoogle(c *gin.Context, tx transaction, options ...oauth2.AuthCodeOption) {
+	tx.State = randomToken()
+	tx.Verifier = oauth2.GenerateVerifier()
+	tx.Nonce = randomToken()
+	tx.IssuedAt = h.now().Unix()
 	plaintext, err := json.Marshal(tx)
 	if err != nil {
 		respondError(c, 500, "INTERNAL_ERROR", "Sign-in could not start. Try again later.")
@@ -154,6 +157,15 @@ func (h *Handler) callback(c *gin.Context) {
 		respondError(c, http.StatusBadRequest, "INVALID_LOGIN_TRANSACTION", "Your sign-in session is invalid or expired. Start sign-in again.")
 		return
 	}
+	if query.Has("error") && tx.Challenge != "" {
+		if query.Get("error") == "access_denied" {
+			c.Redirect(http.StatusFound, cliCancelURL(tx))
+			return
+		}
+		slog.ErrorContext(c.Request.Context(), "google sign-in failed", "code", query.Get("error"))
+		c.Redirect(http.StatusFound, cliCallbackURL(tx, "error", "server_error"))
+		return
+	}
 	if query.Has("error") {
 		message := "Sign-in was canceled. Start sign-in again."
 		if query.Get("error") != "access_denied" {
@@ -164,7 +176,7 @@ func (h *Handler) callback(c *gin.Context) {
 		return
 	}
 	if tx.Challenge != "" {
-		h.showCLICode(c, tx, query.Get("code"))
+		h.showCLIConsent(c, tx, query.Get("code"))
 		return
 	}
 	session, ok := h.signIn(c, query.Get("code"), tx.Verifier, tx.Nonce)
