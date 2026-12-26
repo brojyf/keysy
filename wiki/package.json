@@ -14,7 +14,7 @@
   "devDependencies": {
     "@types/bun": "1.4.5",
     "sourcey": "3.9.2",
-    "typescript": "7.0.2"
+    "typescript": "7.1.2"
   },
   "patchedDependencies": {
     "sourcey@3.9.2": "patches/sourcey@3.9.2.patch"
