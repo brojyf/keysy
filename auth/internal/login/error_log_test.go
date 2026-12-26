@@ -17,6 +17,20 @@ func TestUpstreamFailuresLogTheirCause(t *testing.T) {
 		cookie, authorization := f.start(t)
 		return f.callback(cookie, url.Values{"code": {"google-code"}, "state": {authorization.Get("state")}})
 	}
+	googleError := func(code string, cli bool) func(*testing.T, *loginFixture) *httptest.ResponseRecorder {
+		return func(t *testing.T, f *loginFixture) *httptest.ResponseRecorder {
+			cookie, authorization := f.start(t)
+			if cli {
+				start := f.get("/v0/auth/cli?challenge=" + cliChallenge() + "&port=51234")
+				location, err := url.Parse(start.Header().Get("Location"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				cookie, authorization = start.Result().Cookies()[0], location.Query()
+			}
+			return f.callback(cookie, url.Values{"error": {code}, "error_description": {"secret-provider-details"}, "state": {authorization.Get("state")}})
+		}
+	}
 	refresh := func(_ *testing.T, f *loginFixture) *httptest.ResponseRecorder {
 		w := httptest.NewRecorder()
 		f.router.ServeHTTP(w, refreshRequest(f, "https://app.keysy.test", "keysy-refresh"))
@@ -40,6 +54,9 @@ func TestUpstreamFailuresLogTheirCause(t *testing.T) {
 		code  int
 		want  []string
 	}{
+		{"google returns an error", func(*loginFixture) {}, googleError("server_error", false), 400, []string{"google sign-in failed", `"code":"server_error"`}},
+		{"google returns free-form text", func(*loginFixture) {}, googleError("person@example.com", false), 400, []string{"google sign-in failed", `"code":"invalid"`}},
+		{"google returns an error to the CLI", func(*loginFixture) {}, googleError("server_error", true), 302, []string{"google sign-in failed", `"code":"server_error"`}},
 		{"google rejects the code", func(f *loginFixture) {
 			f.googleStatus, f.googleBody = 400, `{"error":"invalid_grant","error_description":"secret-provider-details"}`
 		}, callback, 400, []string{google, `"status":400`, `"code":"invalid_grant"`}},
@@ -78,7 +95,7 @@ func TestUpstreamFailuresLogTheirCause(t *testing.T) {
 					t.Errorf("logs miss %s: %s", want, logs.String())
 				}
 			}
-			for _, secret := range []string{"google-secret", "google-code", "google-id", "google-access", "keysy-access", "keysy-refresh", "secret-provider-details", "grant_type=", "http://"} {
+			for _, secret := range []string{"google-secret", "google-code", "google-id", "google-access", "keysy-access", "keysy-refresh", "secret-provider-details", "person@example.com", "grant_type=", "http://"} {
 				if strings.Contains(strings.ReplaceAll(logs.String(), accessCookieName, ""), secret) {
 					t.Errorf("logs contain %s: %s", secret, logs.String())
 				}
