@@ -4,6 +4,7 @@ import { Check, Copy, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type Ref } from 'react'
 import Button from './button'
 import { useCurrentUser } from './current-user'
+import DeleteSecretDialog from './delete-secret-dialog'
 import Dialog from './dialog'
 import IconButton from './icon-button'
 import MoreMenu from './more-menu'
@@ -29,6 +30,8 @@ export default function SecretTable({ folder, keys, header }: { folder: string; 
   const formRef = useRef<HTMLFormElement>(null)
   const firstKeyRef = useRef<HTMLInputElement>(null)
   const saveFailedDialog = useRef<HTMLDialogElement>(null)
+  const deleteDialog = useRef<HTMLDialogElement>(null)
+  const [deleting, setDeleting] = useState('')
   const [reading, setReading] = useState<Reading | null>(null)
   const [allDrafts, setDrafts] = useState(() => keys.length ? [] : [newDraft()])
   const [error, setError] = useState<{ kind: 'network' } | { kind: 'rejected'; message: string } | { kind: 'failed'; requestId: string | null } | null>(null)
@@ -74,6 +77,14 @@ export default function SecretTable({ folder, keys, header }: { folder: string; 
     }
     if (reading?.key === key && reading.status === 'shown') open(reading.value)
     else void read(key, open)
+  }
+
+  function requestDelete(key: string, menu: string) {
+    document.getElementById(menu)?.hidePopover()
+    request.current?.abort()
+    setReading(null)
+    setDeleting(key)
+    if (deleteDialog.current) openDialog(deleteDialog.current)
   }
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -128,6 +139,7 @@ export default function SecretTable({ folder, keys, header }: { folder: string; 
                     <td className="account-table-actions">
                       <MoreMenu id={menu} label={`More actions for ${key}`}>
                         <button className="account-menu-item" type="button" disabled={saving} onClick={() => edit(key, menu)}>Edit</button>
+                        <button className="account-menu-item account-menu-sign-out" type="button" disabled={saving} onClick={() => requestDelete(key, menu)}>Delete</button>
                       </MoreMenu>
                     </td>
                   </tr>
@@ -140,6 +152,7 @@ export default function SecretTable({ folder, keys, header }: { folder: string; 
         {saveBar.mounted && <SaveBar saveBar={saveBar} count={count} networkError={error?.kind === 'network'} saveDisabled={invalid} onDiscard={() => changeDrafts([])} />}
       </form>
       <SaveFailedDialog dialogRef={saveFailedDialog} formRef={formRef} nameInputRef={firstKeyRef} requestId={error?.kind === 'failed' ? error.requestId : null} />
+      <DeleteSecretDialog ref={deleteDialog} folder={folder} name={deleting} />
       <UnsavedChangesDialog unsaved={count > 0} />
     </>
   )

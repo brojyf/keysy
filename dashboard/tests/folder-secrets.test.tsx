@@ -168,11 +168,13 @@ const press = (text: string) => act(async () => { textButton(text)!.click(); awa
 const submit = () => act(async () => { container.querySelector('.secret-form')!.dispatchEvent(new browser.Event('submit', { bubbles: true, cancelable: true }) as never); await settle() })
 const saves = () => request.mock.calls.filter(([, init]) => init?.method === 'PATCH').map(([, init]) => JSON.parse(init.body))
 
-function edit(key: string) {
+function choose(item: string, key: string) {
   const menu = document.getElementById(`secret-menu-${key}`)!
   menu.hidePopover = () => {}
-  return act(async () => { menu.querySelector('button')!.click(); await settle() })
+  return act(async () => { [...menu.querySelectorAll('button')].find(({ textContent }) => textContent === item)!.click(); await settle() })
 }
+
+const edit = (key: string) => choose('Edit', key)
 
 function respondToSave(respond: () => Promise<Response>) {
   const original = request.getMockImplementation()!
@@ -269,4 +271,67 @@ test('a new folder starts with a blank row, and a parent folder asks for a folde
   await act(() => { field.dispatchEvent(new browser.Event('input', { bubbles: true }) as never) })
   await act(() => { container.querySelector('dialog form')!.dispatchEvent(new browser.Event('submit', { bubbles: true, cancelable: true }) as never) })
   expect(visited).toEqual(['/orgs/org-1/secrets/production/worker'])
+})
+
+const deleteDialog = () => [...container.querySelectorAll('dialog')].find((item) => item.querySelector('h2')?.textContent?.startsWith('Delete '))!
+const confirmDelete = () => act(async () => { [...deleteDialog().querySelectorAll('button')].at(-1)!.click(); await settle() })
+const keys = () => [...container.querySelectorAll('.secret-key')].map((cell) => cell.textContent)
+
+function serveFolders() {
+  let folders = structuredClone(apiFolders)
+  const original = request.getMockImplementation()!
+  request.mockImplementation((url: string, init?: RequestInit) => {
+    if (init?.method === 'PATCH') {
+      const { folder, changes } = JSON.parse(init.body as string) as { folder: string; changes: { key: string }[] }
+      folders = folders.map((item) => item.folder === folder ? { folder, keys: item.keys.filter((key) => !changes.some((change) => change.key === key)) } : item).filter((item) => item.keys.length)
+      return Promise.resolve(new Response(null, { status: 204 }))
+    }
+    return url.endsWith('/secrets') ? Promise.resolve(Response.json(folders)) : original(url)
+  })
+}
+
+test('deleting asks first, removes one secret, and keeps the other drafts', async () => {
+  serveFolders()
+  await renderFolder('production/api')
+  await press('Create secret')
+  await input('Key of new secret', 'NEW_KEY')
+  await click('Show PEM')
+  await choose('Delete', 'PEM')
+  expect(deleteDialog().open).toBe(true)
+  expect(deleteDialog().querySelector('h2')?.textContent).toBe('Delete PEM?')
+  expect(shown()).toEqual([])
+  await act(async () => { deleteDialog().querySelector('button')!.click(); await settle() })
+  expect(deleteDialog().open).toBe(false)
+  expect(saves()).toEqual([])
+  await choose('Delete', 'PEM')
+  await confirmDelete()
+  expect(saves()).toEqual([{ folder: 'production/api', changes: [{ key: 'PEM', delete: true }] }])
+  expect(deleteDialog().open).toBe(false)
+  expect(keys()).toEqual(['DATABASE_URL', 'EMPTY'])
+  expect(container.querySelector<HTMLInputElement>('.secret-draft input')?.value).toBe('NEW_KEY')
+})
+
+test('deleting the last secret leaves an empty folder page', async () => {
+  serveFolders()
+  await renderFolder('staging')
+  await choose('Delete', 'DATABASE_URL')
+  await confirmDelete()
+  expect(container.querySelector('.account-table-empty')?.textContent).toBe('No secrets in this folder')
+})
+
+test('a failed delete keeps the secret and can be tried again', async () => {
+  respondToSave(() => Promise.reject(new Error('offline')))
+  await renderFolder('production/api')
+  await choose('Delete', 'PEM')
+  await confirmDelete()
+  expect(deleteDialog().open).toBe(true)
+  expect(deleteDialog().querySelector('[role="alert"]')?.textContent).toBe('Could not delete PEM. Try again.')
+  expect(keys()).toContain('PEM')
+  respondToSave(() => Promise.resolve(Response.json({ error: { code: 'SECRETS_FORBIDDEN' } }, { status: 403 })))
+  await confirmDelete()
+  expect(deleteDialog().querySelector('[role="alert"]')?.textContent).toBe('Only the Owner and Admins can change secrets.')
+  serveFolders()
+  await confirmDelete()
+  expect(deleteDialog().open).toBe(false)
+  expect(keys()).not.toContain('PEM')
 })

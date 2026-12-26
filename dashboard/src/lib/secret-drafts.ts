@@ -1,7 +1,7 @@
 import type { SecretFolder } from './secret-queries'
 
 export type SecretDraft = { id: string; key: string; value: string; original?: { key: string; value: string } }
-export type SecretChange = { key: string; newKey?: string; value?: string }
+export type SecretChange = { key: string; newKey?: string; value?: string; delete?: true }
 
 const folderPattern = /^[a-z0-9_-]{1,64}(\/[a-z0-9_-]{1,64})*$/
 const keyPattern = /^[A-Z_][A-Z0-9_]{0,63}$/
@@ -29,10 +29,10 @@ export function toChanges(drafts: SecretDraft[]): SecretChange[] {
 }
 
 export function applyChanges(folders: SecretFolder[], folder: string, changes: SecretChange[]): SecretFolder[] {
-  const renamed = new Set(changes.filter(({ newKey }) => newKey).map(({ key }) => key))
+  const removed = new Set(changes.filter((change) => change.newKey || change.delete).map(({ key }) => key))
   const current = folders.find((item) => item.folder === folder)?.keys ?? []
-  const keys = [...new Set([...current.filter((key) => !renamed.has(key)), ...changes.map(({ key, newKey }) => newKey ?? key)])].sort()
-  return [...folders.filter((item) => item.folder !== folder), { folder, keys }]
+  const keys = [...new Set([...current.filter((key) => !removed.has(key)), ...changes.filter((change) => !change.delete).map(({ key, newKey }) => newKey ?? key)])].sort()
+  return [...folders.filter((item) => item.folder !== folder), ...(keys.length ? [{ folder, keys }] : [])]
 }
 
 export function folderIssue(path: string, folders: SecretFolder[]): string | null {

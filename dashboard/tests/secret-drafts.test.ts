@@ -32,6 +32,8 @@ test('values are limited by bytes, not characters', () => {
 test('saved changes update the cached folder list', () => {
   const folders = [{ folder: 'api', keys: ['A', 'B'] }, { folder: 'web', keys: ['C'] }]
   assert.deepEqual(applyChanges(folders, 'api', [{ key: 'A', newKey: 'Z' }, { key: 'M', value: '1' }, { key: 'B', value: '2' }]), [{ folder: 'web', keys: ['C'] }, { folder: 'api', keys: ['B', 'M', 'Z'] }])
+  assert.deepEqual(applyChanges(folders, 'api', [{ key: 'A', delete: true }]), [{ folder: 'web', keys: ['C'] }, { folder: 'api', keys: ['B'] }])
+  assert.deepEqual(applyChanges(folders, 'web', [{ key: 'C', delete: true }]), [{ folder: 'api', keys: ['A', 'B'] }])
   assert.deepEqual(applyChanges([], 'new', [{ key: 'A', value: '1' }]), [{ folder: 'new', keys: ['A'] }])
 })
 

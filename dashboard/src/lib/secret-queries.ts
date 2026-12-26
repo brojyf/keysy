@@ -47,7 +47,7 @@ export async function readSecretValue(organizationID: string, folder: string, ke
 }
 
 const rejectedMessages: Record<string, string> = {
-  SECRETS_FORBIDDEN: 'Only the Owner and Admins can save secrets.',
+  SECRETS_FORBIDDEN: 'Only the Owner and Admins can change secrets.',
   SECRET_NOT_FOUND: 'A key that you renamed no longer exists.',
   SECRET_KEY_EXISTS: 'One of these keys already exists.',
   FOLDER_HAS_SUBFOLDERS: 'This folder has subfolders, so it cannot hold secrets.',
