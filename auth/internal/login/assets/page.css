@@ -129,8 +129,11 @@ h1 {
 }
 
 code {
+  padding: 1px 4px;
+  border-radius: 4px;
   color: var(--color-text);
-  font: var(--text-inline-code--font-weight) var(--text-inline-code)/var(--text-inline-code--line-height) var(--font-mono);
+  background: var(--color-soft);
+  font: var(--text-code-small--font-weight) var(--text-code-small)/var(--text-code-small--line-height) var(--font-mono);
 }
 
 .actions {

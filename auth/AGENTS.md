@@ -74,8 +74,9 @@ services.
     `assets/tokens.css` is a copy of `design/tokens/tokens.css`, because the
     Docker build has only `auth/`. Run `go generate ./...` after the tokens change.
     `assets/page.css` and `assets/sign-in-dots.png` follow `button.css`,
-    `sign-in.css`, and `sign-in-dots.png` in `dashboard/src/components/`. No test
-    compares them, so update them together.
+    `dialog.css` (the `.confirm-phrase` chip), `sign-in.css`, and
+    `sign-in-dots.png` in `dashboard/src/components/`. No test compares them, so
+    update them together.
   - `POST /v0/auth/cli/logout` takes the refresh token and refreshes first, so an
     expired access token cannot leave the session active.
   - Credentialed CORS is allowed only for logout and refresh, and only from the
