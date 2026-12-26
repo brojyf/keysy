@@ -473,7 +473,7 @@ paths:
           in: query
           schema:
             type: string
-            enum: [member_joined, member_left, member_removed, member_role_changed, owner_transferred, secrets_updated]
+            enum: [member_joined, member_left, member_removed, member_role_changed, owner_transferred, secrets_read, secrets_updated]
         - name: q
           in: query
           description: Match the actor email or the target. Control characters are not allowed.
@@ -948,6 +948,79 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v0/orgs/{orgId}/secrets/values:
+    parameters:
+      - $ref: '#/components/parameters/OrgId'
+      - name: folder
+        in: query
+        required: true
+        schema:
+          type: string
+          maxLength: 512
+          pattern: '^[a-z0-9_-]{1,64}(/[a-z0-9_-]{1,64})*$'
+    get:
+      tags: [Secrets]
+      security:
+        - accessCookie: []
+        - cliToken: []
+      operationId: readFolderValues
+      summary: Read all secret values in a folder
+      description: Only owners and admins can read values. Returns every value from one snapshot, or an error. Each read adds a secrets_read audit event. Send no body or extra query parameters.
+      responses:
+        '200':
+          description: The plaintext values by key.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [values]
+                properties:
+                  values:
+                    type: object
+                    additionalProperties:
+                      type: string
+                    example:
+                      DATABASE_URL: postgres://localhost/app
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: SECRETS_FORBIDDEN for developers.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: ORG_NOT_FOUND, or FOLDER_NOT_FOUND when the folder does not exist or holds no secrets.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          description: SECRETS_UNAVAILABLE. Retry-After is forwarded when KMS rate limits the request.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Retry-After:
+              description: Retry delay in seconds, when provided by KMS.
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v0/orgs/{orgId}/secrets:
     parameters:
       - $ref: '#/components/parameters/OrgId'
@@ -955,6 +1028,7 @@ paths:
       tags: [Secrets]
       security:
         - accessCookie: []
+        - cliToken: []
       operationId: listSecrets
       summary: List an org's folders and keys
       description: |
@@ -1809,7 +1883,7 @@ components:
         What the action did, without its actor and target. Fields may be absent.
         member_joined, member_removed, and member_role_changed include role.
         member_left includes role and may include accountDeleted.
-        owner_transferred has no fields.
+        owner_transferred and secrets_read have no fields.
         secrets_updated includes the key names under added, changed, renamed, and deleted; empty lists are absent.
       properties:
         role:
@@ -1856,7 +1930,7 @@ components:
         target:
           type: string
           nullable: true
-          description: Who or what the action was done to. A member email for member_removed, member_role_changed, owner_transferred, and member_joined; a folder path for secrets_updated; null for member_left, org-wide events, and events from before targets were recorded.
+          description: Who or what the action was done to. A member email for member_removed, member_role_changed, owner_transferred, and member_joined; a folder path for secrets_updated and secrets_read; null for member_left, org-wide events, and events from before targets were recorded.
         details:
           $ref: '#/components/schemas/AuditEventDetails'
     AuditLogPage:

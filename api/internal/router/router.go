@@ -29,8 +29,10 @@ type Deps struct {
 }
 
 var cliRoutes = map[string]bool{
-	"GET /v0/me":   true,
-	"GET /v0/orgs": true,
+	"GET /v0/me":                         true,
+	"GET /v0/orgs":                       true,
+	"GET /v0/orgs/:orgId/secrets":        true,
+	"GET /v0/orgs/:orgId/secrets/values": true,
 }
 
 func New(d Deps) *gin.Engine {
@@ -75,6 +77,7 @@ func New(d Deps) *gin.Engine {
 	v0.POST("/orgs/:orgId/transfer-ownership", member.TransferOwnership(members))
 	v0.GET("/orgs/:orgId/secrets", secret.List(secrets))
 	v0.GET("/orgs/:orgId/secrets/value", secret.Read(secrets))
+	v0.GET("/orgs/:orgId/secrets/values", secret.ReadFolder(secrets))
 	v0.PATCH("/orgs/:orgId/secrets", secret.Save(secrets))
 	v0.GET("/orgs/:orgId/invitations", invitation.List(invitations))
 	v0.POST("/orgs/:orgId/invitations", invitation.Create(invitations))

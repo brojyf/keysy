@@ -27,7 +27,10 @@ func TestEveryDatabaseFailureLogsItsCause(t *testing.T) {
 		"POST /v0/orgs/:orgId/invitations":                `{"email":"private@example.com","role":"admin"}`,
 		"POST /v0/orgs/:orgId/transfer-ownership":         `{"userId":"` + id + `"}`,
 	}
-	queries := map[string]string{"GET /v0/orgs/:orgId/secrets/value": "?folder=app&key=A"}
+	queries := map[string]string{
+		"GET /v0/orgs/:orgId/secrets/value":  "?folder=app&key=A",
+		"GET /v0/orgs/:orgId/secrets/values": "?folder=app",
+	}
 	connection, _, err := sqlmock.New()
 	if err != nil {
 		t.Fatal(err)

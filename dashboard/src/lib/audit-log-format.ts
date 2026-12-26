@@ -9,6 +9,7 @@ const actionLabels: Record<string, string> = {
   member_removed: 'Removed member',
   member_role_changed: 'Changed role',
   owner_transferred: 'Transferred Owner role',
+  secrets_read: 'Read secrets',
 }
 
 export function formatEventTime(occurredAt: string, now: Date) {

@@ -9,6 +9,7 @@ export const auditActions = {
   role_changed: 'member_role_changed',
   owner_transferred: 'owner_transferred',
   secrets: 'secrets_updated',
+  secrets_read: 'secrets_read',
 } as const
 type ShortAction = keyof typeof auditActions
 
@@ -21,7 +22,7 @@ const keyDescriptions: Record<AuditFilterKey, string> = {
 }
 const relativeTimeDescriptions = { '24h': 'Last 24 hours', '7d': 'Last 7 days', '30d': 'Last 30 days' }
 const actionDescriptions: Record<ShortAction, string> = {
-  added: 'Added member', left: 'Left', removed: 'Removed member', role_changed: 'Changed role', owner_transferred: 'Transferred Owner role', secrets: 'Updated secrets',
+  added: 'Added member', left: 'Left', removed: 'Removed member', role_changed: 'Changed role', owner_transferred: 'Transferred Owner role', secrets: 'Updated secrets', secrets_read: 'Read secrets',
 }
 
 export const maxActorLength = 255
