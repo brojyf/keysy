@@ -3,6 +3,7 @@ package cmd
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -28,6 +29,9 @@ func originFromEnv(name, fallback string) (string, error) {
 }
 
 func newClient(stderr io.Writer) (api.Client, credential.Store, error) {
+	if (os.Getenv("KEYSY_API_URL") == "") != (os.Getenv("KEYSY_AUTH_URL") == "") {
+		return api.Client{}, credential.Store{}, errors.New("set both KEYSY_API_URL and KEYSY_AUTH_URL, or neither")
+	}
 	origin, err := originFromEnv("KEYSY_API_URL", "https://api.keysy.net")
 	if err != nil {
 		return api.Client{}, credential.Store{}, err

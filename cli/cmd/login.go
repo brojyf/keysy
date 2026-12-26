@@ -94,11 +94,13 @@ func completeSignIn(ctx context.Context, client api.Client, store credential.Sto
 	if err := saveSession(store, client.Origin, session); err != nil {
 		return api.Session{}, errors.Join(err, client.Logout(ctx, session.RefreshToken))
 	}
-	if store.NoAnswer {
-		fmt.Fprintln(stderr, "Warning: an earlier sign-in on this device can still be active. To end it, open Sessions in the Keysy dashboard.")
-	}
+	logoutFailed := false
 	if old.RefreshToken != "" {
-		_ = client.Logout(ctx, old.RefreshToken)
+		err := client.Logout(ctx, old.RefreshToken)
+		logoutFailed = err != nil && !errors.Is(err, credential.ErrNotSignedIn)
+	}
+	if store.NoAnswer || logoutFailed {
+		fmt.Fprintln(stderr, "Warning: an earlier sign-in on this device can still be active. To end it, open Sessions in the Keysy dashboard.")
 	}
 	return session, nil
 }

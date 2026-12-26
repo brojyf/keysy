@@ -33,6 +33,7 @@ type fakeKeysy struct {
 	active      []int
 	refreshes   int
 	unavailable bool
+	logoutError int
 }
 
 func newFakeKeysy(t *testing.T) *fakeKeysy {
@@ -105,6 +106,10 @@ func (f *fakeKeysy) serve(w http.ResponseWriter, r *http.Request) {
 		f.used[body.RefreshToken] = true
 		issue(session)
 	case "POST /v0/auth/cli/logout":
+		if f.logoutError != 0 {
+			fail(f.logoutError, "LOGOUT_FAILED")
+			return
+		}
 		end(f.refresh[body.RefreshToken])
 		w.WriteHeader(204)
 	case "GET /v0/me":
@@ -246,5 +251,15 @@ func TestInvalidOrigins(t *testing.T) {
 	for _, origin := range []string{"http://api.keysy.net", "https://api.keysy.net/v0", "https://user@api.keysy.net", "https://api.keysy.net?x=1", "api.keysy.net"} {
 		t.Setenv("KEYSY_API_URL", origin)
 		expect(t, "whoami", exitError, "", "KEYSY_API_URL: ")
+	}
+}
+
+func TestMissingOrigin(t *testing.T) {
+	for _, name := range []string{"KEYSY_API_URL", "KEYSY_AUTH_URL"} {
+		t.Run(name, func(t *testing.T) {
+			newFakeKeysy(t)
+			t.Setenv(name, "")
+			expect(t, "whoami", exitError, "", "set both KEYSY_API_URL and KEYSY_AUTH_URL, or neither")
+		})
 	}
 }
