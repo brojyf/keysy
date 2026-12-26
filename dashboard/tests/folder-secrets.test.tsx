@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, mock, test } from 'bun:test'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 
+const { setRouterMock } = await import('./setup')
 const { CurrentUserContext } = await import('../src/components/current-user')
 const { default: FolderSecrets } = await import('../src/components/folder-secrets')
 
@@ -156,10 +157,116 @@ test('copy writes the shown value to the clipboard and reports a failure', async
   expect(container.querySelector('[role="status"]')?.textContent).toBe('PEM copied')
 })
 
-test('parent and missing folders explain why there is no table', async () => {
+function input(label: string, value: string) {
+  const field = container.querySelector<HTMLInputElement>(`[aria-label="${label}"]`)!
+  Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value')!.set!.call(field, value)
+  return act(() => { field.dispatchEvent(new browser.Event('input', { bubbles: true }) as never) })
+}
+
+const textButton = (text: string) => [...container.querySelectorAll<HTMLButtonElement>('button')].find((item) => item.textContent === text)
+const press = (text: string) => act(async () => { textButton(text)!.click(); await settle() })
+const submit = () => act(async () => { container.querySelector('.secret-form')!.dispatchEvent(new browser.Event('submit', { bubbles: true, cancelable: true }) as never); await settle() })
+const saves = () => request.mock.calls.filter(([, init]) => init?.method === 'PATCH').map(([, init]) => JSON.parse(init.body))
+
+function edit(key: string) {
+  const menu = document.getElementById(`secret-menu-${key}`)!
+  menu.hidePopover = () => {}
+  return act(async () => { menu.querySelector('button')!.click(); await settle() })
+}
+
+function respondToSave(respond: () => Promise<Response>) {
+  const original = request.getMockImplementation()!
+  request.mockImplementation((url: string, init?: RequestInit) => init?.method === 'PATCH' ? respond() : original(url))
+}
+
+test('creating a secret saves it once and shows it in the table', async () => {
+  respondToSave(() => {
+    apiFolders[0].keys.push('NEW_KEY')
+    return Promise.resolve(new Response(null, { status: 204 }))
+  })
+  await renderFolder('production/api')
+  await press('Create secret')
+  expect(container.querySelector('.account-save-bar')).toBeNull()
+  await input('Key of new secret', 'NEW_KEY')
+  await input('Value of NEW_KEY', 'secret')
+  expect(container.querySelector('.account-save-count')?.textContent).toBe('1 unsaved change')
+  await submit()
+  await submit()
+  expect(saves()).toEqual([{ folder: 'production/api', changes: [{ key: 'NEW_KEY', value: 'secret' }] }])
+  expect(container.querySelector('.secret-draft')).toBeNull()
+  expect([...container.querySelectorAll('.secret-key')].map((cell) => cell.textContent)).toContain('NEW_KEY')
+  expect(JSON.stringify(client.getMutationCache().getAll()) + JSON.stringify(client.getQueryCache().getAll().map(({ state }) => state.data))).not.toContain('"secret"')
+  apiFolders[0].keys.pop()
+})
+
+test('editing reads the value, and saves only what changed', async () => {
+  respondToSave(() => Promise.resolve(new Response(null, { status: 204 })))
+  await renderFolder('production/api')
+  await edit('DATABASE_URL')
+  expect(container.querySelector<HTMLTextAreaElement>('textarea')!.value).toBe('postgres://db')
+  await edit('PEM')
+  await input('Key of DATABASE_URL', 'DB_URL')
+  await input('Value of PEM', 'line 3')
+  expect(container.querySelector('.account-save-count')?.textContent).toBe('2 unsaved changes')
+  await submit()
+  expect(saves()).toEqual([{ folder: 'production/api', changes: [{ key: 'DATABASE_URL', newKey: 'DB_URL' }, { key: 'PEM', value: 'line 3' }] }])
+})
+
+test('editing keeps Windows line endings', async () => {
+  respondToValue(() => Promise.resolve(Response.json({ value: 'a\r\nb' })))
+  const withValue = request.getMockImplementation()!
+  request.mockImplementation((url: string, init?: RequestInit) => init?.method === 'PATCH' ? Promise.resolve(new Response(null, { status: 204 })) : withValue(url))
+  await renderFolder('production/api')
+  await edit('PEM')
+  await input('Value of PEM', 'a\nc')
+  await submit()
+  expect(saves()[0].changes).toEqual([{ key: 'PEM', value: 'a\r\nc' }])
+})
+
+test('an invalid key explains the problem and cannot be saved', async () => {
+  await renderFolder('production/api')
+  await press('Create secret')
+  await input('Key of new secret', 'PEM')
+  expect(container.querySelector('.secret-draft .secret-error')?.textContent).toBe('This key already exists.')
+  expect(textButton('Save')!.disabled).toBe(true)
+  await submit()
+  expect(saves()).toEqual([])
+})
+
+test('a rejected or failed save keeps the draft', async () => {
+  const draft = () => container.querySelector<HTMLInputElement>('.secret-draft input')?.value
+  respondToSave(() => Promise.resolve(Response.json({ error: { code: 'PARENT_HAS_SECRETS' } }, { status: 409 })))
+  await renderFolder('production/api')
+  await press('Create secret')
+  await input('Key of new secret', 'NEW_KEY')
+  await submit()
+  expect(container.querySelector('p.secret-error[role="alert"]')?.textContent).toBe('A parent folder holds secrets, so it cannot have subfolders.')
+  expect(draft()).toBe('NEW_KEY')
+  respondToSave(() => Promise.reject(new Error('offline')))
+  await submit()
+  expect(container.querySelector('.account-save-error')?.textContent).toBe("Couldn't reach Keysy")
+  respondToSave(() => Promise.resolve(new Response(null, { status: 503, headers: { 'X-Request-ID': 'request-1' } })))
+  await submit()
+  expect(container.querySelector('.save-failed-request-id code')?.textContent).toBe('request-1')
+  expect(draft()).toBe('NEW_KEY')
+  await press('Discard')
+  expect(draft()).toBeUndefined()
+})
+
+test('a new folder starts with a blank row, and a parent folder asks for a folder', async () => {
+  await renderFolder('production/new')
+  expect(container.querySelector('.secret-draft input')?.getAttribute('placeholder')).toBe('KEY_NAME')
   await renderFolder('production')
-  expect(container.querySelector('.folder-secrets-message')?.textContent).toBe('This folder has only subfolders. Open one to see its secrets.')
-  await renderFolder('prod')
-  expect(container.querySelector('.folder-secrets-message')?.textContent).toBe('This folder does not exist or has no secrets.')
   expect(container.querySelector('table')).toBeNull()
+  expect(container.querySelector('.folder-secrets-message')?.textContent).toBe('Open a folder to see its secrets.')
+  const visited: string[] = []
+  setRouterMock(() => '/', ({ to }) => { visited.push(to) })
+  await press('Create secret')
+  await renderFolder('production')
+  const field = container.querySelector<HTMLInputElement>('dialog input')!
+  expect(field.value).toBe('production/')
+  Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value')!.set!.call(field, 'production/worker')
+  await act(() => { field.dispatchEvent(new browser.Event('input', { bubbles: true }) as never) })
+  await act(() => { container.querySelector('dialog form')!.dispatchEvent(new browser.Event('submit', { bubbles: true, cancelable: true }) as never) })
+  expect(visited).toEqual(['/orgs/org-1/secrets/production/worker'])
 })

@@ -11,4 +11,5 @@ mock.module('@tanstack/react-router', () => ({
   Link: ({ to, children, ...props }: { to: string; children?: React.ReactNode }) => createElement('a', { ...props, href: to }, children),
   useLocation: ({ select }: { select: (location: { pathname: string }) => unknown }) => select({ pathname: pathname() }),
   useNavigate: () => navigate,
+  useBlocker: () => ({ status: 'idle' }),
 }))

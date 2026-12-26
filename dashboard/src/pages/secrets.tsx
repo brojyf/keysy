@@ -1,4 +1,5 @@
 import { Outlet, useParams } from '@tanstack/react-router'
+import FolderSecrets from '../components/folder-secrets'
 import FolderSidebar from '../components/folder-sidebar'
 
 export default function SecretsPage() {
@@ -6,7 +7,7 @@ export default function SecretsPage() {
   return (
     <div className="account">
       <FolderSidebar currentPath={currentPath} />
-      <Outlet />
+      {currentPath ? <Outlet /> : <FolderSecrets folder="" />}
     </div>
   )
 }
