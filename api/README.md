@@ -62,8 +62,8 @@ The route rejects query strings and request bodies.
 
 `GET /v0/me/sessions` returns an array of `{id, client, device, lastUsedAt, current}`
 for the current user's unexpired sessions in `auth.sessions`, newest first.
-`client` is always `web`. `device` is `<Browser> on <OS>` from the user agent,
-or `Unknown device`. `lastUsedAt` is the last token refresh, or the sign-in time,
+`client` is `web` or `cli`. `device` comes from the user agent: `<Browser> on <OS>`
+for `web`, the operating system for `cli`, or `Unknown device`. `lastUsedAt` is the last token refresh, or the sign-in time,
 in RFC 3339 UTC. `current` marks the session in the JWT `session_id` claim.
 `DELETE /v0/me/sessions/{sessionId}` accepts only a session UUID in the path and
 deletes that session and its refresh tokens; it returns `204`. The current session

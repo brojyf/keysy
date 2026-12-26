@@ -29,7 +29,7 @@ The browser must run on the same computer as the CLI. Sign-in over SSH does not 
 
 ## Session
 
-- The CLI renews an expired access token through `auth`. Each refresh token works once, so a file lock lets only one `keysy` process renew at a time.
+- The CLI renews an expired access token through `auth`. Each renewal replaces the refresh token, so a file lock lets only one `keysy` process renew at a time.
 - A session ends after 30 days without use. The `delete-idle-sessions` job in the [database schema](/database-schema) deletes it.
 - The dashboard's **Sessions** page shows the session as **CLI**. You can revoke it there, for example after you lose a device.
 - After you revoke a session, an access token that was already issued works until it expires.
