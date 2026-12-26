@@ -9,7 +9,8 @@ Go command-line tool built with Cobra.
 | `keysy logout` | End the session and remove it from this device |
 
 A sign-in is a Supabase session from the `auth` service. It ends after 30 days
-without use. A new login ends the previous session on this device.
+without use. A new login ends the previous session on this device. If the server
+cannot end it, `keysy login` shows a warning.
 
 `keysy login` listens on a random port of `127.0.0.1`, and the browser sends the
 code there. The browser must run on the same computer, so sign-in over SSH does
@@ -27,26 +28,11 @@ go vet ./...
 Set the version of a release with
 `-ldflags "-X github.com/brojyf/keysy/cli/cmd.version=1.2.3"`.
 
-To use other services, set `KEYSY_API_URL` and `KEYSY_AUTH_URL`, such as
-`http://localhost:8081` and `http://localhost:8080`. Each API URL has its own session.
+To use other services, set both `KEYSY_API_URL` and `KEYSY_AUTH_URL`, such as
+`http://localhost:8081` and `http://localhost:8080`. If only one is set, commands
+stop with an error. Each API URL has its own session.
 
-## Rules for commands
-
-- Results go to stdout. Errors and warnings go to stderr. Never print a token.
-- Get a client from `signedInClient`. It refreshes an expired access token.
-- Hold `lockSession` to refresh, replace, or delete the session. A refresh token
-  works once, and Supabase can end the session if two processes use the same one.
-- Return errors from `RunE`; `cmd/errors.go` prints them and sets the exit code.
-- Wrap `Args` with `usageArgs`, so an argument mistake exits with 2.
-
-Scripts depend on these exit codes, so do not change them.
-
-| Exit code | Meaning |
-|---|---|
-| 0 | Success |
-| 1 | The command failed |
-| 2 | Wrong command, flag, or argument |
-| 4 | Not signed in |
+Rules for commands and exit codes are in `AGENTS.md`.
 
 ## Token storage
 
