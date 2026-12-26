@@ -105,7 +105,7 @@
 }
 
 .dialog-field .confirm-phrase {
-  padding: 1px 4px;
+  padding: 1px 6px;
   border-radius: 4px;
   background: var(--color-soft);
   font: var(--text-code-small--font-weight) var(--text-code-small)/var(--text-code-small--line-height) var(--font-mono);
