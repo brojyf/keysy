@@ -14,6 +14,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"time"
 
@@ -28,6 +29,8 @@ const (
 	transactionLifetime   = 10 * time.Minute
 	refreshCookieLifetime = 30 * 24 * time.Hour
 )
+
+var googleErrorPattern = regexp.MustCompile(`^[a-z_]{1,64}$`)
 
 type Options struct {
 	CookieDomain string
@@ -157,17 +160,22 @@ func (h *Handler) callback(c *gin.Context) {
 		respondError(c, http.StatusBadRequest, "INVALID_LOGIN_TRANSACTION", "Your sign-in session is invalid or expired. Start sign-in again.")
 		return
 	}
-	if query.Has("error") && tx.Challenge != "" {
-		if query.Get("error") == "access_denied" {
-			c.Redirect(http.StatusFound, cliCancelURL(tx))
+	if query.Has("error") {
+		cliError := "access_denied"
+		message := "Sign-in was canceled. Start sign-in again."
+		if code := query.Get("error"); code != "access_denied" {
+			if !googleErrorPattern.MatchString(code) {
+				code = "invalid"
+			}
+			slog.ErrorContext(c.Request.Context(), "google sign-in failed", "code", code)
+			cliError = "server_error"
+			message = "Google sign-in failed. Try again."
+		}
+		if tx.Challenge != "" {
+			c.Redirect(http.StatusFound, cliCallbackURL(tx, "error", cliError))
 			return
 		}
-		slog.ErrorContext(c.Request.Context(), "google sign-in failed", "code", query.Get("error"))
-		c.Redirect(http.StatusFound, cliCallbackURL(tx, "error", "server_error"))
-		return
-	}
-	if query.Has("error") {
-		respondError(c, 400, "SIGN_IN_FAILED", "Sign-in was canceled. Start sign-in again.")
+		respondError(c, 400, "SIGN_IN_FAILED", message)
 		return
 	}
 	if tx.Challenge != "" {

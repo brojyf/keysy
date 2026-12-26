@@ -256,7 +256,7 @@ func TestGoogleLoginSetsCookiesWithoutExposingTokens(t *testing.T) {
 }
 
 func TestCallbackRejectsInvalidLoginTransactions(t *testing.T) {
-	for _, name := range []string{"missing-cookie", "tampered-cookie", "wrong-state", "expired-cookie", "missing-code", "duplicate-code", "provider-error", "provider-denied", "wrong-key"} {
+	for _, name := range []string{"missing-cookie", "tampered-cookie", "wrong-state", "expired-cookie", "missing-code", "duplicate-code", "provider-error", "provider-denied", "provider-failed", "wrong-key"} {
 		t.Run(name, func(t *testing.T) {
 			f := newFixture(t)
 			cookie, authorization := f.start(t)
@@ -280,6 +280,9 @@ func TestCallbackRejectsInvalidLoginTransactions(t *testing.T) {
 			case "provider-denied":
 				query.Del("code")
 				query.Set("error", "access_denied")
+			case "provider-failed":
+				query.Del("code")
+				query.Set("error", "server_error")
 			case "wrong-key":
 				other, err := New(Options{CookieKey: []byte(strings.Repeat("x", 32))})
 				if err != nil {
@@ -297,6 +300,8 @@ func TestCallbackRejectsInvalidLoginTransactions(t *testing.T) {
 				wantMessage = "Check your sign-in request and try again."
 			case "provider-denied":
 				wantMessage = "Sign-in was canceled. Start sign-in again."
+			case "provider-failed":
+				wantMessage = "Google sign-in failed. Try again."
 			}
 			if !strings.Contains(w.Body.String(), `"message":"`+wantMessage+`"`) {
 				t.Fatalf("unexpected error message: %s", w.Body.String())
