@@ -24,6 +24,7 @@ import (
 
 const (
 	oauthCookieName       = "__Host-keysy-oauth"
+	cliOAuthCookieName    = "__Host-keysy-cli-oauth"
 	accessCookieName      = "__Secure-keysy-access"
 	refreshCookieName     = "__Host-keysy-refresh"
 	transactionLifetime   = 10 * time.Minute
@@ -137,8 +138,12 @@ func (h *Handler) redirectToGoogle(c *gin.Context, tx transaction, options ...oa
 		respondError(c, 500, "INTERNAL_ERROR", "Sign-in could not start. Try again later.")
 		return
 	}
-	sealed := h.cipher.Seal(nil, nil, plaintext, []byte(oauthCookieName))
-	http.SetCookie(c.Writer, h.newCookie(oauthCookieName, base64.RawURLEncoding.EncodeToString(sealed), int(transactionLifetime.Seconds())))
+	cookieName := oauthCookieName
+	if tx.Challenge != "" {
+		cookieName = cliOAuthCookieName
+	}
+	sealed := h.cipher.Seal(nil, nil, plaintext, []byte(cookieName))
+	http.SetCookie(c.Writer, h.newCookie(cookieName, base64.RawURLEncoding.EncodeToString(sealed), int(transactionLifetime.Seconds())))
 	nonce := sha256.Sum256([]byte(tx.Nonce))
 	location := h.oauth.AuthCodeURL(tx.State, append(options,
 		oauth2.S256ChallengeOption(tx.Verifier),
@@ -149,17 +154,25 @@ func (h *Handler) redirectToGoogle(c *gin.Context, tx transaction, options ...oa
 
 func (h *Handler) callback(c *gin.Context) {
 	sensitiveResponse(c)
-	http.SetCookie(c.Writer, h.newCookie(oauthCookieName, "", -1))
 	query, err := loginQuery(c.Request, true)
 	if err != nil {
 		respondError(c, 400, "INVALID_REQUEST", "Check your sign-in request and try again.")
 		return
 	}
-	tx, err := h.readTransaction(c.Request)
-	if err != nil || subtle.ConstantTimeCompare([]byte(query.Get("state")), []byte(tx.State)) != 1 {
+	var tx transaction
+	var cookieName string
+	for _, name := range []string{oauthCookieName, cliOAuthCookieName} {
+		candidate, err := h.readTransaction(c.Request, name)
+		if err == nil && subtle.ConstantTimeCompare([]byte(query.Get("state")), []byte(candidate.State)) == 1 {
+			tx, cookieName = candidate, name
+			break
+		}
+	}
+	if cookieName == "" {
 		respondError(c, http.StatusBadRequest, "INVALID_LOGIN_TRANSACTION", "Your sign-in session is invalid or expired. Start sign-in again.")
 		return
 	}
+	http.SetCookie(c.Writer, h.newCookie(cookieName, "", -1))
 	if query.Has("error") {
 		cliError := "access_denied"
 		message := "Sign-in was canceled. Start sign-in again."
@@ -254,9 +267,9 @@ func (h *Handler) clearSessionCookies(w http.ResponseWriter) {
 	}
 }
 
-func (h *Handler) readTransaction(r *http.Request) (transaction, error) {
+func (h *Handler) readTransaction(r *http.Request, name string) (transaction, error) {
 	var tx transaction
-	cookies := r.CookiesNamed(h.cookieName(oauthCookieName))
+	cookies := r.CookiesNamed(h.cookieName(name))
 	if len(cookies) != 1 {
 		return tx, errors.New("expected one OAuth transaction cookie")
 	}
@@ -264,7 +277,7 @@ func (h *Handler) readTransaction(r *http.Request) (transaction, error) {
 	if err != nil {
 		return tx, err
 	}
-	plaintext, err := h.cipher.Open(nil, nil, sealed, []byte(oauthCookieName))
+	plaintext, err := h.cipher.Open(nil, nil, sealed, []byte(name))
 	if err != nil {
 		return tx, err
 	}

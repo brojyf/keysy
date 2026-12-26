@@ -106,5 +106,8 @@ Keep these unless the user approves a design change:
   must confirm it (RFC 8252, section 8.6).
 - Take only a port from the CLI, never a host or URL. The code must go only to
   `127.0.0.1`.
+- Only a Supabase 400 rejects a refresh token. The gateway returns 401 for a wrong API key.
+- CLI and dashboard sign-in use separate transaction cookies. The callback clears only the matching cookie.
+- `readCLIBody` restarts the write deadline, so a slow body does not use up reply time.
 - Only auth reads the refresh cookie. The API never refreshes sessions; the
   dashboard calls refresh after a 401 and retries once.

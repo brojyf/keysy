@@ -65,7 +65,7 @@ func TestUpstreamFailuresLogTheirCause(t *testing.T) {
 		{"google unavailable", func(f *loginFixture) { f.googleStatus = 503 }, callback, 503, []string{google, `"status":503`}},
 		{"google sends no ID token", func(f *loginFixture) { f.googleBody = `{"access_token":"google-access","token_type":"Bearer"}` }, callback, 502, []string{google, `"reason":"missing_id_token"`}},
 		{"supabase rejects the ID token", func(f *loginFixture) { f.supabaseStatus = 400 }, callback, 400, []string{supabase, `"grant_type":"id_token"`, `"status":400`}},
-		{"supabase rejects the key on refresh", func(f *loginFixture) { f.refreshStatus = 401 }, refresh, 401, []string{supabase, `"grant_type":"refresh_token"`, `"status":401`}},
+		{"supabase rejects the key on refresh", func(f *loginFixture) { f.refreshStatus = 401 }, refresh, 503, []string{supabase, `"grant_type":"refresh_token"`, `"status":401`}},
 		{"supabase unavailable", func(f *loginFixture) { f.supabaseStatus = 503 }, callback, 503, []string{supabase, `"grant_type":"id_token"`, `"status":503`}},
 		{"supabase sends invalid JSON", func(f *loginFixture) { f.supabaseBody = `keysy-access` }, callback, 502, []string{supabase, `"reason":"invalid_json"`}},
 		{"supabase sends no refresh token", func(f *loginFixture) { f.supabaseBody = `{"access_token":"keysy-access"}` }, callback, 502, []string{supabase, `"reason":"missing_fields"`}},

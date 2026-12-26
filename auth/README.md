@@ -10,7 +10,7 @@ Supabase JWKS for local JWT verification.
 |---|---|
 | `GET /v0/auth/google` | Start Google sign-in with state, PKCE S256, and an OIDC nonce. |
 | `GET /v0/auth/callback` | Exchange the authorization code, set token cookies, and redirect to `WEB_APP_URL`. |
-| `POST /v0/auth/logout` | Revoke the current Supabase session and clear all three cookies. |
+| `POST /v0/auth/logout` | Revoke the current Supabase session and clear the dashboard OAuth, access, and refresh cookies. |
 | `OPTIONS /v0/auth/logout` | Validate the dashboard origin and requested method for CORS preflight. |
 | `POST /v0/auth/refresh` | Exchange the refresh cookie with Supabase and set new access and refresh cookies. |
 | `OPTIONS /v0/auth/refresh` | Validate the dashboard origin and requested method for CORS preflight. |
@@ -39,21 +39,23 @@ remain valid until their expiry even after session revocation.
 Refresh takes no body or query parameters. Supabase rotates the refresh token
 on each use and accepts the old token again only within its reuse interval
 (10 seconds by default), so concurrent refreshes from several tabs succeed.
-A missing or rejected refresh token returns 401 `SESSION_EXPIRED` and clears all
-three cookies. If Supabase is unavailable, refresh returns 503 and keeps the
-cookies. The access token lifetime is a Supabase project setting; the access
-cookie uses Supabase's `expires_in`.
+A missing refresh token, or one rejected by a Supabase 400 response, returns
+401 `SESSION_EXPIRED` and clears the dashboard OAuth, access, and refresh
+cookies. Other non-200 Supabase responses return 503 and keep the cookies.
+The access token lifetime is a Supabase project setting; the access cookie uses
+Supabase's `expires_in`.
 The dashboard reads the current user from the API at `GET /v0/me`.
 
 ## Cookies
 
-All three cookies use AES-256-GCM with random nonces and the cookie name as
+All four cookies use AES-256-GCM with random nonces and the cookie name as
 additional authenticated data. Token cookies cannot be swapped or altered.
 Their values use unpadded URL-safe Base64 encoding.
 
 | Cookie | Contents | Lifetime |
 |---|---|---|
-| `__Host-keysy-oauth` | State, PKCE verifier, nonce, and issue time | 10 minutes; cleared on callback |
+| `__Host-keysy-oauth` | Dashboard state, PKCE verifier, nonce, and issue time | 10 minutes; cleared on matching callback |
+| `__Host-keysy-cli-oauth` | CLI state, PKCE verifier, nonce, issue time, challenge, and port | 10 minutes; cleared on matching callback |
 | `__Secure-keysy-access` | Supabase access token | Supabase's `expires_in` |
 | `__Host-keysy-refresh` | Supabase refresh token | 30 days; renewed on each refresh |
 

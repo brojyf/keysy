@@ -63,8 +63,14 @@ paths:
       parameters:
         - name: __Host-keysy-oauth
           in: cookie
-          required: true
-          description: Encrypted sign-in transaction cookie; named keysy-oauth on local HTTP localhost.
+          required: false
+          description: Dashboard transaction cookie; named keysy-oauth on local HTTP localhost. A callback needs the matching dashboard or CLI cookie.
+          schema:
+            type: string
+        - name: __Host-keysy-cli-oauth
+          in: cookie
+          required: false
+          description: CLI transaction cookie; named keysy-cli-oauth on local HTTP localhost. A callback needs the matching dashboard or CLI cookie.
           schema:
             type: string
         - name: state
@@ -136,6 +142,10 @@ paths:
         '200':
           description: CLI sign-in only. A page that asks the user to authorize the CLI. Its links go to `http://127.0.0.1:{port}/callback`.
           headers:
+            Set-Cookie:
+              description: An expired `__Host-keysy-cli-oauth` cookie.
+              schema:
+                type: string
             X-Request-ID:
               $ref: '#/components/headers/RequestID'
             Cache-Control:
@@ -157,7 +167,7 @@ paths:
                 type: string
                 format: uri
             Set-Cookie:
-              description: An expired `__Host-keysy-oauth` cookie.
+              description: An expired `__Host-keysy-cli-oauth` cookie.
               schema:
                 type: string
             Cache-Control:
@@ -190,7 +200,7 @@ paths:
             X-Request-ID:
               $ref: '#/components/headers/RequestID'
             Set-Cookie:
-              description: An expired `__Host-keysy-oauth` cookie.
+              description: The matching transaction cookie is expired after a match; absent for invalid queries or unmatched transactions.
               schema:
                 type: string
             Cache-Control:
@@ -207,7 +217,7 @@ paths:
             X-Request-ID:
               $ref: '#/components/headers/RequestID'
             Set-Cookie:
-              description: The callback handler clears `__Host-keysy-oauth`; recovery before the handler can omit this cookie.
+              description: The matching transaction cookie is expired after a match; recovery can omit this header.
               schema:
                 type: string
             Cache-Control:
@@ -524,7 +534,7 @@ paths:
               schema:
                 type: string
             Set-Cookie:
-              description: The encrypted `__Host-keysy-oauth` cookie.
+              description: The encrypted `__Host-keysy-cli-oauth` cookie, named `keysy-cli-oauth` on local HTTP localhost.
               schema:
                 type: string
         '400':
@@ -612,7 +622,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '502':
-          description: INVALID_PROVIDER_RESPONSE. Google or Supabase sent a bad response.
+          description: INVALID_PROVIDER_RESPONSE or SIGN_IN_FAILED. Google or Supabase sent a bad response.
           headers:
             X-Request-ID:
               $ref: '#/components/headers/RequestID'
@@ -643,7 +653,7 @@ paths:
       operationId: refreshCLISession
       security: []
       summary: Renew the CLI session
-      description: Returns new tokens. The old refresh token stops working.
+      description: Returns new tokens. Use the new refresh token next time. The old one stops working after a short reuse interval (10 seconds by default).
       requestBody:
         required: true
         content:
