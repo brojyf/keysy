@@ -181,6 +181,7 @@ func TestLogoutWithoutAccessCookieRefreshesBeforeRevoking(t *testing.T) {
 	}{
 		{"refreshed", 200, http.StatusNoContent, 1},
 		{"refresh-rejected", 400, http.StatusNoContent, 0},
+		{"invalid-api-key", 401, http.StatusServiceUnavailable, 0},
 		{"refresh-unavailable", 503, http.StatusServiceUnavailable, 0},
 	} {
 		t.Run(upstream.name, func(t *testing.T) {

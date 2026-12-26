@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"html"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -135,6 +136,10 @@ func TestGoogleErrorsStopTheCLI(t *testing.T) {
 		if w.Code != http.StatusFound || w.Header().Get("Location") != want {
 			t.Errorf("%s = %d %q, want a redirect to %q", googleError, w.Code, w.Header().Get("Location"), want)
 		}
+		cookies := w.Result().Cookies()
+		if len(cookies) != 1 || cookies[0].Name != cliOAuthCookieName || cookies[0].MaxAge >= 0 {
+			t.Errorf("%s cleared cookies %v", googleError, cookies)
+		}
 	}
 }
 
@@ -234,7 +239,7 @@ func TestBrowserAndCLITokensAreNotInterchangeable(t *testing.T) {
 func TestCLIUpstreamFailures(t *testing.T) {
 	f := newFixture(t)
 	refresh := map[string]string{"refreshToken": sealTestCookie(f.handler, cliRefreshName, "keysy-refresh")}
-	for upstream, want := range map[int]int{400: 401, 429: 503, 500: 503} {
+	for upstream, want := range map[int]int{400: 401, 401: 503, 429: 503, 500: 503} {
 		f.refreshStatus = upstream
 		if w := f.postCLI("refresh", refresh); w.Code != want {
 			t.Errorf("refresh with Supabase %d = %d, want %d", upstream, w.Code, want)
@@ -243,6 +248,7 @@ func TestCLIUpstreamFailures(t *testing.T) {
 	f.logoutToken = "keysy-access-2"
 	for _, tc := range []struct{ refresh, logout, want, logoutCalls int }{
 		{400, 204, 204, 0},
+		{401, 204, 503, 0},
 		{500, 204, 503, 0},
 		{200, 401, 503, 1},
 		{200, 403, 503, 1},
@@ -272,5 +278,89 @@ func TestCLIRejectsInvalidRequests(t *testing.T) {
 	}
 	if w := f.postCLI("refresh", map[string]string{"unknown": "x"}); w.Code != http.StatusBadRequest {
 		t.Errorf("unknown field = %d", w.Code)
+	}
+}
+
+type slowCLIBody struct {
+	reader *strings.Reader
+	waited bool
+}
+
+func (body *slowCLIBody) Read(p []byte) (int, error) {
+	if !body.waited {
+		body.waited = true
+		time.Sleep(300 * time.Millisecond)
+	}
+	return body.reader.Read(p)
+}
+
+func TestCLISlowBodyGetsResponse(t *testing.T) {
+	f := newFixture(t)
+	server := httptest.NewUnstartedServer(f.router)
+	server.Config.WriteTimeout = 200 * time.Millisecond
+	server.Start()
+	defer server.Close()
+	body, _ := json.Marshal(map[string]string{"refreshToken": sealTestCookie(f.handler, cliRefreshName, "keysy-refresh")})
+	request, err := http.NewRequest(http.MethodPost, server.URL+"/v0/auth/cli/refresh", &slowCLIBody{reader: strings.NewReader(string(body))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("Expect", "100-continue")
+	client := &http.Client{Timeout: time.Second, Transport: &http.Transport{ExpectContinueTimeout: time.Second}}
+	response, err := client.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	io.Copy(io.Discard, response.Body)
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("response = %d", response.StatusCode)
+	}
+}
+
+func TestConcurrentBrowserSignIns(t *testing.T) {
+	for _, order := range [][2]string{{"dashboard", "cli"}, {"cli", "dashboard"}} {
+		t.Run(order[0], func(t *testing.T) {
+			f := newFixture(t)
+			paths := map[string]string{"dashboard": "/v0/auth/google", "cli": "/v0/auth/cli?challenge=" + cliChallenge() + "&port=51234"}
+			names := map[string]string{"dashboard": oauthCookieName, "cli": cliOAuthCookieName}
+			cookies := map[string]*http.Cookie{}
+			states := map[string]string{}
+			for _, flow := range order {
+				w := f.get(paths[flow])
+				location, err := url.Parse(w.Header().Get("Location"))
+				if w.Code != http.StatusFound || err != nil || len(w.Result().Cookies()) != 1 || w.Result().Cookies()[0].Name != names[flow] {
+					t.Fatalf("start %s = %d, cookies %v", flow, w.Code, w.Result().Cookies())
+				}
+				cookies[flow] = w.Result().Cookies()[0]
+				states[flow] = location.Query().Get("state")
+			}
+			for _, flow := range order {
+				r := httptest.NewRequest(http.MethodGet, "/v0/auth/callback?"+url.Values{"code": {"google-code"}, "state": {states[flow]}}.Encode(), nil)
+				for _, cookie := range cookies {
+					r.AddCookie(cookie)
+				}
+				w := httptest.NewRecorder()
+				f.router.ServeHTTP(w, r)
+				want := http.StatusSeeOther
+				if flow == "cli" {
+					want = http.StatusOK
+				}
+				cleared := 0
+				for _, cookie := range w.Result().Cookies() {
+					if cookie.MaxAge < 0 {
+						cleared++
+						if cookie.Name != names[flow] {
+							t.Errorf("cleared %s for %s", cookie.Name, flow)
+						}
+					}
+				}
+				if w.Code != want || cleared != 1 {
+					t.Fatalf("callback %s = %d, cleared %d cookies", flow, w.Code, cleared)
+				}
+				delete(cookies, flow)
+			}
+		})
 	}
 }

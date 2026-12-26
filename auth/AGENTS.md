@@ -56,9 +56,10 @@ services.
   - The dashboard reads the current user from the API's `GET /v0/me` route.
   - `POST /v0/auth/refresh` exchanges the refresh cookie with Supabase and
     sets both token cookies again (Supabase rotates the refresh token). A
-    rejected refresh token returns 401 and clears all auth cookies.
+    rejected refresh token returns 401 and clears the dashboard OAuth, access,
+    and refresh cookies.
   - `POST /v0/auth/logout` revokes only the current Supabase session
-    (`scope=local`) and clears all auth cookies. Without a valid access
+    (`scope=local`) and clears the same three cookies. Without a valid access
     cookie, it refreshes first so it can still revoke the session.
     `logoutTimeout` covers up to three upstream calls and must stay below the
     20 s server write timeout.
@@ -106,5 +107,8 @@ Keep these unless the user approves a design change:
   must confirm it (RFC 8252, section 8.6).
 - Take only a port from the CLI, never a host or URL. The code must go only to
   `127.0.0.1`.
+- Only a Supabase 400 rejects a refresh token. The gateway returns 401 for a wrong API key.
+- CLI and dashboard sign-in use separate transaction cookies. The callback clears only the matching cookie.
+- `readCLIBody` restarts the write deadline, so a slow body does not use up reply time.
 - Only auth reads the refresh cookie. The API never refreshes sessions; the
   dashboard calls refresh after a 401 and retries once.

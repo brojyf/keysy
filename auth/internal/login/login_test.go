@@ -309,10 +309,13 @@ func TestCallbackRejectsInvalidLoginTransactions(t *testing.T) {
 			if f.googleCalls != 0 || f.supabaseCalls != 0 {
 				t.Error("invalid transaction reached an upstream")
 			}
-			for _, c := range w.Result().Cookies() {
-				if c.Name != oauthCookieName || c.MaxAge >= 0 {
-					t.Errorf("unexpected cookie: %+v", c)
+			cookies := w.Result().Cookies()
+			if name == "provider-denied" || name == "provider-failed" {
+				if len(cookies) != 1 || cookies[0].Name != oauthCookieName || cookies[0].MaxAge >= 0 {
+					t.Errorf("expected matching cookie to be cleared: %+v", cookies)
 				}
+			} else if len(cookies) != 0 {
+				t.Errorf("unexpected cookies: %+v", cookies)
 			}
 			if w.Header().Get("Cache-Control") != "no-store" || strings.Contains(w.Body.String(), "secret-provider-details") {
 				t.Error("unsafe error response")

@@ -26,7 +26,10 @@ const (
 	cliRefreshName = "keysy-cli-refresh"
 )
 
-const maxCLIBody = 16 << 10
+const (
+	maxCLIBody      = 16 << 10
+	cliWriteTimeout = 20 * time.Second
+)
 
 var challengePattern = regexp.MustCompile(`^[A-Za-z0-9_-]{43}$`)
 
@@ -183,6 +186,7 @@ func readCLIBody(c *gin.Context, target any) bool {
 			err = errInvalidRequest
 		}
 	}
+	_ = http.NewResponseController(c.Writer).SetWriteDeadline(time.Now().Add(cliWriteTimeout))
 	mediaType, _, _ := strings.Cut(c.GetHeader("Content-Type"), ";")
 	if err != nil || c.Request.URL.RawQuery != "" || mediaType != "application/json" || len(c.Request.UserAgent()) > 2048 || !printableASCII(c.Request.UserAgent()) {
 		respondError(c, http.StatusBadRequest, "INVALID_REQUEST", "Update keysy and try again.")

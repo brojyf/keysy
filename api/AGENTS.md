@@ -6,7 +6,7 @@ org list/create/delete, the org member and invitation lists, secret saves, and s
 `DELETE /v0/me` schedules account deletion and revokes all sessions unless the user owns an org.
 `POST /v0/me/cancel-deletion` clears a pending account deletion; it returns 204 even when none is pending, and 401 when the account was purged.
 `PATCH /v0/me` updates the display name or agent auto-apply preference.
-`GET /v0/me/sessions` lists the current user's active web sessions from
+`GET /v0/me/sessions` lists the current user's active web and CLI sessions from
 `auth.sessions` and marks the current one by the JWT `session_id`.
 `DELETE /v0/me/sessions/{sessionId}` deletes one of the user's other sessions.
 The current session returns 409; missing and other users' sessions return 404.

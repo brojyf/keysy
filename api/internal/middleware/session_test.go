@@ -12,6 +12,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -132,7 +133,7 @@ func TestSessionJWKS(t *testing.T) {
 				r := gin.New()
 				r.Use(Session(cookieKey, local, server.URL+"/auth/v1", keys.KeyfuncCtx, func() bool { return true }))
 				r.GET("/v0/me", func(c *gin.Context) {
-					c.JSON(200, gin.H{"id": c.GetString("user_id"), "email": c.GetString("email"), "avatar": c.GetString("avatar_url"), "session": c.GetString("session_id")})
+					c.JSON(200, gin.H{"id": c.GetString("user_id"), "email": c.GetString("email"), "avatar": c.GetString("avatar_url"), "session": c.GetString("session_id"), "cli": strconv.FormatBool(c.GetBool("is_cli"))})
 				})
 				req := httptest.NewRequest("GET", "/v0/me", nil)
 				if scenario != "missing-cookie" && scenario != "bearer" && (!strings.HasPrefix(scenario, "cli") || scenario == "cli-seal-in-cookie") {
@@ -166,7 +167,7 @@ func TestSessionJWKS(t *testing.T) {
 					}
 					var body map[string]string
 					json.Unmarshal(w.Body.Bytes(), &body)
-					if body["id"] != "user-123" || body["email"] != "user@example.test" || body["session"] != "session-123" {
+					if body["id"] != "user-123" || body["email"] != "user@example.test" || body["session"] != "session-123" || body["cli"] != strconv.FormatBool(scenario == "cli") {
 						t.Fatal(body)
 					}
 					hasAvatar := scenario == "valid" || scenario == "cli"

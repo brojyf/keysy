@@ -85,7 +85,7 @@ func TestRefreshRejectsInvalidRequests(t *testing.T) {
 }
 
 func TestRefreshExpiredSessionClearsCookies(t *testing.T) {
-	for _, name := range []string{"missing-cookie", "invalid-cookie", "empty-token", "rejected-token", "unauthorized-token"} {
+	for _, name := range []string{"missing-cookie", "invalid-cookie", "empty-token", "rejected-token"} {
 		t.Run(name, func(t *testing.T) {
 			f := newFixture(t)
 			r := refreshRequest(f, "https://app.keysy.test", "keysy-refresh")
@@ -99,8 +99,6 @@ func TestRefreshExpiredSessionClearsCookies(t *testing.T) {
 				r = refreshRequest(f, "https://app.keysy.test", "")
 			case "rejected-token":
 				f.refreshStatus, f.refreshBody, calls = 400, `{"error_code":"refresh_token_already_used"}`, 1
-			case "unauthorized-token":
-				f.refreshStatus, calls = 401, 1
 			}
 			w := httptest.NewRecorder()
 			f.router.ServeHTTP(w, r)
@@ -122,6 +120,7 @@ func TestRefreshUpstreamFailureKeepsCookies(t *testing.T) {
 		body   string
 		want   int
 	}{
+		{"unauthorized-token", 401, `{"message":"Invalid API key"}`, http.StatusServiceUnavailable},
 		{"unavailable", 503, `{}`, http.StatusServiceUnavailable},
 		{"rate-limited", 429, `{}`, http.StatusServiceUnavailable},
 		{"conflict", 409, `{"code":"conflict"}`, http.StatusServiceUnavailable},

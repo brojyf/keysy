@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"io"
+	"net/http"
 	"slices"
 	"strings"
 	"testing"
@@ -43,6 +44,27 @@ func TestSystemStoreGivesNoAnswer(t *testing.T) {
 		t.Fatalf("active sessions = %v, want the old one and the new one", f.active)
 	}
 	expect(t, "whoami", exitOK, "sam@acme.dev\n", "")
+}
+
+func TestLoginWarnsWhenOldSessionLogoutFails(t *testing.T) {
+	for _, test := range []struct {
+		status int
+		warn   bool
+	}{
+		{http.StatusServiceUnavailable, true},
+		{http.StatusUnauthorized, false},
+	} {
+		t.Run(http.StatusText(test.status), func(t *testing.T) {
+			f := newFakeKeysy(t)
+			expect(t, "login", exitOK, "Signed in as sam@acme.dev\n", "")
+			f.logoutError = test.status
+			var stdout, stderr bytes.Buffer
+			code := run(newRootCommand(), []string{"login"}, &stdout, &stderr)
+			if code != exitOK || stdout.String() != "Signed in as sam@acme.dev\n" || strings.Contains(stderr.String(), oldSessionWarning) != test.warn {
+				t.Fatalf("login = %d, stdout %q, stderr %q; want warning %t", code, stdout.String(), stderr.String(), test.warn)
+			}
+		})
+	}
 }
 
 func TestLoginWithoutASystemStoreDoesNotWarnAboutAnEarlierSignIn(t *testing.T) {

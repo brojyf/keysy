@@ -62,7 +62,7 @@ func (h *Handler) requestSession(ctx context.Context, grantType string, grant ma
 		if grantType != "refresh_token" || response.StatusCode != http.StatusBadRequest {
 			slog.ErrorContext(ctx, "supabase session request failed", "grant_type", grantType, "status", response.StatusCode)
 		}
-		if response.StatusCode >= 400 && response.StatusCode < 500 && response.StatusCode != http.StatusConflict && response.StatusCode != http.StatusTooManyRequests {
+		if response.StatusCode == http.StatusBadRequest || (grantType != "refresh_token" && response.StatusCode >= 400 && response.StatusCode < 500 && response.StatusCode != http.StatusConflict && response.StatusCode != http.StatusTooManyRequests) {
 			return session{}, http.StatusBadRequest
 		}
 		return session{}, http.StatusServiceUnavailable
