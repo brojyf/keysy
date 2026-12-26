@@ -33,3 +33,13 @@ export function secretFolderQueryOptions(userID: string, organizationID: string,
     networkMode: 'always',
   })
 }
+
+export async function readSecretValue(organizationID: string, folder: string, key: string, signal: AbortSignal): Promise<{ value: string } | 'signed-out' | 'unavailable'> {
+  const response = await apiFetch(`/v0/orgs/${encodeURIComponent(organizationID)}/secrets/value?${new URLSearchParams({ folder, key })}`, { signal })
+  if (response.status === 401) return 'signed-out'
+  if (response.status === 403 || response.status === 404) return 'unavailable'
+  if (!response.ok) throw new Error('Secret value check failed')
+  const body = await response.json() as { value?: unknown } | null
+  if (typeof body?.value !== 'string') throw new Error('Invalid secret value')
+  return { value: body.value }
+}

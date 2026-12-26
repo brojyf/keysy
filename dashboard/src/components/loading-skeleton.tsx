@@ -64,6 +64,14 @@ function Sidebar({ page }: { page: 'secrets' | 'settings' | 'account' | 'people'
   )
 }
 
+export function SecretTableSkeleton() {
+  return (
+    <div className="skeleton-secret-table" aria-busy="true">
+      <Table columns={[40, 60]} headers={[27, 34]} rowHeight={41} boneHeight={10} rows={[[86, 84], [100, 84], [92, 84]]} />
+    </div>
+  )
+}
+
 function Secrets() {
   return (
     <>
