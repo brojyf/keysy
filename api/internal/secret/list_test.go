@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 )
@@ -39,13 +40,14 @@ func serveList(lister Lister, path, body string) *httptest.ResponseRecorder {
 }
 
 func TestListReturnsFolders(t *testing.T) {
+	updatedAt := time.Date(2020, 1, 2, 3, 4, 5, 0, time.UTC)
 	for _, tc := range []struct {
 		name    string
 		folders []Folder
 		want    string
 	}{
-		{"folders", []Folder{{Folder: "production/api", Keys: []string{"DATABASE_URL", "STRIPE_SECRET_KEY"}}, {Folder: "staging", Keys: []string{"TOKEN"}}},
-			`[{"folder":"production/api","keys":["DATABASE_URL","STRIPE_SECRET_KEY"]},{"folder":"staging","keys":["TOKEN"]}]`},
+		{"folders", []Folder{{Folder: "production/api", Keys: []string{"DATABASE_URL", "STRIPE_SECRET_KEY"}, UpdatedAt: updatedAt}, {Folder: "staging", Keys: []string{"TOKEN"}, UpdatedAt: updatedAt}},
+			`[{"folder":"production/api","keys":["DATABASE_URL","STRIPE_SECRET_KEY"],"updatedAt":"2020-01-02T03:04:05Z"},{"folder":"staging","keys":["TOKEN"],"updatedAt":"2020-01-02T03:04:05Z"}]`},
 		{"no secrets", []Folder{}, `[]`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
