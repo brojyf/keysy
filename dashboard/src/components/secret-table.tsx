@@ -229,12 +229,12 @@ function DraftRow({ draft, issue, hint, pathMode, disabled, keyRef, onChange, on
     <tr className="secret-draft" onBlur={(event) => { const row = event.currentTarget; queueMicrotask(() => { if (original && !isChanged(draft) && !row.contains(document.activeElement)) onRemove() }) }} onKeyDown={(event) => { if (event.key === 'Escape' && original) { event.preventDefault(); onRemove() } }} onMouseDown={(event) => { if ((event.target as HTMLElement).closest('button')) event.preventDefault() }}>
       <td className={original ? 'secret-key' : undefined}>
         {original && <KeyIcon name={key} />}
-        <div className={original ? 'secret-key-name' : undefined}><input ref={keyRef} className="secret-input" aria-label={`Key of ${name}`} placeholder={pathMode ? "folder/KEY_NAME" : "KEY_NAME"} autoComplete="off" autoCapitalize="characters" spellCheck={false}
+        <div className={original ? 'secret-key-name' : undefined}><input ref={keyRef} className="secret-field secret-field-code secret-input" aria-label={`Key of ${name}`} placeholder={pathMode ? "folder/KEY_NAME" : "KEY_NAME"} autoComplete="off" autoCapitalize="characters" spellCheck={false}
           autoFocus={!original} value={key} disabled={disabled} aria-invalid={issue ? true : undefined} aria-describedby={issueId} onInput={(event) => onChange({ key: event.currentTarget.value })} />
         <p id={issueId} className={issue ? "secret-error" : "secret-hint"} role="status">{issue || hint}</p></div>
       </td>
       <td>
-        <div className="secret-value"><textarea className="secret-input" aria-label={`Value of ${name}`} placeholder="Value" rows={1} autoComplete="off" autoCapitalize="none" spellCheck={false}
+        <div className="secret-value"><textarea className="secret-field secret-field-code secret-input" aria-label={`Value of ${name}`} placeholder="Value" rows={1} autoComplete="off" autoCapitalize="none" spellCheck={false}
           autoFocus={!!original} value={value} disabled={disabled}
           onInput={(event) => onChange({ value: original?.value.includes('\r\n') ? event.currentTarget.value.replaceAll('\n', '\r\n') : event.currentTarget.value })} />{original && <CopyValue name={original.key} folder={folder} value={value} />}</div>
       </td>
@@ -259,10 +259,10 @@ function KeyCell({ original, name, issue, editing, disabled, onEdit, onChange, o
   return (
     <div className="secret-key-name">
       {editing
-        ? <input className="secret-input" aria-label={`Key of ${original}`} autoComplete="off" autoCapitalize="characters" spellCheck={false} autoFocus value={name} disabled={disabled}
+        ? <input className="secret-field secret-field-code secret-input" aria-label={`Key of ${original}`} autoComplete="off" autoCapitalize="characters" spellCheck={false} autoFocus value={name} disabled={disabled}
           aria-invalid={issue ? true : undefined} aria-describedby={issue ? issueId : undefined} onInput={(event) => onChange(event.currentTarget.value)} onBlur={() => onClose(false)}
           onKeyDown={(event) => { if (event.key === 'Escape') { event.preventDefault(); onClose(true) } }} />
-        : <button className="secret-key-toggle" type="button" aria-label={`Rename ${original}`} disabled={disabled} onClick={onEdit}>{name}</button>}
+        : <button className="secret-field secret-field-code secret-toggle" type="button" title={name} aria-label={`Rename ${original}`} disabled={disabled} onClick={onEdit}>{name}</button>}
       {issue && <p id={issueId} className="secret-error" role="status">{issue}</p>}
     </div>
   )
@@ -289,7 +289,7 @@ function UnsavedChangesDialog({ unsaved, allowNavigation }: { unsaved: boolean; 
 function SecretValue({ name, folder, reading, deleted, disabled, onEdit }: { name: string; folder: string; reading: Reading | null; deleted: boolean; disabled: boolean; onEdit: () => void }) {
   return (
     <div className="secret-value">
-      <button className="secret-value-toggle" type="button" aria-label={`Edit ${name}`} disabled={deleted || disabled} aria-busy={reading?.status === 'loading' || undefined} onClick={onEdit}><span aria-hidden>••••••••••••</span></button>
+      <button className="secret-field secret-field-code secret-toggle" type="button" aria-label={`Edit ${name}`} disabled={deleted || disabled} aria-busy={reading?.status === 'loading' || undefined} onClick={onEdit}><span aria-hidden>••••••••••••</span></button>
       {!deleted && <CopyValue name={name} folder={folder} value={undefined} />}
       {reading?.status === 'failed' && <span className="secret-value-error" role="alert">Could not show the value. Try again.</span>}
     </div>

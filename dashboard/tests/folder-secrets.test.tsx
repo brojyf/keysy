@@ -538,6 +538,29 @@ test('a row shows its note and expiry', async () => {
   expect(container.querySelector('.secret-expiry-urgent')!.textContent).toBe('Expired')
 })
 
+test('read, edit, and deleted cells share one field box', async () => {
+  noted()
+  await renderFolder('production/api')
+  const row = () => [...container.querySelectorAll('tbody tr')].find((item) => item.querySelector('[aria-label$="PEM"]'))!
+  const cells = () => [...row().querySelectorAll('td')]
+  const layout = () => cells().slice(0, 4).map((cell) => cell.querySelectorAll('.secret-field').length)
+  const valueCell = () => [...cells()[1].querySelector('.secret-value')!.children].slice(0, 2).map((item) => item.classList.contains('secret-field') ? 'field' : item.getAttribute('aria-label'))
+  const expectSameLayout = (copy: string[] = ['Copy PEM']) => {
+    expect(layout()).toEqual([1, 1, 1, 1])
+    expect(valueCell()).toEqual(['field', ...copy])
+  }
+  expectSameLayout()
+  await click('Rename PEM')
+  expectSameLayout()
+  await click('Edit note of PEM')
+  expectSameLayout()
+  await click('Edit PEM')
+  expect(container.querySelector('[aria-label="Value of PEM"]')).not.toBeNull()
+  expectSameLayout()
+  await click('Delete PEM')
+  expectSameLayout([])
+})
+
 test('saving a note sends only the note and reads no value', async () => {
   noted()
   await renderFolder('production/api')
