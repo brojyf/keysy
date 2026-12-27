@@ -20,19 +20,19 @@ export default function MovedSecretProvider({ children }: { children: ReactNode 
     return () => clearTimeout(timer)
   }, [move, hovered, focused])
 
-  function show(key: string, from: string, to: string) {
+  function show(keys: string[], from: string, to: string) {
     setFocused(false)
-    setMove({ id: ++lastID.current, organizationID, key, from, to, status: 'moved' })
+    setMove({ id: ++lastID.current, organizationID, keys, from, to, status: 'moved' })
   }
 
   async function undo() {
     if (move?.status !== 'moved') return
     setMove({ ...move, status: 'undoing' })
-    const result = await moveSecret(move.key, move.to, move.from).catch(() => 'failed' as const)
+    const result = await moveSecret(move.keys, move.to, move.from).catch(() => 'failed' as const)
     setMove((latest) => latest?.id === move.id ? { ...move, status: result === 'moved' ? 'undone' : 'failed' } : latest)
     setFocused(false)
     if (result === 'moved') window.requestAnimationFrame(() => {
-      if (document.activeElement === document.body) document.querySelector<HTMLButtonElement>(`button[aria-label="More actions for ${move.key}"]`)?.focus()
+      if (document.activeElement === document.body) document.querySelector<HTMLButtonElement>(`button[aria-label="More actions for ${move.keys[0]}"]`)?.focus()
     })
   }
 

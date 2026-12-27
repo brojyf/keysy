@@ -263,3 +263,138 @@ test('the bar closes after 10 seconds, but not while hovered or focused', async 
     expect(bar()).toBeNull()
   } finally { Object.assign(globalThis, { setTimeout: originalSetTimeout, clearTimeout: originalClearTimeout }) }
 })
+
+const select = () => click(button('Select', container.querySelector<HTMLElement>('#folder-menu')!))
+const checkbox = (name: string) => container.querySelector<HTMLInputElement>(`input[aria-label="${name}"]`)!
+const selectedCount = () => container.querySelector('.secret-selected-count')?.textContent
+const checked = () => [...container.querySelectorAll<HTMLInputElement>('tbody input[type="checkbox"]')].filter((item) => item.checked).map((item) => item.getAttribute('aria-label')!.slice('Select '.length))
+const escape = (target: Element = document.body) => act(async () => { target.dispatchEvent(new browser.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }) as never); await settle() })
+const row = (key: string) => checkbox(`Select ${key}`).closest('tr')!
+const manyKeys = () => { folders = [folder('production/api', 'A', 'B', 'C', 'D'), folder('production/web', 'A', 'C'), folder('staging', 'OTHER')] }
+
+test('Select enters a mode with checkboxes and Cancel leaves it', async () => {
+  await renderFolder()
+  expect(container.querySelector('input[type="checkbox"]')).toBeNull()
+  expect([...container.querySelector('#folder-menu')!.children].map((item) => item.tagName === 'HR' ? '-' : item.textContent)).toEqual(['Select', '-', 'Audit log'])
+  await select()
+  expect(selectedCount()).toBe('0 selected')
+  expect(document.activeElement).toBe(button('Cancel'))
+  expect(container.querySelector('.folder-secrets-selecting')).not.toBeNull()
+  expect(button('Delete', container.querySelector('header')!).disabled).toBe(true)
+  expect(button('Move', container.querySelector('header')!).disabled).toBe(true)
+  expect(button('Create secret')).toBeUndefined()
+  expect(container.querySelector('#folder-menu')).toBeNull()
+  expect(container.querySelector('[aria-label="Edit API_KEY"]')).toBeNull()
+  expect(container.querySelector('[aria-label="Copy API_KEY"]')).toBeNull()
+  await click(button('Cancel'))
+  expect(container.querySelector('input[type="checkbox"]')).toBeNull()
+  expect(container.querySelector('.folder-secrets-selecting')).toBeNull()
+  expect(document.activeElement).toBe(container.querySelector('[popovertarget="folder-menu"]'))
+})
+
+test('rows toggle, Shift selects a range, and the header checkbox selects all', async () => {
+  manyKeys()
+  await renderFolder()
+  await select()
+  const all = () => checkbox('Select all secrets')
+  await click(row('A'))
+  expect(checked()).toEqual(['A'])
+  expect(all().indeterminate).toBe(true)
+  await act(async () => { row('C').dispatchEvent(new browser.MouseEvent('click', { bubbles: true, shiftKey: true }) as never); await settle() })
+  expect(checked()).toEqual(['A', 'B', 'C'])
+  expect(row('B').className).toBe('secret-selected')
+  await click(checkbox('Select B'))
+  expect(checked()).toEqual(['A', 'C'])
+  expect(selectedCount()).toBe('2 selected')
+  await click(all())
+  expect(checked()).toEqual(['A', 'B', 'C', 'D'])
+  expect([all().checked, all().indeterminate]).toEqual([true, false])
+  await click(all())
+  expect(checked()).toEqual([])
+})
+
+test('Delete stages every selected key and leaves select mode', async () => {
+  await renderFolder()
+  await select()
+  await click(checkbox('Select all secrets'))
+  await click(button('Delete', container.querySelector('header')!))
+  expect(container.querySelector('.account-save-count')?.textContent).toBe('2 unsaved changes')
+  expect(container.querySelector('input[type="checkbox"]')).toBeNull()
+  expect(button('Select', container.querySelector<HTMLElement>('#folder-menu')!).disabled).toBe(true)
+})
+
+test('several keys move in one request and Undo moves them back in one', async () => {
+  manyKeys()
+  await renderFolder()
+  await select()
+  await click(row('B'))
+  await click(row('D'))
+  await click(button('Move', container.querySelector('header')!))
+  expect(dialog()!.querySelector('h2')!.textContent).toBe('Move 2 secrets')
+  await type(search(), 'staging')
+  await click(moveButton())
+  expect(moves).toEqual([{ keys: ['B', 'D'], folder: 'production/api', toFolder: 'staging' }])
+  expect(container.querySelector('input[type="checkbox"]')).toBeNull()
+  expect(document.activeElement).toBe(container.querySelector('[popovertarget="folder-menu"]'))
+  expect(keys()).toEqual(['A', 'C'])
+  expect(bar()!.textContent).toBe('Moved 2 secrets to stagingUndo')
+  expect(bar()!.querySelector('code')).toBeNull()
+  await click(button('Undo', bar()!))
+  expect(moves[1]).toEqual({ keys: ['B', 'D'], folder: 'staging', toFolder: 'production/api' })
+  expect(bar()!.textContent).toBe('Moved 2 secrets back to production/api')
+  expect(keys()).toEqual(['A', 'B', 'C', 'D'])
+})
+
+test('a clash names every clashing key', async () => {
+  manyKeys()
+  await renderFolder()
+  await select()
+  await click(checkbox('Select all secrets'))
+  await click(button('Move', container.querySelector('header')!))
+  await type(search(), 'production/web')
+  expect(dialog()!.querySelector('.dialog-error')?.textContent).toBe('production/web already has A, C.')
+  expect(moveButton().disabled).toBe(true)
+})
+
+test('a key removed by a refresh leaves the selection', async () => {
+  await renderFolder()
+  await select()
+  await click(checkbox('Select all secrets'))
+  const refresh = () => act(async () => { await client.invalidateQueries(); await settle() })
+  folders = [folder('production/api', 'PEM')]
+  await refresh()
+  expect(selectedCount()).toBe('1 selected')
+  folders = [folder('production/api', 'API_KEY', 'PEM')]
+  await refresh()
+  expect(checked()).toEqual(['PEM'])
+})
+
+test('Select is disabled with unsaved changes', async () => {
+  await renderFolder()
+  await click(container.querySelector<HTMLButtonElement>('[aria-label="Edit API_KEY"]')!)
+  const item = () => button('Select', container.querySelector<HTMLElement>('#folder-menu')!)
+  expect(item().disabled).toBe(false)
+  await type(container.querySelector('[aria-label="Value of API_KEY"]')!, 'changed')
+  expect(item().disabled).toBe(true)
+})
+
+test('Escape leaves select mode only when no dialog is open', async () => {
+  await renderFolder()
+  await select()
+  await click(row('PEM'))
+  await click(button('Move', container.querySelector('header')!))
+  await escape()
+  expect(selectedCount()).toBe('1 selected')
+  await click(button('Cancel', dialog()!))
+  await escape()
+  expect(selectedCount()).toBeUndefined()
+})
+
+test('leaving the folder leaves select mode, and folder lists have no Select', async () => {
+  await renderFolder()
+  await select()
+  await renderFolder('staging')
+  expect(selectedCount()).toBeUndefined()
+  await renderFolder('production')
+  expect(container.querySelector('#folder-menu')!.textContent).toBe('Audit log')
+})

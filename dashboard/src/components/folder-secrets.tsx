@@ -24,8 +24,8 @@ export default function FolderSecrets({ folder }: { folder: string }) {
   const children = paths.reduce((nodes, path) => nodes.find((node) => node.path === path)?.children ?? [], buildFolderTree((folders ?? []).map((item) => item.folder)))
   const empty = !folder && folders?.length === 0
 
-  const header = (action?: ReactNode) => (
-    <header className="account-page-header">
+  const header = (action?: ReactNode, selecting?: boolean, menuItems?: ReactNode) => (
+    <header className={`account-page-header${selecting ? ' folder-secrets-selecting' : ''}`}>
       <KeyRound size={18} strokeWidth={1.5} absoluteStrokeWidth aria-hidden />
       {!folder && <h1>Secrets</h1>}
       {paths.map((path, i) => {
@@ -37,7 +37,8 @@ export default function FolderSecrets({ folder }: { folder: string }) {
           </Fragment>
         )
       })}
-      {(action || folder) && <div className="folder-secrets-action">{action}{folder && <MoreMenu id="folder-menu" label={`More actions for ${folder}`}>
+      {(action || folder) && <div className="folder-secrets-action">{action}{folder && !selecting && <MoreMenu id="folder-menu" label={`More actions for ${folder}`}>
+        {menuItems}
         <Link className="account-menu-item" to="/orgs/$orgId/audit-log" params={{ orgId: organizationID }} search={{ q: folder }} onClick={() => document.getElementById('folder-menu')?.hidePopover()}>Audit log</Link>
       </MoreMenu>}</div>}
     </header>

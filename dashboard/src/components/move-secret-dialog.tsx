@@ -13,7 +13,7 @@ import { secretFolderQueryOptions } from '../lib/secret-queries'
 import { useMoveSecret } from '../lib/use-move-secret'
 import './move-secret-dialog.css'
 
-export default function MoveSecretDialog({ secretKey, folder, onClose }: { secretKey: string; folder: string; onClose: () => void }) {
+export default function MoveSecretDialog({ secretKeys, folder, onClose, onMoved }: { secretKeys: string[]; folder: string; onClose: () => void; onMoved: () => void }) {
   const { user, organization, onSignedOut } = useCurrentUser()
   const folders = useQuery({ ...secretFolderQueryOptions(user.id, organization!.id, organization!.role, onSignedOut), enabled: false }).data ?? []
   const moveSecret = useMoveSecret()
@@ -29,7 +29,9 @@ export default function MoveSecretDialog({ secretKey, folder, onClose }: { secre
   const [error, setError] = useState<{ message: string; requestId?: string | null } | null>(null)
   const paths = folders.map((item) => item.folder)
   const targets = moveTargets(paths, folder, query)
-  const clash = !pending && folders.some((item) => item.folder === picked && item.keys.includes(secretKey))
+  const taken = folders.find((item) => item.folder === picked)?.keys ?? []
+  const clashing = pending ? [] : secretKeys.filter((key) => taken.includes(key))
+  const clash = clashing.length > 0
   const movable = !!picked && !pending && !clash
 
   const input = () => dialog.current!.querySelector('input')!
@@ -72,16 +74,17 @@ export default function MoveSecretDialog({ secretKey, folder, onClose }: { secre
     setPending(true)
     setError(null)
     try {
-      const result = await moveSecret(secretKey, folder, picked)
+      const result = await moveSecret(secretKeys, folder, picked)
       if (result === 'signed-out') return
       if (result === 'moved') {
         await closeDialog(element)
-        movedBar?.show(secretKey, folder, picked)
+        movedBar?.show(secretKeys, folder, picked)
+        onMoved()
         return
       }
       setError(result)
     } catch (failure) {
-      setError(failure instanceof RequestError ? { message: "Couldn't move the secret. Try again.", requestId: failure.requestId } : { message: "Couldn't reach Keysy" })
+      setError(failure instanceof RequestError ? { message: `Couldn't move the ${secretKeys.length > 1 ? 'secrets' : 'secret'}. Try again.`, requestId: failure.requestId } : { message: "Couldn't reach Keysy" })
     }
     setPending(false)
   }
@@ -109,7 +112,7 @@ export default function MoveSecretDialog({ secretKey, folder, onClose }: { secre
   }
 
   return (
-    <Dialog ref={dialog} title={`Move ${secretKey}`} closable={!pending} onClose={onClose}
+    <Dialog ref={dialog} title={`Move ${secretKeys.length > 1 ? `${secretKeys.length} secrets` : secretKeys[0]}`} closable={!pending} onClose={onClose}
       action={<Button variant="primary" disabled={!movable} onClick={() => void move()}>Move</Button>}>
       <div className="move-search">
         <TableSearch label="Search folders or type a path" value={query} onChange={search} onClear={() => { if (query.includes('/')) slide(-1) }} inputProps={{
@@ -133,7 +136,7 @@ export default function MoveSecretDialog({ secretKey, folder, onClose }: { secre
         {!targets.length && <p className="move-targets-empty" role="status">No folders match “{query.trim()}”</p>}
       </div>
       <div className="move-message" role="alert">
-        {clash ? <p className="dialog-error">{picked} already has {secretKey}.</p> : error && <p className="dialog-error">{error.message}</p>}
+        {clash ? <p className="dialog-error">{picked} already has {clashing.join(', ')}.</p> : error && <p className="dialog-error">{error.message}</p>}
         {!clash && error?.requestId && <div className="save-failed-request-id"><span>Request ID</span><code>{error.requestId}</code></div>}
       </div>
     </Dialog>
