@@ -638,3 +638,11 @@ test('opening the value of a renamed secret keeps the new key', async () => {
   await submit()
   expect(saves()).toEqual([{ folder: 'production/api', changes: [{ key: 'PEM', newKey: 'PEM_KEY', value: 'new' }] }])
 })
+
+test('secret rows hide their icon when the browser turns icons off', async () => {
+  localStorage.setItem('keysy-secret-icons', 'off')
+  noted()
+  await renderFolder('production/api')
+  expect(container.querySelector('.secret-key')).not.toBeNull()
+  expect(container.querySelector('.secret-key-icon')).toBeNull()
+})

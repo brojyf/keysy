@@ -11,6 +11,7 @@ import SaveFailedDialog from './save-failed-dialog'
 import { Expiry, NoteInput, NoteToggle } from './secret-metadata'
 import { openDialog } from '../lib/dialog-controls'
 import { providerIcon } from '../lib/provider-icons'
+import { useSecretIcons } from '../lib/secret-icons'
 import { SaveRequestError } from '../lib/save-request-error'
 import { applyChanges, draftIssue, folderIssue, isChanged, toChanges, type SecretChange, type SecretDraft } from '../lib/secret-drafts'
 import { readSecretValue, saveSecrets, secretFolderQueryOptions, type SecretDetail, type SecretFolder } from '../lib/secret-queries'
@@ -248,7 +249,9 @@ function DraftRow({ draft, issue, hint, pathMode, disabled, keyRef, onChange, on
 }
 
 function KeyIcon({ name }: { name: string }) {
+  const shown = useSecretIcons()
   const icon = providerIcon(name)
+  if (!shown) return null
   return icon
     ? <svg className="secret-key-icon" width={16} height={16} viewBox={icon.viewBox} fill={icon.color} aria-hidden><path d={icon.path} /></svg>
     : <KeyRound className="secret-key-icon secret-key-icon-fallback" size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden />
