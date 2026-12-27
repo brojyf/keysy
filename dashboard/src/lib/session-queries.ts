@@ -1,5 +1,6 @@
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiFetch } from './api-client'
+import { RequestError } from './request-error'
 
 export type AccountSession = { id: string; client: 'web' | 'cli'; device: string; lastUsedAt: string; current: boolean }
 
@@ -18,9 +19,9 @@ export function sessionQueryOptions(userID: string, onSignedOut: () => void) {
     queryKey: ['sessions', userID],
     queryFn: async ({ signal }): Promise<AccountSession[]> => {
       const response = await apiFetch('/v0/me/sessions', { signal })
-      if (response.status === 401) { onSignedOut(); throw new Error('Session expired') }
-      if (!response.ok) throw new Error('Sessions check failed')
-      return parseSessions(await response.json())
+      if (response.status === 401) { onSignedOut(); throw new RequestError(response) }
+      if (!response.ok) throw new RequestError(response)
+      return response.json().then(parseSessions).catch(() => { throw new RequestError(response) })
     },
     retry: false,
     refetchOnWindowFocus: false,

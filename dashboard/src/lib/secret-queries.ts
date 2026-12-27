@@ -1,7 +1,7 @@
 import { queryOptions } from '@tanstack/react-query'
 import { apiFetch } from './api-client'
 import type { Organization } from './organization'
-import { SaveRequestError } from './save-request-error'
+import { RequestError } from './request-error'
 import type { SecretChange } from './secret-drafts'
 
 export type SecretFolder = { folder: string; keys: string[]; updatedAt: string }
@@ -23,11 +23,11 @@ export function secretFolderQueryOptions(userID: string, organizationID: string,
     queryFn: async ({ signal, client }): Promise<SecretFolder[]> => {
       const response = await apiFetch(`/v0/orgs/${encodeURIComponent(organizationID)}/secrets`, { signal })
       signal.throwIfAborted()
-      if (response.status === 401) { onSignedOut(); throw new Error('Session expired') }
+      if (response.status === 401) { onSignedOut(); throw new RequestError(response) }
       if (response.status === 403) throw new SecretsForbiddenError('Secrets forbidden')
       if (response.status === 404) void client.invalidateQueries({ queryKey: ['organizations', userID], exact: true })
-      if (!response.ok) throw new Error('Secret folders check failed')
-      return parseSecretFolders(await response.json())
+      if (!response.ok) throw new RequestError(response)
+      return response.json().then(parseSecretFolders).catch(() => { throw new RequestError(response) })
     },
     retry: false,
     refetchOnWindowFocus: false,
@@ -64,5 +64,5 @@ export async function saveSecrets(organizationID: string, folder: string, change
   const body = await response.json().catch(() => null) as { error?: { code?: string } } | null
   const message = rejectedMessages[body?.error?.code ?? '']
   if (message) return { message }
-  throw new SaveRequestError(response)
+  throw new RequestError(response)
 }

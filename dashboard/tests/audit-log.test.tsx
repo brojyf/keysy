@@ -8,6 +8,7 @@ import LoadingSkeleton from '../src/components/loading-skeleton'
 import AuditLogPage from '../src/pages/audit-log'
 import { parseAuditLogPage } from '../src/lib/audit-log-queries'
 import { formatEventTimestamp } from '../src/lib/audit-log-format'
+import { testLoadFailed } from './load-failed-cases'
 
 let browser: Window
 let root: Root
@@ -121,7 +122,7 @@ test('empty messages reflect committed search', async () => {
 test('503 displays an alert and 401 signs out', async () => {
   request.mockImplementation(() => Promise.resolve(new Response(null, { status: 503 })))
   await render()
-  expect(container.querySelector('[role="alert"]')?.textContent).toBe('Could not load the audit log.')
+  expect(container.querySelector('[role="alert"] h2')?.textContent).toBe('Could not load the audit log')
   request.mockImplementation(() => Promise.resolve(new Response(null, { status: 401 })))
   await type('alex'); await enter()
   expect(onSignedOut).toHaveBeenCalledTimes(1)
@@ -234,12 +235,12 @@ test('a failed page keeps Previous and retries the same page', async () => {
   })
   await render()
   await click('[aria-label="Next page"]')
-  expect(container.querySelector('[role="alert"]')?.textContent).toBe('Could not load the audit log.')
+  expect(container.querySelector('[role="alert"] h2')?.textContent).toBe('Could not load the audit log')
   expect(container.querySelector('.audit-log-pagination')?.textContent).toBe('')
   expect(container.querySelector<HTMLButtonElement>('[aria-label="Previous page"]')?.disabled).toBe(false)
   expect(container.querySelector<HTMLButtonElement>('[aria-label="Next page"]')?.disabled).toBe(true)
   failNext = false
-  await click('[aria-label="Retry"]')
+  await click('.load-failed .button')
   expect(urls().at(-1)?.searchParams.get('after')).toBe('cursor-1')
   expect(container.querySelector('tbody')?.textContent).toContain('kim@example.com')
   expect(container.querySelector('.audit-log-pagination')?.textContent).toBe('2 of 3')
@@ -320,4 +321,20 @@ test('rename and value change render as one secret without a button', async () =
   expect(row.textContent).toContain('Updated secret')
   expect(row.textContent).toContain('OLD → NEW')
   expect(row.querySelector('button')).toBeNull()
+})
+
+testLoadFailed('Audit log', {
+  heading: 'Could not load the audit log',
+  container: () => container,
+  load: async (respond) => { request.mockImplementation(respond); await render() },
+  recover: () => request.mockImplementation(() => Promise.resolve(Response.json({ ...empty, events: [event], total: 1 }))),
+  expectContent: () => expect(container.querySelector('tbody')?.textContent).toContain('alex@example.com'),
+})
+
+test('a load failure keeps the header and the search box and drops the table', async () => {
+  request.mockImplementation(() => Promise.resolve(new Response(null, { status: 500 })))
+  await render()
+  expect(container.querySelector('h1')?.textContent).toBe('Audit log')
+  expect(input()).not.toBeNull()
+  expect(container.querySelector('table')).toBeNull()
 })

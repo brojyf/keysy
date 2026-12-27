@@ -10,7 +10,7 @@ import SaveBar from './save-bar'
 import SaveFailedDialog from './save-failed-dialog'
 import { openDialog } from '../lib/dialog-controls'
 import { providerIcon } from '../lib/provider-icons'
-import { SaveRequestError } from '../lib/save-request-error'
+import { RequestError } from '../lib/request-error'
 import { applyChanges, draftIssue, folderIssue, isChanged, toChanges, type SecretDraft } from '../lib/secret-drafts'
 import { readSecretValue, saveSecrets, secretFolderQueryOptions, type SecretFolder } from '../lib/secret-queries'
 import { useSaveBar } from '../lib/use-save-bar'
@@ -109,7 +109,7 @@ export default function SecretTable({ folder, keys, header, pathFolders, empty, 
       setSaveState(result === 'saved' ? 'saved' : 'idle')
     } catch (failure) {
       setSaveState('idle')
-      if (failure instanceof SaveRequestError) {
+      if (failure instanceof RequestError) {
         setError({ kind: 'failed', requestId: failure.requestId })
         if (saveFailedDialog.current) openDialog(saveFailedDialog.current)
       } else setError({ kind: 'network' })

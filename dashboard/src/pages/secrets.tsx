@@ -4,6 +4,7 @@ import { KeyRound } from 'lucide-react'
 import { useCurrentUser } from '../components/current-user'
 import FolderSecrets from '../components/folder-secrets'
 import FolderSidebar from '../components/folder-sidebar'
+import LoadFailed from '../components/load-failed'
 import { secretFolderQueryOptions, SecretsForbiddenError } from '../lib/secret-queries'
 
 export default function SecretsPage() {
@@ -15,7 +16,9 @@ export default function SecretsPage() {
   if (forbidden || (folderQuery.isError && !folderQuery.data)) return (
     <div className="account"><div className="account-page folder-secrets">
       <header className="account-page-header"><KeyRound size={18} strokeWidth={1.5} absoluteStrokeWidth aria-hidden /><h1>Secrets</h1></header>
-      <div className="secrets-empty" role={forbidden ? undefined : 'alert'}><h2>{forbidden ? "You can't view secrets" : 'Could not load secrets'}</h2><p>{forbidden ? 'Only the Owner and Admins can see secrets.' : 'Refresh the page to try again.'}</p></div>
+      {forbidden
+        ? <div className="secrets-empty"><h2>You can't view secrets</h2><p>Only the Owner and Admins can see secrets.</p></div>
+        : <LoadFailed things="secrets" query={folderQuery} />}
     </div></div>
   )
   return (

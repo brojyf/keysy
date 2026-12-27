@@ -7,6 +7,7 @@ import { createRoot, type Root } from 'react-dom/client'
 const { CurrentUserContext } = await import('../src/components/current-user')
 const { default: InvitationList } = await import('../src/components/invitation-list')
 const { expiryLabel } = await import('../src/lib/invitation-expiry')
+const { serverError, testLoadFailed } = await import('./load-failed-cases')
 
 let browser: Window
 let root: Root
@@ -163,7 +164,9 @@ test('expiry labels count whole days left', () => {
 test('Invitations rejects an invitation without a valid expiry time', async () => {
   request.mockImplementation(() => Promise.resolve(Response.json([{ ...apiInvitations[0], expiresAt: 'soon' }])))
   await renderInvitations()
-  expect(tableRows()).toEqual([['Could not load invitations. Refresh the page to try again.']])
+  expect(container.querySelector('[role="alert"] h2')?.textContent).toBe('Could not load invitations')
+  expect(container.querySelector('table')).toBeNull()
+  expect(container.querySelector('.account-toolbar')).toBeNull()
 })
 
 test('the Email header reverses the invitations', async () => {
@@ -216,7 +219,9 @@ test('Invitations hides cached invitations and rechecks the organizations when t
   client.setQueryData(['organizations', 'user-id'], [organization])
   request.mockImplementation(() => Promise.resolve(Response.json({ error: { code: 'ORG_NOT_FOUND' } }, { status: 404 })))
   await renderInvitations('owner', client)
-  expect(tableRows()).toEqual([['Could not load invitations. Refresh the page to try again.']])
+  expect(container.querySelector('[role="alert"] h2')?.textContent).toBe('Could not load invitations')
+  expect(container.querySelector('table')).toBeNull()
+  expect(container.querySelector('.account-toolbar')).toBeNull()
   expect(container.querySelector('.account-nav-count')).toBeNull()
   expect(client.getQueryState(['organizations', 'user-id'])?.isInvalidated).toBe(true)
   expect(onSignedOut).not.toHaveBeenCalled()
@@ -878,4 +883,23 @@ test('a cancel that finds the session gone signs out', async () => {
   await chooseMenuItem('casey@acme.dev', 'Cancel invitation')
   await clickDialogButton('Confirm')
   expect(onSignedOut).toHaveBeenCalledTimes(1)
+})
+
+testLoadFailed('Invitations', {
+  heading: 'Could not load invitations',
+  container: () => container,
+  load: async (respond) => { request.mockImplementation(respond); await renderInvitations() },
+  recover: () => request.mockImplementation(() => Promise.resolve(Response.json(apiInvitations))),
+  expectContent: () => expect(tableRows()).toHaveLength(3),
+})
+
+test('a failed refetch keeps the invite dialog open', async () => {
+  const client = new QueryClient()
+  await renderInvitations('owner', client)
+  await act(async () => { [...container.querySelectorAll('button')].find((button) => button.textContent === 'Invite member')!.click() })
+  const dialog = container.querySelector<HTMLDialogElement>('dialog[open]')!
+  request.mockImplementation(serverError())
+  await act(async () => { await client.refetchQueries({ queryKey: ['invitations'] }); await new Promise((resolve) => setTimeout(resolve, 10)) })
+  expect(container.querySelector('.load-failed')).not.toBeNull()
+  expect(dialog.isConnected && dialog.open).toBe(true)
 })

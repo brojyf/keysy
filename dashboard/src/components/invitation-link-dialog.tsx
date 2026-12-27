@@ -3,7 +3,7 @@ import { apiFetch } from '../lib/api-client'
 import { closeDialog, openDialog } from '../lib/dialog-controls'
 import { parseInvitation, type InboxInvitation } from '../lib/inbox-queries'
 import { readInvitationLink, removeInvitationLink, writeInvitationLink } from '../lib/invitation-link'
-import { SaveRequestError } from '../lib/save-request-error'
+import { RequestError } from '../lib/request-error'
 import { logoutSession } from '../lib/session-refresh'
 import { serviceURLs } from '../lib/service-urls'
 import Button from './button'
@@ -35,7 +35,7 @@ export default function InvitationLinkDialog() {
       response = await apiFetch(`/v0/invitations/${encodeURIComponent(id)}`, { signal: current.signal })
     } catch (error) {
       if (!current.signal.aborted) {
-        setFailure(error instanceof SaveRequestError
+        setFailure(error instanceof RequestError
           ? { message: serverFailureMessage, requestId: error.requestId }
           : { message: "Couldn't reach Keysy. Check your connection and try again.", requestId: null })
         setResult('load-failed')
