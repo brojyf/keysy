@@ -1,11 +1,13 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from '@tanstack/react-router'
+import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider, useParams } from '@tanstack/react-router'
 import { Window } from 'happy-dom'
 import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { CurrentUserContext } from '../src/components/current-user'
 import FolderSidebar from '../src/components/folder-sidebar'
+import FolderSecrets from '../src/components/folder-secrets'
+import SecretsPage from '../src/pages/secrets'
 
 let browser: Window
 let root: Root
@@ -55,4 +57,70 @@ test('the open folder stays closed after its name is clicked, though the router 
   const link = container.querySelector('a')!
   await act(async () => { link.click(); await new Promise((resolve) => setTimeout(resolve, 0)) })
   expect(container.querySelector('button')!.getAttribute('aria-expanded')).toBe('false')
+})
+
+async function renderSecrets(path: string) {
+  const organization = { id: 'org-1', name: 'platform', role: 'owner' as const, memberCount: 3 }
+  const currentUser = { user: { id: 'user-id' }, organizations: [organization], organization, onSignedOut: () => {} } as never
+  const client = new QueryClient()
+  const rootRoute = createRootRoute({
+    component: () => <CurrentUserContext.Provider value={currentUser}><QueryClientProvider client={client}><SecretsPage /></QueryClientProvider></CurrentUserContext.Provider>,
+  })
+  const folder = createRoute({ getParentRoute: () => rootRoute, path: '/orgs/$orgId/secrets/$', component: function FolderPage() {
+    const path = useParams({ strict: false })._splat
+    return path ? <FolderSecrets folder={path} /> : null
+  } })
+  const router = createRouter({ routeTree: rootRoute.addChildren([folder]), history: createMemoryHistory({ initialEntries: [`/orgs/org-1/secrets/${path}`] }) })
+  await act(async () => { await router.load(); root.render(<RouterProvider router={router} />) })
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
+}
+
+test('an empty folder list at the root shows the empty state', async () => {
+  let requests = 0
+  globalThis.fetch = (async () => { requests++; return Response.json([]) }) as unknown as typeof fetch
+  await renderSecrets('')
+  expect(container.querySelector('h1')?.textContent).toBe('Secrets')
+  expect(container.querySelector('h2')?.textContent).toBe('No secrets yet')
+  expect(container.querySelector('p')?.textContent).toBe('Every secret lives in a folder, such as production/API_KEY.')
+  expect(container.querySelector('code')?.textContent).toBe('production/API_KEY')
+  expect(container.querySelector('.account-sidebar')).toBeNull()
+  expect(container.querySelector('table')).toBeNull()
+  expect(requests).toBe(1)
+})
+
+test('a nonempty folder list at the root keeps the sidebar', async () => {
+  let requests = 0
+  globalThis.fetch = (async () => { requests++; return Response.json([{ folder: 'production', keys: ['API_KEY'] }]) }) as unknown as typeof fetch
+  await renderSecrets('')
+  expect(container.querySelector('.account-sidebar')).not.toBeNull()
+  expect(container.textContent).not.toContain('No secrets yet')
+  expect(requests).toBe(1)
+})
+
+test('a pending folder list at the root keeps the sidebar', async () => {
+  let requests = 0
+  globalThis.fetch = (() => { requests++; return new Promise(() => {}) }) as unknown as typeof fetch
+  await renderSecrets('')
+  expect(container.querySelector('.account-sidebar')).not.toBeNull()
+  expect(container.textContent).not.toContain('No secrets yet')
+  expect(requests).toBe(1)
+})
+
+test('a forbidden folder list at the root keeps the sidebar', async () => {
+  let requests = 0
+  globalThis.fetch = (async () => { requests++; return new Response(null, { status: 403 }) }) as unknown as typeof fetch
+  await renderSecrets('')
+  expect(container.querySelector('.account-sidebar')).not.toBeNull()
+  expect(container.textContent).toContain('Only the Owner and Admins can see secrets.')
+  expect(container.textContent).not.toContain('No secrets yet')
+  expect(requests).toBe(1)
+})
+
+test('an empty folder list at a folder URL keeps the sidebar', async () => {
+  let requests = 0
+  globalThis.fetch = (async () => { requests++; return Response.json([]) }) as unknown as typeof fetch
+  await renderSecrets('production')
+  expect(container.querySelector('.account-sidebar')).not.toBeNull()
+  expect(container.textContent).not.toContain('No secrets yet')
+  expect(requests).toBe(1)
 })
