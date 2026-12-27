@@ -67,7 +67,7 @@ function Sidebar({ page }: { page: 'secrets' | 'settings' | 'account' | 'people'
 export function SecretTableSkeleton({ folders = false }: { folders?: boolean }) {
   return (
     <div className="skeleton-secret-table" aria-busy="true">
-      <Table columns={folders ? ['300px', 1] : [300, 780]} headers={folders ? [41, 42] : [27, 34]} rowHeight={41} boneHeight={10} rows={[[86, 84], [100, 84], [92, 84]]} />
+      <Table columns={folders ? ['300px', '240px', 1] : [300, 780]} headers={folders ? [41, 42, 76] : [27, 34]} rowHeight={folders ? 43 : 41} boneHeight={10} rows={folders ? [[86, 28, 84], [100, 28, 84], [92, 28, 84]] : [[86, 84], [100, 84], [92, 84]]} />
     </div>
   )
 }

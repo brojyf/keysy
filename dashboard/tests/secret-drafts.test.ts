@@ -30,15 +30,26 @@ test('values are limited by bytes, not characters', () => {
 })
 
 test('saved changes update the cached folder list', () => {
-  const folders = [{ folder: 'api', keys: ['A', 'B'] }, { folder: 'web', keys: ['C'] }]
-  assert.deepEqual(applyChanges(folders, 'api', [{ key: 'A', newKey: 'Z' }, { key: 'M', value: '1' }, { key: 'B', value: '2' }]), [{ folder: 'web', keys: ['C'] }, { folder: 'api', keys: ['B', 'M', 'Z'] }])
-  assert.deepEqual(applyChanges(folders, 'api', [{ key: 'A', delete: true }]), [{ folder: 'web', keys: ['C'] }, { folder: 'api', keys: ['B'] }])
-  assert.deepEqual(applyChanges(folders, 'web', [{ key: 'C', delete: true }]), [{ folder: 'api', keys: ['A', 'B'] }])
-  assert.deepEqual(applyChanges([], 'new', [{ key: 'A', value: '1' }]), [{ folder: 'new', keys: ['A'] }])
+  const folders = [{ folder: 'api', keys: ['A', 'B'], updatedAt: '2025-01-01T00:00:00Z' }, { folder: 'web', keys: ['C'], updatedAt: '2025-01-01T00:00:00Z' }]
+  const changed = applyChanges(folders, 'api', [{ key: 'A', newKey: 'Z' }, { key: 'M', value: '1' }, { key: 'B', value: '2' }])
+  assert.deepEqual(changed.map(({ folder, keys }) => ({ folder, keys })), [{ folder: 'web', keys: ['C'] }, { folder: 'api', keys: ['B', 'M', 'Z'] }])
+  assert.deepEqual(applyChanges(folders, 'api', [{ key: 'A', delete: true }])[1].keys, ['B'])
+  assert.deepEqual(applyChanges(folders, 'web', [{ key: 'C', delete: true }]), [folders[0]])
+  assert.deepEqual(applyChanges([], 'new', [{ key: 'A', value: '1' }])[0].keys, ['A'])
+})
+
+test('saved changes update the cached folder timestamp', () => {
+  const folders = [{ folder: 'api', keys: ['A', 'B'], updatedAt: '2025-01-01T00:00:00Z' }]
+  const before = Date.now()
+  const result = applyChanges(folders, 'api', [{ key: 'A', value: 'new' }])
+  assert.ok(Date.parse(result[0].updatedAt) >= before)
+  assert.deepEqual(result[0].keys, ['A', 'B'])
+  assert.deepEqual(applyChanges(folders, 'api', []), folders)
+  assert.deepEqual(applyChanges(folders, 'api', [{ key: 'A', delete: true }, { key: 'B', delete: true }]), [])
 })
 
 test('a folder holds secrets or subfolders, not both', () => {
-  const folders = [{ folder: 'production/api', keys: ['A'] }]
+  const folders = [{ folder: 'production/api', keys: ['A'], updatedAt: '2025-01-01T00:00:00Z' }]
   for (const path of ['production/api', 'production/web', 'production/api-2', 'staging']) assert.equal(folderIssue(path, folders), null, path)
   assert.equal(folderIssue('production', folders), 'This folder has subfolders, so it cannot hold secrets.')
   assert.equal(folderIssue('production/api/v2', folders), 'production/api holds secrets, so it cannot have subfolders.')

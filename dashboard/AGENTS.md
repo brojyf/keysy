@@ -49,4 +49,5 @@ tests, and `bun test` in `design/tokens`.
   Read `design/tokens/` before any UI or styling change.
   The Figma design reference is in `design/dashboard/README.md`.
 - File names are kebab-case. Shared UI lives in `src/components/`.
+- Folder audit links set the audit log's initial search with `q`.
 - Tests use `bun:test` with happy-dom. They mock router navigation and `fetch`.
