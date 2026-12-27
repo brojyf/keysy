@@ -13,6 +13,7 @@ import { useSaveBar } from '../../lib/use-save-bar'
 import ThemeSwitch from '../../components/theme-switch'
 import DeleteAccountDialog from '../../components/delete-account-dialog'
 import { openDialog } from '../../lib/dialog-controls'
+import { setKeyboardShortcuts, useKeyboardShortcuts } from '../../lib/keyboard-shortcuts'
 import NameInput from '../../components/name-input'
 import { validateName } from '../../lib/name-validation'
 
@@ -23,6 +24,7 @@ function GeneralPage() {
   const [pendingAutoApply, setPendingAutoApply] = useState<boolean | null>(null)
   const settingSaving = pendingAutoApply !== null
   const [settingError, setSettingError] = useState(false)
+  const shortcuts = useKeyboardShortcuts()
   const trimmed = draft.trim()
   const changed = trimmed !== user.displayName
   const nameIssue = validateName(draft)
@@ -91,18 +93,19 @@ function GeneralPage() {
         <SettingsRow label="Email">{user.email}</SettingsRow>
         <SettingsRow label="Sign-in method">Google</SettingsRow>
       </SettingsSection>
-      {organizations.length > 0 && (
-        <SettingsSection title="Agent">
-          <SettingsRow label="Apply changes automatically" control>
-            <button className="account-switch" type="button" role="switch" aria-checked={pendingAutoApply ?? user.agentAutoApply} aria-label="Apply changes automatically" disabled={settingSaving || saving} onClick={toggleAutoApply} />
-            {settingError && <span role="alert">Could not save. Try again.</span>}
-          </SettingsRow>
-        </SettingsSection>
-      )}
-      <SettingsSection title="Appearance">
+      <SettingsSection title="Preferences">
         <SettingsRow label="Theme" control>
           <ThemeSwitch />
         </SettingsRow>
+        <SettingsRow label="Use keyboard shortcuts" control>
+          <button className="account-switch" type="button" role="switch" aria-checked={shortcuts} aria-label="Use keyboard shortcuts" onClick={() => setKeyboardShortcuts(!shortcuts)} />
+        </SettingsRow>
+        {organizations.length > 0 && (
+          <SettingsRow label="Apply agent changes automatically" control>
+            <button className="account-switch" type="button" role="switch" aria-checked={pendingAutoApply ?? user.agentAutoApply} aria-label="Apply agent changes automatically" disabled={settingSaving || saving} onClick={toggleAutoApply} />
+            {settingError && <span role="alert">Could not save. Try again.</span>}
+          </SettingsRow>
+        )}
       </SettingsSection>
       <SettingsSection title="Danger zone" danger>
         <SettingsRow label="Sign out of this device" control>

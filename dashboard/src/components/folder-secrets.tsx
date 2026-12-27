@@ -11,11 +11,13 @@ import { buildFolderTree, pathAndAncestors, type FolderNode } from '../lib/folde
 import { organizationPath } from '../lib/organization-route'
 import { formatRelativeTime } from '../lib/session-last-used'
 import { secretFolderQueryOptions, type SecretFolder } from '../lib/secret-queries'
+import { useTooltipDismissal } from '../lib/use-tooltip-dismissal'
 import './folder-secrets.css'
 
 export default function FolderSecrets({ folder }: { folder: string }) {
   const { user, organization, onSignedOut } = useCurrentUser()
   const organizationID = organization?.id ?? ''
+  const tooltipRef = useTooltipDismissal<HTMLDivElement>()
   const folderQuery = useQuery({ ...secretFolderQueryOptions(user.id, organizationID, organization?.role, onSignedOut), enabled: !!organization })
   if (folderQuery.isError && !folderQuery.data) return null
   const folders = folderQuery.data
@@ -44,7 +46,7 @@ export default function FolderSecrets({ folder }: { folder: string }) {
   )
 
   return (
-    <div className="account-page folder-secrets">
+    <div ref={tooltipRef} className="account-page folder-secrets">
       {!folders
         ? <>{header()}<SecretTableSkeleton folders={!folder} /></>
         : holdsFolders

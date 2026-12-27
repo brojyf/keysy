@@ -520,3 +520,108 @@ test('folder timestamps are required and parseable', () => {
   }
   expect(parseSecretFolders([{ folder: 'api', keys: ['A'], updatedAt: '2025-01-01T00:00:00Z' }])[0].updatedAt).toBe('2025-01-01T00:00:00Z')
 })
+
+const createButton = () => textButton('Create secret')!
+
+async function shortcut(init: Record<string, unknown> = {}, target: Element = document.body) {
+  const event = new browser.KeyboardEvent('keydown', { key: 'N', shiftKey: true, bubbles: true, cancelable: true, ...init })
+  await act(async () => { target.dispatchEvent(event as never); await settle() })
+  return event.defaultPrevented
+}
+
+const drafts = () => container.querySelectorAll('.secret-draft').length
+
+for (const folder of ['', 'production', 'production/api']) test(`Shift+N on "${folder || '/'}" opens a blank row and focuses Key`, async () => {
+  await renderFolder(folder)
+  expect(createButton().getAttribute('aria-keyshortcuts')).toBe('Shift+N')
+  expect(await shortcut()).toBe(true)
+  const field = container.querySelector<HTMLInputElement>('.secret-draft input')!
+  expect(document.activeElement).toBe(field)
+  expect(field.value).toBe('')
+  expect(drafts()).toBe(1)
+})
+
+test('Shift+N opens a row from the empty state', async () => {
+  request.mockImplementation(() => Promise.resolve(Response.json([])))
+  await renderFolder('')
+  await act(async () => { container.querySelector<HTMLButtonElement>('[aria-label="Remove new secret"]')?.click() })
+  expect(drafts()).toBe(0)
+  await shortcut()
+  expect(drafts()).toBe(1)
+})
+
+for (const [name, init] of [['meta', { metaKey: true }], ['ctrl', { ctrlKey: true }], ['alt', { altKey: true }], ['repeat', { repeat: true }], ['composing', { isComposing: true }], ['no shift', { key: 'n', shiftKey: false }], ['another key', { key: 'M' }]] as const) test(`Shift+N ignores ${name}`, async () => {
+  await renderFolder('production/api')
+  expect(await shortcut(init)).toBe(false)
+  expect(drafts()).toBe(0)
+})
+
+test('Shift+N ignores a handled event', async () => {
+  await renderFolder('production/api')
+  const handle = (event: Event) => event.preventDefault()
+  document.body.addEventListener('keydown', handle)
+  await shortcut()
+  document.body.removeEventListener('keydown', handle)
+  expect(drafts()).toBe(0)
+})
+
+for (const markup of ['<input>', '<textarea></textarea>', '<select></select>', '<div contenteditable="true"><span></span></div>']) test(`Shift+N ignores typing in ${markup}`, async () => {
+  await renderFolder('production/api')
+  const host = document.createElement('div')
+  host.innerHTML = markup
+  document.body.append(host)
+  expect(await shortcut({}, host.querySelector('span') ?? host.firstElementChild!)).toBe(false)
+  expect(drafts()).toBe(0)
+})
+
+test('Shift+N ignores an open dialog', async () => {
+  await renderFolder('production/api')
+  const dialog = document.createElement('dialog')
+  dialog.setAttribute('open', '')
+  document.body.append(dialog)
+  expect(await shortcut()).toBe(false)
+  expect(drafts()).toBe(0)
+})
+
+test('Shift+N ignores an open popover menu', async () => {
+  await renderFolder('production/api')
+  const query = document.querySelector.bind(document)
+  document.querySelector = ((selector: string) => selector.includes(':popover-open') ? document.body : query(selector)) as typeof document.querySelector
+  expect(await shortcut()).toBe(false)
+  expect(drafts()).toBe(0)
+})
+
+test('Shift+N ignores a disabled Create secret button', async () => {
+  respondToSave(() => new Promise<Response>(() => {}))
+  await renderFolder('production/api')
+  await press('Create secret')
+  await input('Key of new secret', 'NEW_KEY')
+  await submit()
+  expect(createButton().disabled).toBe(true)
+  expect(createButton().hasAttribute('data-tooltip')).toBe(false)
+  expect(await shortcut()).toBe(false)
+  expect(drafts()).toBe(1)
+})
+
+test('Shift+N stops after unmount', async () => {
+  await renderFolder('production/api')
+  await act(() => root.render(null))
+  expect(await shortcut()).toBe(false)
+})
+
+test('Create secret shows its keys in a tooltip that Escape dismisses', async () => {
+  await renderFolder('production/api')
+  expect(createButton().getAttribute('data-tooltip')).toBe('Create secret  ⇧N')
+  expect(createButton().getAttribute('aria-label')).toBe('Create secret')
+  await act(() => { document.dispatchEvent(new browser.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }) as never) })
+  expect(createButton().hasAttribute('data-tooltip-dismissed')).toBe(true)
+})
+
+test('shortcuts that are off disable the shortcut and the tooltip', async () => {
+  browser.localStorage.setItem('keysy-keyboard-shortcuts', 'off')
+  await renderFolder('production/api')
+  expect(createButton().hasAttribute('data-tooltip')).toBe(false)
+  expect(createButton().hasAttribute('aria-keyshortcuts')).toBe(false)
+  expect(await shortcut()).toBe(false)
+  expect(drafts()).toBe(0)
+})

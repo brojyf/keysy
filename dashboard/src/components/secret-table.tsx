@@ -9,6 +9,7 @@ import IconButton from './icon-button'
 import SaveBar from './save-bar'
 import SaveFailedDialog from './save-failed-dialog'
 import { openDialog } from '../lib/dialog-controls'
+import { useKeyboardShortcuts, useShiftShortcut } from '../lib/keyboard-shortcuts'
 import { providerIcon } from '../lib/provider-icons'
 import { SaveRequestError } from '../lib/save-request-error'
 import { applyChanges, draftIssue, folderIssue, isChanged, toChanges, type SecretDraft } from '../lib/secret-drafts'
@@ -32,6 +33,9 @@ export default function SecretTable({ folder, keys, header, pathFolders, empty, 
   const formRef = useRef<HTMLFormElement>(null)
   const firstKeyRef = useRef<HTMLInputElement>(null)
   const saveFailedDialog = useRef<HTMLDialogElement>(null)
+  const createRef = useRef<HTMLButtonElement>(null)
+  const shortcuts = useKeyboardShortcuts()
+  useShiftShortcut('n', createRef, shortcuts)
   const [deleted, setDeleted] = useState<string[]>([])
   const [reading, setReading] = useState<Reading | null>(null)
   const [allDrafts, setDrafts] = useState(() => keys.length || pathFolders ? [] : [newDraft()])
@@ -122,7 +126,7 @@ export default function SecretTable({ folder, keys, header, pathFolders, empty, 
       onRemove={() => changeDrafts(allDrafts.filter(({ id }) => id !== draft.id))} onDelete={() => mark(draft.original!.key, true)} folder={folder} />
   )
 
-  const create = <Button variant="primary" disabled={saving} onClick={() => { if (pathFolders && drafts.length) firstKeyRef.current?.focus(); else changeDrafts([newDraft(), ...allDrafts]) }}>Create secret</Button>
+  const create = <Button ref={createRef} variant="primary" disabled={saving} aria-label="Create secret" aria-keyshortcuts={shortcuts ? 'Shift+N' : undefined} data-tooltip={shortcuts && !saving ? 'Create secret  ⇧N' : undefined} onClick={() => { if (pathFolders && drafts.length) firstKeyRef.current?.focus(); else changeDrafts([newDraft(), ...allDrafts]) }}>Create secret</Button>
   return (
     <>
       {header(empty && !drafts.length ? null : create)}
