@@ -181,7 +181,8 @@ export default function SecretTable({ folder, keys, details, header, pathFolders
     <>
       {header(empty && !drafts.length ? null : create)}
       <form ref={formRef} className="secret-form" onSubmit={(event) => void save(event)} onKeyDown={(event) => {
-        if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing || !(event.target as Element).matches('.secret-input')) return
+        // https://bugs.webkit.org/show_bug.cgi?id=165004
+        if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing || event.keyCode === 229 || !(event.target as Element).matches('.secret-input')) return
         event.preventDefault()
         event.currentTarget.requestSubmit()
       }}>
