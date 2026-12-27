@@ -30,6 +30,16 @@ begin
       format('%s must have no privileges on secrets', api_role);
   end loop;
 
+  update public.secrets set note = repeat('é', 60), expires_on = '2027-01-31'
+    where id = '72000000-0000-0000-0000-000000000001';
+
+  begin
+    update public.secrets set note = repeat('a', 61)
+    where id = '72000000-0000-0000-0000-000000000001';
+    raise exception 'A note over 60 characters must fail';
+  exception when check_violation then null;
+  end;
+
   insert into public.folders (org_id, path) values
     ('70000000-0000-0000-0000-000000000001', 'web'),
     ('70000000-0000-0000-0000-000000000001', 'web-1/cdn_2'),

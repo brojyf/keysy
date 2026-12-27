@@ -520,3 +520,53 @@ test('folder timestamps are required and parseable', () => {
   }
   expect(parseSecretFolders([{ folder: 'api', keys: ['A'], updatedAt: '2025-01-01T00:00:00Z' }])[0].updatedAt).toBe('2025-01-01T00:00:00Z')
 })
+
+const noted = () => {
+  const original = request.getMockImplementation()!
+  request.mockImplementation((url: string, init?: RequestInit) => {
+    if (init?.method === 'PATCH') return Promise.resolve(new Response(null, { status: 204 }))
+    if (new URL(url).pathname === '/v0/orgs/org-1/secrets') return Promise.resolve(Response.json([{ ...apiFolders[0], details: { DATABASE_URL: { note: 'Primary', expiresOn: '2000-01-01' } } }, apiFolders[1]]))
+    return original(url)
+  })
+}
+
+test('a row shows its note and expiry', async () => {
+  noted()
+  await renderFolder('production/api')
+  expect(button('Edit note of DATABASE_URL')!.textContent).toBe('Primary')
+  expect(button('Edit note of PEM')!.textContent).toBe('—')
+  expect(container.querySelector('.secret-expiry-urgent')!.textContent).toBe('Expired')
+})
+
+test('saving a note sends only the note and reads no value', async () => {
+  noted()
+  await renderFolder('production/api')
+  await click('Edit note of PEM')
+  await input('Note of PEM', 'Signing key')
+  expect(container.textContent).toContain('1 unsaved change')
+  await submit()
+  expect(saves()).toEqual([{ folder: 'production/api', changes: [{ key: 'PEM', note: 'Signing key' }] }])
+  expect(valueRequests()).toEqual([])
+})
+
+test('a note and a rename of one key are one change, and Escape restores the note', async () => {
+  noted()
+  await renderFolder('production/api')
+  await click('Edit note of DATABASE_URL')
+  await input('Note of DATABASE_URL', '')
+  await edit('DATABASE_URL')
+  await input('Key of DATABASE_URL', 'DB_URL')
+  expect(container.textContent).toContain('1 unsaved change')
+  await submit()
+  expect(saves()).toEqual([{ folder: 'production/api', changes: [{ key: 'DATABASE_URL', newKey: 'DB_URL', note: '' }] }])
+})
+
+test('a new secret can have a note', async () => {
+  noted()
+  await renderFolder('production/api')
+  await press('Create secret')
+  await input('Key of new secret', 'TOKEN')
+  await input('Note of TOKEN', 'CI only')
+  await submit()
+  expect(saves()).toEqual([{ folder: 'production/api', changes: [{ key: 'TOKEN', value: '', note: 'CI only' }] }])
+})

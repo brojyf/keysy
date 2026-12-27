@@ -31,19 +31,28 @@ var (
 	ErrKMSUnavailable    = errors.New("kms unavailable")
 )
 
+type Detail struct {
+	Note      string `json:"note,omitempty"`
+	ExpiresOn string `json:"expiresOn,omitempty"`
+}
+
 type Folder struct {
-	Folder    string    `json:"folder"`
-	Keys      []string  `json:"keys"`
-	UpdatedAt time.Time `json:"updatedAt"`
+	Folder    string            `json:"folder"`
+	Keys      []string          `json:"keys"`
+	Details   map[string]Detail `json:"details,omitempty"`
+	UpdatedAt time.Time         `json:"updatedAt"`
 }
 
 func (s Store) List(ctx context.Context, callerID, orgID string) ([]Folder, error) {
 	var rows []struct {
 		Role      string
 		Path, Key *string
+		Note      *string
+		ExpiresOn *string
 		UpdatedAt *time.Time
 	}
-	if err := s.DB.WithContext(ctx).Raw(`SELECT members.role, folders.path, secrets.key, folders.updated_at
+	if err := s.DB.WithContext(ctx).Raw(`SELECT members.role, folders.path, secrets.key, folders.updated_at,
+			secrets.note, to_char(secrets.expires_on, 'YYYY-MM-DD') AS expires_on
 		FROM public.members AS members
 		JOIN public.profiles AS profiles ON profiles.id = members.user_id AND profiles.deleted_at IS NULL
 		LEFT JOIN public.folders AS folders ON folders.org_id = members.org_id AND members.role IN ('owner', 'admin')
@@ -66,8 +75,20 @@ func (s Store) List(ctx context.Context, callerID, orgID string) ([]Folder, erro
 		if n := len(folders); n == 0 || folders[n-1].Folder != *r.Path {
 			folders = append(folders, Folder{Folder: *r.Path, Keys: []string{}, UpdatedAt: *r.UpdatedAt})
 		}
-		if r.Key != nil {
-			folders[len(folders)-1].Keys = append(folders[len(folders)-1].Keys, *r.Key)
+		if r.Key == nil {
+			continue
+		}
+		folder := &folders[len(folders)-1]
+		folder.Keys = append(folder.Keys, *r.Key)
+		detail := Detail{Note: *r.Note}
+		if r.ExpiresOn != nil {
+			detail.ExpiresOn = *r.ExpiresOn
+		}
+		if detail != (Detail{}) {
+			if folder.Details == nil {
+				folder.Details = map[string]Detail{}
+			}
+			folder.Details[*r.Key] = detail
 		}
 	}
 	return folders, nil
@@ -141,7 +162,7 @@ func (s Store) Save(ctx context.Context, requestID, callerID, orgID string, requ
 					deleted[change.Key] = true
 					deletes = append(deletes, change.Key)
 				}
-			case change.NewKey != "" && !found:
+			case (change.NewKey != "" || change.Value == nil) && !found:
 				return ErrSecretNotFound
 			case change.NewKey == "" && !found:
 				creates = true
@@ -159,6 +180,7 @@ func (s Store) Save(ctx context.Context, requestID, callerID, orgID string, requ
 		}
 
 		var renames, writes []row
+		var described []Change
 		event := auditDetails{}
 		var items []kms.WrapItem
 		defer func() {
@@ -180,7 +202,11 @@ func (s Store) Save(ctx context.Context, requestID, callerID, orgID string, requ
 				renames = append(renames, row{ID: id, Key: key})
 				event.Renamed = append(event.Renamed, auditRenamed{From: change.Key, To: key})
 			}
+			described = append(described, Change{Key: id, Note: change.Note, ExpiresOn: change.ExpiresOn})
 			if change.Value == nil {
+				if change.Note != nil || change.ExpiresOn != nil {
+					event.Changed = append(event.Changed, key)
+				}
 				continue
 			}
 			if found {
@@ -227,6 +253,18 @@ func (s Store) Save(ctx context.Context, requestID, callerID, orgID string, requ
 			}
 			if err := tx.Exec(query, map[string]any{"id": r.ID, "folder": folderIDs[0], "key": r.Key, "ciphertext": r.Ciphertext, "dek": r.WrappedDEK}).Error; err != nil {
 				return err
+			}
+		}
+		for _, change := range described {
+			if change.Note != nil {
+				if err := tx.Exec("UPDATE public.secrets SET note = ? WHERE id = ?", *change.Note, change.Key).Error; err != nil {
+					return err
+				}
+			}
+			if change.ExpiresOn != nil {
+				if err := tx.Exec("UPDATE public.secrets SET expires_on = NULLIF(?, '')::date WHERE id = ?", *change.ExpiresOn, change.Key).Error; err != nil {
+					return err
+				}
 			}
 		}
 		event.Deleted = deletes

@@ -996,6 +996,19 @@ paths:
                     updatedAt:
                       type: string
                       format: date-time
+                    details:
+                      type: object
+                      description: Holds only the keys that have a note or an expiry date. Left out when no key has one.
+                      additionalProperties:
+                        type: object
+                        additionalProperties: false
+                        properties:
+                          note:
+                            type: string
+                            maxLength: 60
+                          expiresOn:
+                            type: string
+                            format: date
               example:
                 - folder: production/api
                   keys: [DATABASE_URL, STRIPE_SECRET_KEY]
@@ -1086,7 +1099,7 @@ paths:
                     type: object
                     additionalProperties: false
                     required: [key]
-                    description: Send `delete`, or at least one of `newKey` and `value`.
+                    description: Send `delete`, or at least one of `newKey`, `value`, `note`, and `expiresOn`. A new secret needs a `value`.
                     properties:
                       key:
                         type: string
@@ -1097,6 +1110,13 @@ paths:
                       value:
                         type: string
                         description: At most 64 KB. An empty string is a valid value.
+                      note:
+                        type: string
+                        maxLength: 60
+                        description: An empty string removes the note.
+                      expiresOn:
+                        type: string
+                        description: A date such as 2027-01-31. An empty string removes it. It does not block reads.
                       delete:
                         type: boolean
       responses:
@@ -1159,7 +1179,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '409':
-          description: SECRET_NOT_FOUND when a renamed key no longer exists; SECRET_KEY_EXISTS when a new key already exists; FOLDER_HAS_SUBFOLDERS when the folder holds folders, with or without secrets; PARENT_HAS_SECRETS when a parent folder holds secrets. Nothing is saved.
+          description: SECRET_NOT_FOUND when a key that is renamed or changed without a value no longer exists; SECRET_KEY_EXISTS when a new key already exists; FOLDER_HAS_SUBFOLDERS when the folder holds folders, with or without secrets; PARENT_HAS_SECRETS when a parent folder holds secrets. Nothing is saved.
           headers:
             X-Request-ID:
               $ref: '#/components/headers/RequestID'
