@@ -4,6 +4,7 @@ import { Folder, KeyRound } from 'lucide-react'
 import { Fragment, type ReactNode } from 'react'
 import { useCurrentUser } from './current-user'
 import { SecretTableSkeleton } from './loading-skeleton'
+import MoreMenu from './more-menu'
 import SecretTable from './secret-table'
 import { buildFolderTree, pathAndAncestors } from '../lib/folder-tree'
 import { organizationPath } from '../lib/organization-route'
@@ -35,7 +36,9 @@ export default function FolderSecrets({ folder }: { folder: string }) {
           </Fragment>
         )
       })}
-      {action && <div className="folder-secrets-action">{action}</div>}
+      {(action || folder) && <div className="folder-secrets-action">{action}{folder && <MoreMenu id="folder-menu" label={`More actions for ${folder}`}>
+        <Link className="account-menu-item" to="/orgs/$orgId/audit-log" params={{ orgId: organizationID }} search={{ q: folder }} onClick={() => document.getElementById('folder-menu')?.hidePopover()}>Audit log</Link>
+      </MoreMenu>}</div>}
     </header>
   )
 

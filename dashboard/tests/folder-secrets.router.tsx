@@ -6,6 +6,8 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { CurrentUserContext } from '../src/components/current-user'
 import FolderSecrets from '../src/components/folder-secrets'
+import Rail from '../src/components/rail'
+import { Route as auditRoute } from '../src/routes/orgs/$orgId/audit-log'
 
 let browser: Window
 let root: Root
@@ -97,4 +99,53 @@ test('saving a path navigates without asking to discard', async () => {
   await act(async () => { container.querySelector('form')!.dispatchEvent(new browser.Event('submit', { bubbles: true, cancelable: true }) as never); await settle() })
   expect(router.state.location.pathname).toBe('/orgs/org-1/secrets/production/web')
   expect(dialog()?.open).not.toBe(true)
+})
+
+test('folder menus link to the audit log and preserve the draft warning', async () => {
+  const router = await renderAt('/orgs/org-1/secrets/production/api')
+  const menu = container.querySelector<HTMLDivElement>('#folder-menu')!
+  let closed = false
+  menu.hidePopover = () => { closed = true }
+  expect(container.querySelector('[aria-label="More actions for production/api"]')).not.toBeNull()
+  const link = menu.querySelector<HTMLAnchorElement>('a')!
+  expect(link.getAttribute('href')).toBe('/orgs/org-1/audit-log?q=production%2Fapi')
+  await press('Create secret')
+  await type('NEW_KEY')
+  await act(async () => { link.click(); await settle() })
+  expect(closed).toBe(true)
+  expect(router.state.location.pathname).toBe('/orgs/org-1/secrets/production/api')
+  expect(dialog()?.open).toBe(true)
+})
+
+test('the folder menu appears for folder lists and not the root', async () => {
+  await renderAt('/orgs/org-1/secrets/production')
+  expect(container.querySelector('[aria-label="More actions for production"]')).not.toBeNull()
+  await act(() => root.unmount())
+  root = createRoot(container)
+  await renderAt('/orgs/org-1/secrets/')
+  expect(container.querySelector('[popovertarget="folder-menu"]')).toBeNull()
+})
+
+test('audit route initializes and resets search when the rail link is used', async () => {
+  const requests: URL[] = []
+  globalThis.fetch = (async (url: string) => { requests.push(new URL(url)); return Response.json({ events: [], total: 0, totalCapped: false, nextCursor: null }) }) as unknown as typeof fetch
+  const organization = { id: 'org-1', name: 'platform', role: 'owner' as const, memberCount: 3 }
+  const currentUser = { user: { id: 'user-id' }, organizations: [organization], organization, onSignedOut: () => {} } as never
+  const client = new QueryClient()
+  const rootRoute = createRootRoute({ component: () => <CurrentUserContext.Provider value={currentUser}><QueryClientProvider client={client}><Rail displayName="User" email="" onSignOutRequest={() => {}} /><Outlet /></QueryClientProvider></CurrentUserContext.Provider> })
+  const audit = createRoute({ getParentRoute: () => rootRoute, path: '/orgs/$orgId/audit-log', validateSearch: auditRoute.options.validateSearch, component: auditRoute.options.component })
+  const router = createRouter({ routeTree: rootRoute.addChildren([audit]), history: createMemoryHistory({ initialEntries: ['/orgs/org-1/audit-log?q=production%2Fapi'] }) })
+  await act(async () => { await router.load(); root.render(<RouterProvider router={router} />); await settle() })
+  expect(container.querySelector<HTMLInputElement>('[aria-label="Search audit log"]')?.value).toBe('production/api')
+  expect(requests[0].searchParams.get('q')).toBe('production/api')
+  await act(async () => { container.querySelector<HTMLAnchorElement>('nav [aria-label="Audit log"]')!.click(); await settle() })
+  expect(router.state.location.searchStr).toBe('')
+  expect(container.querySelector<HTMLInputElement>('[aria-label="Search audit log"]')?.value).toBe('')
+  expect(requests.at(-1)?.searchParams.has('q')).toBe(false)
+  await act(async () => { await router.navigate({ to: '/orgs/org-1/audit-log', search: { q: 'staging' } }); await settle() })
+  expect(container.querySelector<HTMLInputElement>('[aria-label="Search audit log"]')?.value).toBe('staging')
+  expect(requests.at(-1)?.searchParams.get('q')).toBe('staging')
+  await act(async () => { await router.navigate({ to: '/orgs/org-1/audit-log', search: { q: '\u0001' } }); await settle() })
+  expect(container.querySelector<HTMLInputElement>('[aria-label="Search audit log"]')?.value).toBe('')
+  expect(requests.at(-1)?.searchParams.has('q')).toBe(false)
 })
