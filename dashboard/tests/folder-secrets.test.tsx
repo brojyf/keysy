@@ -570,3 +570,48 @@ test('a new secret can have a note', async () => {
   await submit()
   expect(saves()).toEqual([{ folder: 'production/api', changes: [{ key: 'TOKEN', value: '', note: 'CI only' }] }])
 })
+
+const keyInput = () => container.querySelector<HTMLInputElement>('input[aria-label^="Key of"]')
+
+test('the key column is headed Secret', async () => {
+  noted()
+  await renderFolder('production/api')
+  expect(container.querySelector('thead th')!.textContent).toBe('Secret')
+})
+
+test('renaming by clicking a key reads no value', async () => {
+  noted()
+  await renderFolder('production/api')
+  await click('Rename PEM')
+  await input('Key of PEM', 'PEM_KEY')
+  expect(container.textContent).toContain('1 unsaved change')
+  await submit()
+  expect(saves()).toEqual([{ folder: 'production/api', changes: [{ key: 'PEM', newKey: 'PEM_KEY' }] }])
+  expect(valueRequests()).toEqual([])
+})
+
+test('a duplicate renamed key cannot be saved, and Escape restores the key', async () => {
+  noted()
+  await renderFolder('production/api')
+  await click('Rename PEM')
+  await input('Key of PEM', 'EMPTY')
+  expect(container.textContent).toContain('This key already exists.')
+  await submit()
+  expect(saves()).toEqual([])
+  await act(() => { keyInput()!.dispatchEvent(new browser.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }) as never) })
+  expect(keyInput()).toBeNull()
+  expect(button('Rename PEM')!.textContent).toBe('PEM')
+  expect(container.querySelector('.account-save-count')?.textContent).not.toBe('1 unsaved change')
+})
+
+test('opening the value of a renamed secret keeps the new key', async () => {
+  noted()
+  await renderFolder('production/api')
+  await click('Rename PEM')
+  await input('Key of PEM', 'PEM_KEY')
+  await edit('PEM')
+  expect(keyInput()!.value).toBe('PEM_KEY')
+  await input('Value of PEM', 'new')
+  await submit()
+  expect(saves()).toEqual([{ folder: 'production/api', changes: [{ key: 'PEM', newKey: 'PEM_KEY', value: 'new' }] }])
+})

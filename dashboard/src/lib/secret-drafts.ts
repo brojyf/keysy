@@ -1,6 +1,6 @@
 import type { SecretDetail, SecretFolder } from './secret-queries'
 
-export type SecretDraft = { id: string; key: string; value: string; note?: string; original?: { key: string; value: string } }
+export type SecretDraft = { id: string; key: string; value: string; note?: string; original?: { key: string; value: string }; unread?: true }
 export type SecretChange = { key: string; newKey?: string; value?: string; note?: string; delete?: true }
 
 const folderPattern = /^[a-z0-9_-]{1,64}(\/[a-z0-9_-]{1,64})*$/
