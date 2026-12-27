@@ -78,3 +78,23 @@ test('leaving without changes, or to sign in, does not ask', async () => {
   await go(router, '/signin')
   expect(router.state.location.pathname).toBe('/signin')
 })
+
+test('leaving with only a staged delete asks first', async () => {
+  const router = await renderAt('/orgs/org-1/secrets/production/api')
+  await act(() => { container.querySelector<HTMLButtonElement>('[aria-label="Delete DATABASE_URL"]')!.click() })
+  await go(router, '/orgs/org-1/secrets/staging')
+  expect(router.state.location.pathname).toBe('/orgs/org-1/secrets/production/api')
+  expect(dialog()?.open).toBe(true)
+})
+
+test('saving a path navigates without asking to discard', async () => {
+  globalThis.fetch = (async (_url: string, init?: RequestInit) => init?.method === 'PATCH'
+    ? new Response(null, { status: 204 })
+    : Response.json([{ folder: 'production/api', keys: ['DATABASE_URL'] }])) as unknown as typeof fetch
+  const router = await renderAt('/orgs/org-1/secrets/production')
+  await press('Create secret')
+  await type('web/API_KEY')
+  await act(async () => { container.querySelector('form')!.dispatchEvent(new browser.Event('submit', { bubbles: true, cancelable: true }) as never); await settle() })
+  expect(router.state.location.pathname).toBe('/orgs/org-1/secrets/production/web')
+  expect(dialog()?.open).not.toBe(true)
+})
