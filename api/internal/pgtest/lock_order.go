@@ -9,8 +9,8 @@ import (
 )
 
 type LockOrder struct {
-	Parent, Child, Finish string
-	Run                   func(context.Context) error
+	Parent, Child, LaterParent, Finish string
+	Run                                func(context.Context) error
 }
 
 func WaitsWithoutLocking(t *testing.T, db *gorm.DB, order LockOrder) {
@@ -40,6 +40,9 @@ func WaitsWithoutLocking(t *testing.T, db *gorm.DB, order LockOrder) {
 	}
 	if err := blocker.Exec(order.Child).Error; err != nil {
 		t.Fatalf("child row is locked: %v", err)
+	}
+	if err := blocker.Exec(order.LaterParent).Error; err != nil {
+		t.Fatalf("later parent row is locked: %v", err)
 	}
 	if err := blocker.Exec(order.Finish).Error; err != nil {
 		t.Fatal(err)
