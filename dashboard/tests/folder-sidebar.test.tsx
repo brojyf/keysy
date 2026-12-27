@@ -14,10 +14,10 @@ let client: QueryClient
 const organization = { id: 'org-1', name: 'platform', role: 'owner' as const, memberCount: 3 }
 const user = { id: 'user-id', email: 'jordan@acme.dev', displayName: 'Jordan Lee', agentAutoApply: false, memberships: [] }
 const apiFolders = [
-  { folder: 'analytics', keys: ['SEGMENT_KEY'] },
-  { folder: 'production/api', keys: ['DATABASE_URL'] },
-  { folder: 'production/shared/resend', keys: ['RESEND_API_KEY'] },
-  { folder: 'staging/api', keys: ['DATABASE_URL'] },
+  { folder: 'analytics', keys: ['SEGMENT_KEY'], updatedAt: '2025-01-01T00:00:00Z' },
+  { folder: 'production/api', keys: ['DATABASE_URL'], updatedAt: '2025-01-01T00:00:00Z' },
+  { folder: 'production/shared/resend', keys: ['RESEND_API_KEY'], updatedAt: '2025-01-01T00:00:00Z' },
+  { folder: 'staging/api', keys: ['DATABASE_URL'], updatedAt: '2025-01-01T00:00:00Z' },
 ]
 const originalFetch = globalThis.fetch
 const originalAPIURL = process.env.VITE_API_URL

@@ -6,6 +6,7 @@ import { createRoot, type Root } from 'react-dom/client'
 
 const { setRouterMock } = await import('./setup')
 const { CurrentUserContext } = await import('../src/components/current-user')
+const { parseSecretFolders } = await import('../src/lib/secret-queries')
 const { default: FolderSecrets } = await import('../src/components/folder-secrets')
 
 let browser: Window
@@ -15,8 +16,8 @@ let client: QueryClient
 const organization = { id: 'org-1', name: 'platform', role: 'owner' as const, memberCount: 3 }
 const user = { id: 'user-id', email: 'jordan@acme.dev', displayName: 'Jordan Lee', agentAutoApply: false, memberships: [] }
 const apiFolders = [
-  { folder: 'production/api', keys: ['DATABASE_URL', 'EMPTY', 'PEM'] },
-  { folder: 'staging', keys: ['DATABASE_URL'] },
+  { folder: 'production/api', keys: ['DATABASE_URL', 'EMPTY', 'PEM'], updatedAt: '2025-01-01T00:00:00Z' },
+  { folder: 'staging', keys: ['DATABASE_URL'], updatedAt: '2025-01-01T00:00:00Z' },
 ]
 const values: Record<string, string> = { DATABASE_URL: 'postgres://db', EMPTY: '', PEM: 'line 1\nline 2' }
 const originalFetch = globalThis.fetch
@@ -258,7 +259,7 @@ function serveFolders() {
   request.mockImplementation((url: string, init?: RequestInit) => {
     if (init?.method === 'PATCH') {
       const { folder, changes } = JSON.parse(init.body as string) as { folder: string; changes: { key: string }[] }
-      folders = folders.map((item) => item.folder === folder ? { folder, keys: item.keys.filter((key) => !changes.some((change) => change.key === key)) } : item).filter((item) => item.keys.length)
+      folders = folders.map((item) => item.folder === folder ? { ...item, folder, keys: item.keys.filter((key) => !changes.some((change) => change.key === key)) } : item).filter((item) => item.keys.length)
       return Promise.resolve(new Response(null, { status: 204 }))
     }
     return url.endsWith('/secrets') ? Promise.resolve(Response.json(folders)) : original(url)
@@ -401,7 +402,7 @@ test('an unchanged edit closes on leaving the row and Escape closes an edit', as
 
 test('a path draft reports errors and counts nested folders', async () => {
   await renderFolder('')
-  expect([...container.querySelectorAll('.folder-secrets-table tbody tr')].map((row) => row.textContent)).toEqual(['production3', 'staging1'])
+  expect([...container.querySelectorAll('.folder-secrets-table tbody tr')].map((row) => [...row.querySelectorAll('td')].slice(0, 2).map((cell) => cell.textContent))).toEqual([['production', '3'], ['staging', '1']])
   await press('Create secret')
   await input('Key of new secret', 'KEY')
   expect(container.querySelector('.secret-error')?.textContent).toBe('Enter a folder and a key, such as production/API_KEY.')
@@ -446,4 +447,25 @@ test('a key in a secret folder cannot contain a slash', async () => {
   await press('Create secret')
   await input('Key of new secret', 'web/KEY')
   expect(container.querySelector('.secret-draft .secret-error')?.textContent).toContain('Use up to 64 characters')
+})
+
+
+test('folder rows show the newest descendant update', async () => {
+  const original = request.getMockImplementation()!
+  request.mockImplementation((url: string, init?: RequestInit) => url.endsWith('/secrets')
+    ? Promise.resolve(Response.json([{ folder: 'production/api', keys: ['A'], updatedAt: '2025-01-01T00:00:00Z' }, { folder: 'production/web', keys: ['B', 'C'], updatedAt: '2025-02-01T00:00:00Z' }]))
+    : original(url, init))
+  await renderFolder('')
+  expect([...container.querySelectorAll('th')].map((th) => th.textContent)).toEqual(['Folder', 'Secrets', 'Last updated'])
+  const time = container.querySelector('tbody time')!
+  expect(time.getAttribute('datetime')).toBe('2025-02-01T00:00:00Z')
+  expect(time.title).toBe(new Date('2025-02-01T00:00:00Z').toLocaleString())
+})
+
+
+test('folder timestamps are required and parseable', () => {
+  for (const updatedAt of [undefined, null, 123, 'invalid']) {
+    expect(() => parseSecretFolders([{ folder: 'api', keys: ['A'], updatedAt }])).toThrow()
+  }
+  expect(parseSecretFolders([{ folder: 'api', keys: ['A'], updatedAt: '2025-01-01T00:00:00Z' }])[0].updatedAt).toBe('2025-01-01T00:00:00Z')
 })

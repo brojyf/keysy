@@ -29,10 +29,11 @@ export function toChanges(drafts: SecretDraft[]): SecretChange[] {
 }
 
 export function applyChanges(folders: SecretFolder[], folder: string, changes: SecretChange[]): SecretFolder[] {
+  if (!changes.length) return folders
   const removed = new Set(changes.filter((change) => change.newKey || change.delete).map(({ key }) => key))
   const current = folders.find((item) => item.folder === folder)?.keys ?? []
   const keys = [...new Set([...current.filter((key) => !removed.has(key)), ...changes.filter((change) => !change.delete).map(({ key, newKey }) => newKey ?? key)])].sort()
-  return [...folders.filter((item) => item.folder !== folder), ...(keys.length ? [{ folder, keys }] : [])]
+  return [...folders.filter((item) => item.folder !== folder), ...(keys.length ? [{ folder, keys, updatedAt: new Date().toISOString() }] : [])]
 }
 
 export function folderIssue(path: string, folders: SecretFolder[]): string | null {

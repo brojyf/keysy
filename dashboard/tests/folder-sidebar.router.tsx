@@ -17,7 +17,7 @@ const originalFetch = globalThis.fetch
 beforeEach(() => {
   browser = new Window({ url: 'https://dashboard.keysy.net' })
   Object.assign(globalThis, { window: browser, document: browser.document, scrollTo: () => {}, IS_REACT_ACT_ENVIRONMENT: true })
-  globalThis.fetch = (async () => Response.json([{ folder: 'production/api', keys: ['DATABASE_URL'] }])) as unknown as typeof fetch
+  globalThis.fetch = (async () => Response.json([{ folder: 'production/api', keys: ['DATABASE_URL'], updatedAt: '2025-01-01T00:00:00Z' }])) as unknown as typeof fetch
   container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
@@ -52,7 +52,7 @@ test('only the open folder is marked current when a parent folder link matches b
 })
 
 test('the open folder stays closed after its name is clicked, though the router navigates again', async () => {
-  globalThis.fetch = (async () => Response.json([{ folder: 'production/api', keys: ['DATABASE_URL'] }])) as unknown as typeof fetch
+  globalThis.fetch = (async () => Response.json([{ folder: 'production/api', keys: ['DATABASE_URL'], updatedAt: '2025-01-01T00:00:00Z' }])) as unknown as typeof fetch
   await renderAt('production')
   const link = container.querySelector<HTMLAnchorElement>('.folder-link')!
   await act(async () => { link.click(); await new Promise((resolve) => setTimeout(resolve, 0)) })
@@ -73,6 +73,7 @@ async function renderSecrets(path: string, role: 'owner' | 'developer' = 'owner'
   const router = createRouter({ routeTree: rootRoute.addChildren([folder]), history: createMemoryHistory({ initialEntries: [`/orgs/org-1/secrets/${path}`] }) })
   await act(async () => { await router.load(); root.render(<RouterProvider router={router} />) })
   await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
+  return client
 }
 
 test('an empty folder list at the root shows the empty state', async () => {
@@ -92,7 +93,7 @@ test('an empty folder list at the root shows the empty state', async () => {
 
 test('a nonempty folder list at the root keeps the sidebar', async () => {
   let requests = 0
-  globalThis.fetch = (async () => { requests++; return Response.json([{ folder: 'production', keys: ['API_KEY'] }]) }) as unknown as typeof fetch
+  globalThis.fetch = (async () => { requests++; return Response.json([{ folder: 'production', keys: ['API_KEY'], updatedAt: '2025-01-01T00:00:00Z' }]) }) as unknown as typeof fetch
   await renderSecrets('')
   expect(container.querySelector('.account-sidebar')).not.toBeNull()
   expect(container.textContent).not.toContain('No secrets yet')
@@ -145,3 +146,21 @@ for (const path of ['', 'production']) {
     expect(container.textContent).toContain('Only the Owner and Admins can see secrets.')
   })
 }
+
+
+for (const status of [500, 403]) test(`a ${status} refetch handles an open draft`, async () => {
+  const client = await renderSecrets('production/api')
+  await act(() => { [...container.querySelectorAll('button')].find((button) => button.textContent === 'Create secret')!.click() })
+  const field = container.querySelector<HTMLInputElement>('.secret-draft input')!
+  Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value')!.set!.call(field, 'NEW_KEY')
+  await act(() => { field.dispatchEvent(new browser.Event('input', { bubbles: true }) as never) })
+  globalThis.fetch = (async () => new Response(null, { status })) as unknown as typeof fetch
+  await act(async () => { await client.refetchQueries({ queryKey: ['secret-folders'] }); await new Promise((resolve) => setTimeout(resolve, 10)) })
+  if (status === 500) {
+    expect(container.querySelector<HTMLInputElement>('.secret-draft input')?.value).toBe('NEW_KEY')
+    expect(container.querySelector('nav[aria-label="Folders"]')).not.toBeNull()
+  } else {
+    expect(container.querySelector('h2')?.textContent).toBe("You can't view secrets")
+    expect(container.querySelector('.account-sidebar')).toBeNull()
+  }
+})

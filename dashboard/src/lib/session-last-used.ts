@@ -2,9 +2,13 @@ const minute = 60_000
 const hour = 60 * minute
 
 export function formatLastUsed(lastUsedAt: string, current: boolean, now = new Date()): string {
-  const lastUsed = new Date(lastUsedAt)
+  return current ? 'Now' : formatRelativeTime(lastUsedAt, now)
+}
+
+export function formatRelativeTime(timestamp: string, now = new Date()): string {
+  const lastUsed = new Date(timestamp)
   const elapsed = now.getTime() - lastUsed.getTime()
-  if (current || elapsed < minute) return 'Now'
+  if (elapsed < minute) return 'Now'
   if (elapsed < hour) {
     const minutes = Math.floor(elapsed / minute)
     return minutes === 1 ? '1 minute ago' : `${minutes} minutes ago`

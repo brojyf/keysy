@@ -7,6 +7,7 @@ import { SecretTableSkeleton } from './loading-skeleton'
 import SecretTable from './secret-table'
 import { buildFolderTree, pathAndAncestors } from '../lib/folder-tree'
 import { organizationPath } from '../lib/organization-route'
+import { formatRelativeTime } from '../lib/session-last-used'
 import { secretFolderQueryOptions } from '../lib/secret-queries'
 import './folder-secrets.css'
 
@@ -14,7 +15,7 @@ export default function FolderSecrets({ folder }: { folder: string }) {
   const { user, organization, onSignedOut } = useCurrentUser()
   const organizationID = organization?.id ?? ''
   const folderQuery = useQuery({ ...secretFolderQueryOptions(user.id, organizationID, organization?.role, onSignedOut), enabled: !!organization })
-  if (folderQuery.isError) return null
+  if (folderQuery.isError && !folderQuery.data) return null
   const folders = folderQuery.data
   const holdsFolders = !folder || folders?.some((item) => item.folder.startsWith(`${folder}/`))
   const paths = pathAndAncestors(folder)
@@ -46,8 +47,12 @@ export default function FolderSecrets({ folder }: { folder: string }) {
           ? (
             <SecretTable key={`${organizationID}/${folder}/path`} folder={folder} keys={[]} header={header} pathFolders={folders} empty={empty}>
               {!empty && <div className="account-table secret-table folder-secrets-table"><table>
-                <thead><tr><th>Folder</th><th>Secrets</th></tr></thead>
-                <tbody>{children.map(({ name, path }) => <tr key={path}><td><Link to={organizationPath(organizationID, `/secrets/${path}`)}><Folder size={14} strokeWidth={1.5} absoluteStrokeWidth aria-hidden />{name}</Link></td><td>{folders.filter((item) => item.folder === path || item.folder.startsWith(`${path}/`)).reduce((count, item) => count + item.keys.length, 0)}</td></tr>)}</tbody>
+                <thead><tr><th>Folder</th><th>Secrets</th><th>Last updated</th></tr></thead>
+                <tbody>{children.map(({ name, path }) => {
+                  const descendants = folders.filter((item) => item.folder === path || item.folder.startsWith(`${path}/`))
+                  const updatedAt = descendants.reduce((latest, item) => Date.parse(item.updatedAt) > Date.parse(latest) ? item.updatedAt : latest, descendants[0].updatedAt)
+                  return <tr key={path}><td><Link to={organizationPath(organizationID, `/secrets/${path}`)}><Folder size={14} strokeWidth={1.5} absoluteStrokeWidth aria-hidden />{name}</Link></td><td>{descendants.reduce((count, item) => count + item.keys.length, 0)}</td><td><time dateTime={updatedAt} title={new Date(updatedAt).toLocaleString()}>{formatRelativeTime(updatedAt)}</time></td></tr>
+                })}</tbody>
               </table></div>}
             </SecretTable>
           )

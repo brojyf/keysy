@@ -35,7 +35,7 @@ export default function FolderSidebar({ currentPath }: { currentPath: string }) 
           <p role="status" className="visually-hidden">Loading folders...</p>
           <FolderTreeSkeleton />
         </>
-      ) : folderQuery.isError ? (
+      ) : folderQuery.isError && !folderQuery.data ? (
         null
       ) : (
         <nav aria-label="Folders" className="folder-tree-scroll">

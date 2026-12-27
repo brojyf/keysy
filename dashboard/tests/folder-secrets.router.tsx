@@ -15,7 +15,7 @@ const originalFetch = globalThis.fetch
 beforeEach(() => {
   browser = new Window({ url: 'https://dashboard.keysy.net' })
   Object.assign(globalThis, { window: browser, document: browser.document, scrollTo: () => {}, IS_REACT_ACT_ENVIRONMENT: true })
-  globalThis.fetch = (async () => Response.json([{ folder: 'production/api', keys: ['DATABASE_URL'] }])) as unknown as typeof fetch
+  globalThis.fetch = (async () => Response.json([{ folder: 'production/api', keys: ['DATABASE_URL'], updatedAt: '2025-01-01T00:00:00Z' }])) as unknown as typeof fetch
   container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
@@ -90,7 +90,7 @@ test('leaving with only a staged delete asks first', async () => {
 test('saving a path navigates without asking to discard', async () => {
   globalThis.fetch = (async (_url: string, init?: RequestInit) => init?.method === 'PATCH'
     ? new Response(null, { status: 204 })
-    : Response.json([{ folder: 'production/api', keys: ['DATABASE_URL'] }])) as unknown as typeof fetch
+    : Response.json([{ folder: 'production/api', keys: ['DATABASE_URL'], updatedAt: '2025-01-01T00:00:00Z' }])) as unknown as typeof fetch
   const router = await renderAt('/orgs/org-1/secrets/production')
   await press('Create secret')
   await type('web/API_KEY')

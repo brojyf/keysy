@@ -4,7 +4,7 @@ import type { Organization } from './organization'
 import { SaveRequestError } from './save-request-error'
 import type { SecretChange } from './secret-drafts'
 
-export type SecretFolder = { folder: string; keys: string[] }
+export type SecretFolder = { folder: string; keys: string[]; updatedAt: string }
 
 export class SecretsForbiddenError extends Error {}
 
@@ -12,8 +12,8 @@ export function parseSecretFolders(value: unknown): SecretFolder[] {
   if (!Array.isArray(value)) throw new Error('Invalid secret folders')
   return value.map((item: unknown) => {
     const entry = (item ?? {}) as Record<string, unknown>
-    if (typeof entry.folder !== 'string' || !entry.folder || !Array.isArray(entry.keys) || !entry.keys.every((key) => typeof key === 'string')) throw new Error('Invalid secret folder')
-    return { folder: entry.folder, keys: entry.keys as string[] }
+    if (typeof entry.folder !== 'string' || !entry.folder || !Array.isArray(entry.keys) || !entry.keys.every((key) => typeof key === 'string') || typeof entry.updatedAt !== 'string' || Number.isNaN(Date.parse(entry.updatedAt))) throw new Error('Invalid secret folder')
+    return { folder: entry.folder, keys: entry.keys as string[], updatedAt: entry.updatedAt }
   })
 }
 
