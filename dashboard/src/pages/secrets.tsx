@@ -18,7 +18,7 @@ export default function SecretsPage() {
     <div className="account"><div className="account-page folder-secrets">
       <header className="account-page-header"><KeyRound size={18} strokeWidth={1.5} absoluteStrokeWidth aria-hidden /><h1>Secrets</h1></header>
       {forbidden
-        ? <div className="secrets-empty"><h2>No visible secrets in your scope</h2></div>
+        ? <div className="secrets-empty"><h2>No visible secrets in your scope</h2><p>Ask the Owner or an Admin for access.</p></div>
         : <LoadFailed things="secrets" query={folderQuery} />}
     </div></div>
   )
