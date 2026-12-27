@@ -19,6 +19,8 @@ const apiFolders = [
   { folder: 'production/shared/resend', keys: ['RESEND_API_KEY'], updatedAt: '2025-01-01T00:00:00Z' },
   { folder: 'staging/api', keys: ['DATABASE_URL'], updatedAt: '2025-01-01T00:00:00Z' },
 ]
+const deepFolders = ['infra/us-east/k8s/api', 'infra/us-east/k8s/auth/github', 'infra/us-east/k8s/auth/google']
+  .map((folder) => ({ folder, keys: ['API_KEY'], updatedAt: '2025-01-01T00:00:00Z' }))
 const originalFetch = globalThis.fetch
 const originalAPIURL = process.env.VITE_API_URL
 let request: ReturnType<typeof mock>
@@ -86,13 +88,13 @@ test('the root page lists top-level folders collapsed, with a current root row',
 
 test('the current folder and its parents start expanded, and the current row is marked', async () => {
   await renderSidebar('production/shared')
+  expect(link('shared/resend').closest('.folder-row')?.classList.contains('folder-row-current')).toBe(true)
   expect(container.querySelector('nav a')?.getAttribute('aria-current')).toBeNull()
   expect(rows()).toEqual([
     ['8px', 'leaf', 'analytics', '/orgs/org-1/secrets/analytics', null],
     ['8px', 'true', 'production', '/orgs/org-1/secrets/production', null],
     ['20px', 'leaf', 'api', '/orgs/org-1/secrets/production/api', null],
-    ['20px', 'true', 'shared', '/orgs/org-1/secrets/production/shared', 'page'],
-    ['32px', 'leaf', 'resend', '/orgs/org-1/secrets/production/shared/resend', null],
+    ['20px', 'leaf', 'shared/resend', '/orgs/org-1/secrets/production/shared/resend', 'location'],
     ['8px', 'false', 'staging', '/orgs/org-1/secrets/staging', null],
   ])
 })
@@ -124,7 +126,7 @@ test('opening another folder expands its parents and keeps other folders as they
   await toggle('production')
   await renderSidebar('production/shared/resend')
   expect(rows().map(([, state, name, , current]) => [state, name, current])).toEqual([
-    ['leaf', 'analytics', null], ['true', 'production', null], ['leaf', 'api', null], ['true', 'shared', null], ['leaf', 'resend', 'page'],
+    ['leaf', 'analytics', null], ['true', 'production', null], ['leaf', 'api', null], ['leaf', 'shared/resend', 'page'],
     ['true', 'staging', null], ['leaf', 'api', null],
   ])
 })
@@ -258,9 +260,57 @@ test('clicking the open folder name again closes and opens it; other clicks do n
 })
 
 test('each nested list draws its guide line under the tip of the parent chevron', async () => {
-  await renderSidebar('production/shared')
+  request.mockImplementation(() => Promise.resolve(Response.json(deepFolders)))
+  await renderSidebar('infra/us-east/k8s')
   const guides = [...container.querySelectorAll<HTMLElement>('.folder-tree')].map((list) => list.style.getPropertyValue('--guide-left'))
   expect(guides).toEqual(['', '15px', '27px'])
+})
+
+test('a merged row links to its deepest folder and opens and closes as one row', async () => {
+  request.mockImplementation(() => Promise.resolve(Response.json(deepFolders)))
+  await renderSidebar('')
+  await toggle('infra')
+  const merged = () => rows().map(([padding, state, name, href, current]) => [padding, state, name, href, current])
+  expect(merged()).toEqual([
+    ['8px', 'true', 'infra', '/orgs/org-1/secrets/infra', null],
+    ['20px', 'false', 'us-east/k8s', '/orgs/org-1/secrets/infra/us-east/k8s', null],
+  ])
+  await toggle('us-east/k8s')
+  expect(rows().map(([padding, , name]) => [padding, name])).toEqual([['8px', 'infra'], ['20px', 'us-east/k8s'], ['32px', 'api'], ['32px', 'auth']])
+  await toggle('us-east/k8s')
+  expect(rows().map(([, , name]) => name)).toEqual(['infra', 'us-east/k8s'])
+})
+
+test('a current folder inside a merged row opens and marks that row, but the row is not the page', async () => {
+  request.mockImplementation(() => Promise.resolve(Response.json(deepFolders)))
+  await renderSidebar('infra/us-east')
+  expect(rows().map(([, state, name, , current]) => [state, name, current])).toEqual([
+    ['true', 'infra', null], ['true', 'us-east/k8s', 'location'], ['leaf', 'api', null], ['false', 'auth', null],
+  ])
+  expect([...container.querySelectorAll('.folder-row-current .folder-name')].map((name) => name.textContent)).toEqual(['us-east/k8s'])
+  expect(container.querySelector('[aria-current="page"]')).toBeNull()
+  await fire(link('us-east/k8s'), 'click')
+  expect(container.querySelector('button[aria-label$=" us-east/k8s"]')!.getAttribute('aria-expanded')).toBe('true')
+})
+
+const pinned = () => [...container.querySelectorAll<HTMLElement>('.folder-pin')].map((pin) => [pin.querySelector('.folder-name')!.textContent, pin.style.top, (pin.nextElementSibling as HTMLElement).style.top])
+
+test('only open folders are pinned, at an offset for their visible depth', async () => {
+  request.mockImplementation(() => Promise.resolve(Response.json(deepFolders)))
+  await renderSidebar('')
+  expect(pinned()).toEqual([])
+  await renderSidebar('infra/us-east/k8s/auth')
+  expect(pinned()).toEqual([['infra', '0px', '26px'], ['us-east/k8s', '28px', '54px'], ['auth', '56px', '82px']])
+  await toggle('us-east/k8s')
+  expect(pinned().map(([name]) => name)).toEqual(['infra', 'auth'])
+})
+
+test('at most five levels are pinned', async () => {
+  const folders = ['a/b/c/d/e/f/g', 'a/x', 'a/b/x', 'a/b/c/x', 'a/b/c/d/x', 'a/b/c/d/e/x', 'a/b/c/d/e/f/x']
+  request.mockImplementation(() => Promise.resolve(Response.json(folders.map((folder) => ({ folder, keys: ['API_KEY'], updatedAt: '2025-01-01T00:00:00Z' })))))
+  await renderSidebar('a/b/c/d/e/f')
+  expect(pinned().map(([name, top]) => [name, top])).toEqual([['a', '0px'], ['b', '28px'], ['c', '56px'], ['d', '84px'], ['e', '112px']])
+  expect(link('g').closest('li')!.style.getPropertyValue('--depth')).toBe('6')
 })
 
 const searchInput = () => container.querySelector<HTMLInputElement>('input[aria-label="Search folders and keys"]')!

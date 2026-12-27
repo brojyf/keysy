@@ -1,5 +1,6 @@
 .folder-tree-scroll {
   --folder-motion: cubic-bezier(0.2, 0, 0.38, 0.9);
+  --folder-guides: repeating-linear-gradient(to right, var(--color-line) 0 1px, transparent 1px 12px);
 }
 
 .folder-tree {
@@ -56,6 +57,50 @@
   pointer-events: none;
 }
 
+.folder-pin {
+  position: sticky;
+  z-index: calc(20 - var(--depth) * 2);
+  background: var(--color-bg);
+  box-shadow: 0 -2px 0 var(--color-bg);
+}
+
+.folder-pin::after {
+  content: '';
+  position: absolute;
+  top: -2px;
+  bottom: 0;
+  left: 14.5px;
+  width: calc(var(--depth) * 12px);
+  background: var(--folder-guides);
+  pointer-events: none;
+}
+
+.folder-pin-edge {
+  display: block;
+  position: sticky;
+  z-index: 1;
+  height: 2px;
+  margin-bottom: -2px;
+  border-bottom: 1px solid var(--color-line);
+  background: var(--color-bg);
+}
+
+.folder-pin-edge + .folder-children {
+  position: relative;
+}
+
+.folder-pin-edge + .folder-children::before {
+  content: '';
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 2px;
+  background: var(--folder-guides) 14.5px 0 / calc((var(--depth) + 1) * 12px) 100% no-repeat, var(--color-bg);
+  pointer-events: none;
+}
+
 .folder-row {
   display: flex;
   align-items: center;
@@ -108,6 +153,11 @@
   text-decoration: none;
 }
 
+.folder-toggle,
+.folder-link {
+  scroll-margin-top: calc(min(var(--depth), 5) * 28px);
+}
+
 .folder-link svg {
   flex: none;
 }
@@ -123,13 +173,13 @@
   text-overflow: ellipsis;
 }
 
-.folder-link[aria-current='page'] .folder-name {
+.folder-row-current .folder-name {
   font: var(--text-label--font-weight) var(--text-label)/var(--text-label--line-height) var(--font-sans);
 }
 
 .folder-tooltip {
   position: fixed;
-  z-index: 10;
+  z-index: 30;
   translate: 0 -50%;
   padding: 5px 8px;
   border-radius: 6px;

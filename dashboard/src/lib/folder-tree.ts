@@ -1,4 +1,4 @@
-export type FolderNode = { name: string; path: string; children: FolderNode[] }
+export type FolderNode = { name: string; head: string; path: string; children: FolderNode[] }
 
 export function buildFolderTree(paths: string[]): FolderNode[] {
   const top: FolderNode[] = []
@@ -10,7 +10,7 @@ export function buildFolderTree(paths: string[]): FolderNode[] {
       current = current ? `${current}/${name}` : name
       let node = byPath.get(current)
       if (!node) {
-        node = { name, path: current, children: [] }
+        node = { name, head: current, path: current, children: [] }
         byPath.set(current, node)
         siblings.push(node)
       }
@@ -19,6 +19,21 @@ export function buildFolderTree(paths: string[]): FolderNode[] {
   }
   sortByName(top)
   return top
+}
+
+export function compactSubfolders(top: FolderNode[]): FolderNode[] {
+  return top.map((node) => ({ ...node, children: node.children.map(compact) }))
+}
+
+function compact(node: FolderNode): FolderNode {
+  let { name, path, children } = node
+  while (children.length === 1) {
+    const [child] = children
+    name = `${name}/${child.name}`
+    path = child.path
+    children = child.children
+  }
+  return { name, head: node.head, path, children: children.map(compact) }
 }
 
 function sortByName(nodes: FolderNode[]) {

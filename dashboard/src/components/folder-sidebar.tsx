@@ -6,7 +6,7 @@ import { useCurrentUser } from './current-user'
 import FolderLink from './folder-link'
 import FolderSearch from './folder-search'
 import ResizableSidebar from './resizable-sidebar'
-import { buildFolderTree, pathAndAncestors, type FolderNode } from '../lib/folder-tree'
+import { buildFolderTree, compactSubfolders, pathAndAncestors, type FolderNode } from '../lib/folder-tree'
 import { organizationPath } from '../lib/organization-route'
 import { secretFolderQueryOptions } from '../lib/secret-queries'
 import './folder-sidebar.css'
@@ -15,7 +15,7 @@ export default function FolderSidebar({ currentPath }: { currentPath: string }) 
   const { user, organization, onSignedOut } = useCurrentUser()
   const organizationID = organization?.id ?? ''
   const folderQuery = useQuery({ ...secretFolderQueryOptions(user.id, organizationID, organization?.role, onSignedOut), enabled: !!organization })
-  const tree = useMemo(() => buildFolderTree((folderQuery.data ?? []).map(({ folder }) => folder)), [folderQuery.data])
+  const tree = useMemo(() => compactSubfolders(buildFolderTree((folderQuery.data ?? []).map(({ folder }) => folder))), [folderQuery.data])
   const [expanded, setExpanded] = useState(() => new Set(pathAndAncestors(currentPath)))
   const [expandedFor, setExpandedFor] = useState(currentPath)
   if (expandedFor !== currentPath) {
@@ -50,28 +50,37 @@ export default function FolderSidebar({ currentPath }: { currentPath: string }) 
   )
 }
 
+const pinnedRowStep = 28
+const pinnedRowHeight = 26
+const maxPinnedLevels = 5
+
 type FolderListProps = { nodes: FolderNode[]; depth: number; organizationID: string; currentPath: string; expanded: Set<string>; onToggle: (path: string) => void }
 
 function FolderList({ nodes, depth, ...props }: FolderListProps) {
   const { organizationID, currentPath, expanded, onToggle } = props
   return (
     <ul className="folder-tree" style={depth ? { '--guide-left': `${3 + depth * 12}px` } as CSSProperties : undefined}>
-      {nodes.map(({ name, path, children }) => {
-        const open = children.length > 0 && expanded.has(path)
+      {nodes.map(({ name, head, path, children }) => {
+        const open = children.length > 0 && expanded.has(head)
         const current = path === currentPath
+        const passedThrough = currentPath.length >= head.length && path.startsWith(`${currentPath}/`)
+        const pinned = open && depth < maxPinnedLevels
         return (
-          <li key={path}>
-            <div className={current ? 'folder-row folder-row-current' : 'folder-row'} style={{ paddingLeft: 8 + depth * 12 }}>
-              {children.length > 0
-                ? (
-                  <button className="folder-toggle" type="button" aria-expanded={open} aria-label={`${open ? 'Collapse' : 'Expand'} ${name}`} onClick={() => onToggle(path)}>
-                    <ChevronRight size={14} strokeWidth={1.5} absoluteStrokeWidth aria-hidden />
-                  </button>
-                )
-                : <span className="folder-toggle" aria-hidden />}
-              <FolderLink to={organizationPath(organizationID, `/secrets/${path}`)} name={name} current={current} hasSubfolders={children.length > 0}
-                onReselect={current && children.length > 0 ? () => onToggle(path) : undefined} />
+          <li key={head} style={{ '--depth': depth } as CSSProperties}>
+            <div className={pinned ? 'folder-pin' : undefined} style={pinned ? { top: depth * pinnedRowStep } : undefined}>
+              <div className={current || passedThrough ? 'folder-row folder-row-current' : 'folder-row'} style={{ paddingLeft: 8 + depth * 12 }}>
+                {children.length > 0
+                  ? (
+                    <button className="folder-toggle" type="button" aria-expanded={open} aria-label={`${open ? 'Collapse' : 'Expand'} ${name}`} onClick={() => onToggle(head)}>
+                      <ChevronRight size={14} strokeWidth={1.5} absoluteStrokeWidth aria-hidden />
+                    </button>
+                  )
+                  : <span className="folder-toggle" aria-hidden />}
+                <FolderLink to={organizationPath(organizationID, `/secrets/${path}`)} name={name} current={current ? 'page' : passedThrough ? 'location' : undefined}
+                  hasSubfolders={children.length > 0} onReselect={current && children.length > 0 ? () => onToggle(head) : undefined} />
+              </div>
             </div>
+            {pinned && <span className="folder-pin-edge" style={{ top: depth * pinnedRowStep + pinnedRowHeight }} aria-hidden />}
             {children.length > 0 && <FolderChildren open={open}><FolderList nodes={children} depth={depth + 1} {...props} /></FolderChildren>}
           </li>
         )

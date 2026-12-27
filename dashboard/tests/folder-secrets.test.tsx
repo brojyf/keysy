@@ -253,6 +253,17 @@ test('a parent folder creates a path draft', async () => {
   expect(container.querySelector('.secret-hint')?.textContent).toBe('Creates folder production/worker')
 })
 
+test('a folder with one subfolder still lists it', async () => {
+  const original = request.getMockImplementation()!
+  request.mockImplementation((url: string) => url.endsWith('/secrets')
+    ? Promise.resolve(Response.json(['api', 'auth'].map((name) => ({ folder: `infra/us-east/k8s/${name}`, keys: ['KEY'], updatedAt: '2025-01-01T00:00:00Z' }))))
+    : original(url))
+  await renderFolder('infra/us-east')
+  expect([...container.querySelectorAll('tbody a')].map((link) => link.getAttribute('href'))).toEqual(['/orgs/org-1/secrets/infra/us-east/k8s'])
+  await renderFolder('infra/us-east/k8s')
+  expect([...container.querySelectorAll('tbody a')].map((link) => link.getAttribute('href'))).toEqual(['/orgs/org-1/secrets/infra/us-east/k8s/api', '/orgs/org-1/secrets/infra/us-east/k8s/auth'])
+})
+
 function serveFolders() {
   let folders = structuredClone(apiFolders)
   const original = request.getMockImplementation()!
