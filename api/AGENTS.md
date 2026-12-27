@@ -47,6 +47,7 @@ which serializes saves per org without blocking member changes (FOR KEY SHARE), 
 then renames, then values. A secret keeps its ID across renames and value changes. Each value gets a new DEK (AES-256-GCM, AAD = `org_id/secret_id`),
 and one `POST /v0/wrap` call to kms wraps all DEKs inside the transaction. `MaxChanges` must not exceed `MaxItems` in `kms/internal/deks`, because one save sends one wrap request. A rename alone does not call kms. Never log values, DEKs, or wrapped DEKs.
 A save that changes secrets updates the folder timestamp in the same transaction.
+A folder stays after its last secret is deleted. It is listed with no keys, and it still counts as a subfolder of its parents.
 A save that changes something writes one `secrets_updated` audit event with the folder and the `added`, `changed`, `renamed`, and `deleted` key names, never values.
 `GET /v0/orgs/{orgId}/secrets/value` returns one plaintext value to owners and admins using the folder and key query parameters.
 One SELECT reads the caller role and secret row without a transaction or locks. One `POST /v0/unwrap` item uses AAD `org_id/secret_id`.

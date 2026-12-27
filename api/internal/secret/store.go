@@ -46,8 +46,8 @@ func (s Store) List(ctx context.Context, callerID, orgID string) ([]Folder, erro
 	if err := s.DB.WithContext(ctx).Raw(`SELECT members.role, folders.path, secrets.key, folders.updated_at
 		FROM public.members AS members
 		JOIN public.profiles AS profiles ON profiles.id = members.user_id AND profiles.deleted_at IS NULL
-		LEFT JOIN (public.folders AS folders JOIN public.secrets AS secrets ON secrets.folder_id = folders.id)
-			ON folders.org_id = members.org_id AND members.role IN ('owner', 'admin')
+		LEFT JOIN public.folders AS folders ON folders.org_id = members.org_id AND members.role IN ('owner', 'admin')
+		LEFT JOIN public.secrets AS secrets ON secrets.folder_id = folders.id
 		WHERE members.org_id = ? AND members.user_id = ?
 		ORDER BY folders.path COLLATE "C", secrets.key COLLATE "C"`, orgID, callerID).Scan(&rows).Error; err != nil {
 		return nil, err
@@ -64,9 +64,11 @@ func (s Store) List(ctx context.Context, callerID, orgID string) ([]Folder, erro
 			continue
 		}
 		if n := len(folders); n == 0 || folders[n-1].Folder != *r.Path {
-			folders = append(folders, Folder{Folder: *r.Path, UpdatedAt: *r.UpdatedAt})
+			folders = append(folders, Folder{Folder: *r.Path, Keys: []string{}, UpdatedAt: *r.UpdatedAt})
 		}
-		folders[len(folders)-1].Keys = append(folders[len(folders)-1].Keys, *r.Key)
+		if r.Key != nil {
+			folders[len(folders)-1].Keys = append(folders[len(folders)-1].Keys, *r.Key)
+		}
 	}
 	return folders, nil
 }
@@ -240,8 +242,7 @@ func (s Store) Save(ctx context.Context, requestID, callerID, orgID string, requ
 
 func checkFolderRule(tx *gorm.DB, orgID, folder string) error {
 	var children []int
-	if err := tx.Raw(`SELECT 1 FROM public.folders AS folders JOIN public.secrets AS secrets ON secrets.folder_id = folders.id
-		WHERE folders.org_id = ? AND starts_with(folders.path, ?) LIMIT 1`, orgID, folder+"/").Scan(&children).Error; err != nil {
+	if err := tx.Raw("SELECT 1 FROM public.folders WHERE org_id = ? AND starts_with(path, ?) LIMIT 1", orgID, folder+"/").Scan(&children).Error; err != nil {
 		return err
 	}
 	if len(children) > 0 {

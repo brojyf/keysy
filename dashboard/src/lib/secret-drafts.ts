@@ -31,14 +31,15 @@ export function toChanges(drafts: SecretDraft[]): SecretChange[] {
 export function applyChanges(folders: SecretFolder[], folder: string, changes: SecretChange[]): SecretFolder[] {
   if (!changes.length) return folders
   const removed = new Set(changes.filter((change) => change.newKey || change.delete).map(({ key }) => key))
-  const current = folders.find((item) => item.folder === folder)?.keys ?? []
+  const existing = folders.find((item) => item.folder === folder)
+  const current = existing?.keys ?? []
   const keys = [...new Set([...current.filter((key) => !removed.has(key)), ...changes.filter((change) => !change.delete).map(({ key, newKey }) => newKey ?? key)])].sort()
-  return [...folders.filter((item) => item.folder !== folder), ...(keys.length ? [{ folder, keys, updatedAt: new Date().toISOString() }] : [])]
+  return [...folders.filter((item) => item.folder !== folder), ...(existing || keys.length ? [{ folder, keys, updatedAt: new Date().toISOString() }] : [])]
 }
 
 export function folderIssue(path: string, folders: SecretFolder[]): string | null {
   if (!folderPattern.test(path) || path.length > maxFolderLength) return 'Use a-z, 0-9, _, and - in folder names, with / between them.'
   if (folders.some(({ folder }) => folder.startsWith(`${path}/`))) return 'This folder has subfolders, so it cannot hold secrets.'
-  const parent = folders.find(({ folder }) => path.startsWith(`${folder}/`))
+  const parent = folders.find(({ folder, keys }) => keys.length && path.startsWith(`${folder}/`))
   return parent ? `${parent.folder} holds secrets, so it cannot have subfolders.` : null
 }

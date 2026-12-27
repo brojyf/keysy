@@ -34,7 +34,7 @@ export default function SecretTable({ folder, keys, header, pathFolders, empty, 
   const saveFailedDialog = useRef<HTMLDialogElement>(null)
   const [deleted, setDeleted] = useState<string[]>([])
   const [reading, setReading] = useState<Reading | null>(null)
-  const [allDrafts, setDrafts] = useState(() => keys.length || pathFolders ? [] : [newDraft()])
+  const [allDrafts, setDrafts] = useState<SecretDraft[]>([])
   const [error, setError] = useState<{ kind: 'network' } | { kind: 'rejected'; message: string } | { kind: 'failed'; requestId: string | null } | null>(null)
   useEffect(() => () => request.current?.abort(), [])
 
@@ -152,7 +152,7 @@ export default function SecretTable({ folder, keys, header, pathFolders, empty, 
                   </tr>
                 )
               })}
-              {!keys.length && !newDrafts.length && <tr><td className="account-table-empty" colSpan={3}>No secrets in this folder</td></tr>}
+              {!keys.length && !newDrafts.length && <tr><td className="account-table-empty" colSpan={3}>No secrets in this folder yet</td></tr>}
             </tbody>
           </table>
         </div>}

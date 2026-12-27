@@ -76,6 +76,7 @@ test('leaving without changes, or to sign in, does not ask', async () => {
   await press('Create secret')
   await go(router, '/orgs/org-1/secrets/staging')
   expect(router.state.location.pathname).toBe('/orgs/org-1/secrets/staging')
+  await press('Create secret')
   await type('NEW_KEY')
   await go(router, '/signin')
   expect(router.state.location.pathname).toBe('/signin')

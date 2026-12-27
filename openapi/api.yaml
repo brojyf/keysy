@@ -958,14 +958,14 @@ paths:
       operationId: listSecrets
       summary: List an org's folders and keys
       description: |
-        Lists every folder that holds at least one secret, with its keys. Values are never returned. Only the Owner and Admins can list.
-        Folders without secrets are left out, and parent folders are not listed on their own: clients build the tree from the paths.
+        Lists every folder with its keys. Values are never returned. Only the Owner and Admins can list.
+        A folder stays after its last secret is deleted, with an empty `keys` array. A parent folder that never held secrets is not listed: clients build the tree from the paths.
         Each folder includes the time of the last save that changed its secrets.
         Folders are sorted by path and keys by name, both by byte order. There is no pagination.
         When other roles get access through services, this list must hold only the folders the caller can read.
       responses:
         '200':
-          description: The org's folders with secrets. An org without secrets returns an empty array.
+          description: The org's folders. An org without folders returns an empty array.
           headers:
             X-Request-ID:
               $ref: '#/components/headers/RequestID'
@@ -990,7 +990,6 @@ paths:
                       pattern: '^[a-z0-9_-]{1,64}(/[a-z0-9_-]{1,64})*$'
                     keys:
                       type: array
-                      minItems: 1
                       items:
                         type: string
                         pattern: '^[A-Z_][A-Z0-9_]{0,63}$'
@@ -1160,7 +1159,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '409':
-          description: SECRET_NOT_FOUND when a renamed key no longer exists; SECRET_KEY_EXISTS when a new key already exists; FOLDER_HAS_SUBFOLDERS when the folder holds folders with secrets; PARENT_HAS_SECRETS when a parent folder holds secrets. Nothing is saved.
+          description: SECRET_NOT_FOUND when a renamed key no longer exists; SECRET_KEY_EXISTS when a new key already exists; FOLDER_HAS_SUBFOLDERS when the folder holds folders, with or without secrets; PARENT_HAS_SECRETS when a parent folder holds secrets. Nothing is saved.
           headers:
             X-Request-ID:
               $ref: '#/components/headers/RequestID'
