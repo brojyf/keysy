@@ -155,12 +155,6 @@
   outline-offset: -2px;
 }
 
-.folder-tree-message {
-  padding: 4px 8px;
-  color: var(--color-muted);
-  font: var(--text-body--font-weight) var(--text-body)/var(--text-body--line-height) var(--font-sans);
-}
-
 .folder-tree-skeleton {
   display: flex;
   flex-direction: column;

@@ -59,8 +59,8 @@ test('the open folder stays closed after its name is clicked, though the router 
   expect(container.querySelector('button')!.getAttribute('aria-expanded')).toBe('false')
 })
 
-async function renderSecrets(path: string) {
-  const organization = { id: 'org-1', name: 'platform', role: 'owner' as const, memberCount: 3 }
+async function renderSecrets(path: string, role: 'owner' | 'developer' = 'owner') {
+  const organization = { id: 'org-1', name: 'platform', role, memberCount: 3 }
   const currentUser = { user: { id: 'user-id' }, organizations: [organization], organization, onSignedOut: () => {} } as never
   const client = new QueryClient()
   const rootRoute = createRootRoute({
@@ -84,9 +84,9 @@ test('an empty folder list at the root shows the empty state', async () => {
   expect(container.querySelector('.secrets-empty')?.textContent).toBe('No secrets yetCreate secret')
   expect(container.querySelector('header button')).toBeNull()
   await act(() => { [...container.querySelectorAll('button')].find((button) => button.textContent === 'Create secret')!.click() })
-  expect(container.querySelector('dialog')?.open).toBe(true)
+  expect(container.querySelector('.secret-draft input')?.getAttribute('placeholder')).toBe('folder/KEY_NAME')
   expect(container.querySelector('.account-sidebar')).toBeNull()
-  expect(container.querySelector('table')).toBeNull()
+  expect(container.querySelector('table')).not.toBeNull()
   expect(requests).toBe(1)
 })
 
@@ -108,11 +108,12 @@ test('a pending folder list at the root keeps the sidebar', async () => {
   expect(requests).toBe(1)
 })
 
-test('a forbidden folder list at the root keeps the sidebar', async () => {
+test('a forbidden folder list at the root hides the sidebar', async () => {
   let requests = 0
   globalThis.fetch = (async () => { requests++; return new Response(null, { status: 403 }) }) as unknown as typeof fetch
   await renderSecrets('')
-  expect(container.querySelector('.account-sidebar')).not.toBeNull()
+  expect(container.querySelector('.account-sidebar')).toBeNull()
+  expect(container.querySelector('h2')?.textContent).toBe("You can't view secrets")
   expect(container.textContent).toContain('Only the Owner and Admins can see secrets.')
   expect(container.textContent).not.toContain('No secrets yet')
   expect(requests).toBe(1)
@@ -145,7 +146,6 @@ test('search navigation keeps the query and uses the shared folder request', asy
   expect(container.querySelector('button[aria-label="Collapse staging"]')).not.toBeNull()
 })
 
-
 test('opening a folder from the tree uses the existing folder page request', async () => {
   let requests = 0
   globalThis.fetch = (async () => { requests++; return Response.json([{ folder: 'production', keys: ['DATABASE_URL'] }]) }) as unknown as typeof fetch
@@ -153,3 +153,20 @@ test('opening a folder from the tree uses the existing folder page request', asy
   await act(async () => { container.querySelector<HTMLAnchorElement>('.folder-link')!.click(); await new Promise((resolve) => setTimeout(resolve, 0)) })
   expect(requests).toBe(2)
 })
+
+for (const path of ['', 'production']) {
+  test(`a load failure at ${path || 'root'} hides the sidebar`, async () => {
+    globalThis.fetch = (async () => new Response(null, { status: 500 })) as unknown as typeof fetch
+    await renderSecrets(path)
+    expect(container.querySelector('.account-sidebar')).toBeNull()
+    expect(container.querySelector('[role="alert"] h2')?.textContent).toBe('Could not load secrets')
+    expect(container.querySelector('[role="alert"] p')?.textContent).toBe('Refresh the page to try again.')
+  })
+  test(`a developer at ${path || 'root'} never sees the sidebar`, async () => {
+    globalThis.fetch = (() => new Promise(() => {})) as unknown as typeof fetch
+    await renderSecrets(path, 'developer')
+    expect(container.querySelector('.account-sidebar')).toBeNull()
+    expect(container.querySelector('h2')?.textContent).toBe("You can't view secrets")
+    expect(container.textContent).toContain('Only the Owner and Admins can see secrets.')
+  })
+}

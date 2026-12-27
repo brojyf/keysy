@@ -137,16 +137,16 @@ test('the tree shows a skeleton while the folders load', async () => {
   expect(container.querySelector('nav')).toBeNull()
 })
 
-test('a Developer sees why the tree is empty', async () => {
+test('a forbidden folder list does not render a tree', async () => {
   request.mockImplementation(() => Promise.resolve(Response.json({ error: { code: 'SECRETS_FORBIDDEN' } }, { status: 403 })))
   await renderSidebar('')
-  expect(container.querySelector('[role="alert"]')?.textContent).toBe('Only the Owner and Admins can see secrets.')
+  expect(container.querySelector('nav')).toBeNull()
 })
 
-test('a failed load asks for a refresh', async () => {
+test('a failed folder list does not render a tree', async () => {
   request.mockImplementation(() => Promise.resolve(new Response(null, { status: 500 })))
   await renderSidebar('')
-  expect(container.querySelector('[role="alert"]')?.textContent).toBe('Could not load folders. Refresh the page to try again.')
+  expect(container.querySelector('nav')).toBeNull()
 })
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
@@ -160,7 +160,7 @@ test('a role change does not show the folders cached for the old role', async ()
   expect(rows()).toEqual([])
   expect(container.querySelector('[role="status"]')?.textContent).toBe('Loading folders...')
   await act(async () => { respond(new Response(null, { status: 403 })); await settle() })
-  expect(container.querySelector('[role="alert"]')?.textContent).toBe('Only the Owner and Admins can see secrets.')
+  expect(container.querySelector('nav')).toBeNull()
 })
 
 test('a request abandoned during the session refresh does not sign out', async () => {
@@ -295,6 +295,8 @@ test('clear and Escape restore the tree and retain expanded folders', async () =
   expect(rows().some(([, state, name]) => state === 'true' && name === 'staging')).toBe(true)
   expect(document.activeElement).toBe(searchInput())
   await search('database')
+  await fire(searchInput(), 'keydown', { key: 'Escape', isComposing: true })
+  expect(searchInput().value).toBe('database')
   await fire(searchInput(), 'keydown', { key: 'Escape' })
   expect(rows().some(([, state, name]) => state === 'true' && name === 'staging')).toBe(true)
   expect(document.activeElement).toBe(searchInput())

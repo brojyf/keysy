@@ -8,7 +8,7 @@ import FolderSearch from './folder-search'
 import ResizableSidebar from './resizable-sidebar'
 import { buildFolderTree, pathAndAncestors, type FolderNode } from '../lib/folder-tree'
 import { organizationPath } from '../lib/organization-route'
-import { secretFolderQueryOptions, SecretsForbiddenError } from '../lib/secret-queries'
+import { secretFolderQueryOptions } from '../lib/secret-queries'
 import './folder-sidebar.css'
 
 export default function FolderSidebar({ currentPath }: { currentPath: string }) {
@@ -37,9 +37,7 @@ export default function FolderSidebar({ currentPath }: { currentPath: string }) 
           <FolderTreeSkeleton />
         </>
       ) : folderQuery.isError ? (
-        <p className="folder-tree-message" role="alert">
-          {folderQuery.error instanceof SecretsForbiddenError ? 'Only the Owner and Admins can see secrets.' : 'Could not load folders. Refresh the page to try again.'}
-        </p>
+        null
       ) : (
         <FolderSearch key={organizationID} folders={folderQuery.data} organizationID={organizationID}>
           <nav aria-label="Folders" className="folder-tree-scroll">

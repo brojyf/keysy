@@ -81,22 +81,18 @@ test('a folder lists its keys and hides every value without reading one', async 
   expect(valueRequests()).toEqual([])
 })
 
-test('a click shows one value, and showing another hides the first', async () => {
+test('opening a second unchanged value closes the first', async () => {
   await renderFolder('production/api')
-  await click('Show DATABASE_URL')
-  expect(shown()).toEqual(['postgres://db'])
-  expect(valueRequests()).toEqual(['https://api.keysy.net/v0/orgs/org-1/secrets/value?folder=production%2Fapi&key=DATABASE_URL'])
-  await click('Show PEM')
-  expect(shown()).toEqual(['line 1\nline 2'])
-  await click('Hide PEM')
-  expect(shown()).toEqual([])
-  await click('Show EMPTY')
-  expect(shown()).toEqual(['Empty'])
+  await click('Edit DATABASE_URL')
+  expect(container.querySelector<HTMLTextAreaElement>('[aria-label="Value of DATABASE_URL"]')?.value).toBe('postgres://db')
+  await click('Edit PEM')
+  expect(container.querySelector('[aria-label="Value of DATABASE_URL"]')).toBeNull()
+  expect(container.querySelector<HTMLTextAreaElement>('[aria-label="Value of PEM"]')?.value).toBe('line 1\nline 2')
 })
 
 test('a value is never cached and is dropped when the folder changes', async () => {
   await renderFolder('production/api')
-  await click('Show DATABASE_URL')
+  await click('Edit DATABASE_URL')
   expect(JSON.stringify(client.getQueryCache().getAll().map(({ state }) => state.data))).not.toContain('postgres://db')
   expect(JSON.stringify({ ...browser.localStorage })).not.toContain('postgres://db')
   await renderFolder('staging')
@@ -105,32 +101,31 @@ test('a value is never cached and is dropped when the folder changes', async () 
   expect(shown()).toEqual([])
 })
 
-test('a value that arrives after it was hidden stays hidden', async () => {
-  let respond!: (response: Response) => void
-  respondToValue(() => new Promise((resolve) => { respond = resolve }))
+test('opening another row aborts the previous read', async () => {
+  const signals: AbortSignal[] = []
+  const original = request.getMockImplementation()!
+  request.mockImplementation((url: string, init?: RequestInit) => url.includes('/secrets/value') ? new Promise<Response>(() => { signals.push(init!.signal as AbortSignal) }) : original(url, init))
   await renderFolder('production/api')
-  await click('Show DATABASE_URL')
-  expect(button('Show DATABASE_URL')!.getAttribute('aria-busy')).toBe('true')
-  await click('Show DATABASE_URL')
-  await act(async () => { respond(Response.json({ value: 'late' })); await settle() })
-  expect(shown()).toEqual([])
+  await click('Edit DATABASE_URL')
+  await click('Edit PEM')
+  expect(signals[0].aborted).toBe(true)
 })
 
 test('a failed read shows an error, and the next click tries again', async () => {
   respondToValue(() => Promise.resolve(new Response(null, { status: 503 })))
   await renderFolder('production/api')
-  await click('Show DATABASE_URL')
+  await click('Edit DATABASE_URL')
   expect(container.querySelector('[role="alert"]')?.textContent).toBe('Could not show the value. Try again.')
   respondToValue(() => Promise.resolve(Response.json({ value: 'back' })))
-  await click('Show DATABASE_URL')
-  expect(shown()).toEqual(['back'])
+  await click('Edit DATABASE_URL')
+  expect(container.querySelector<HTMLTextAreaElement>('[aria-label="Value of DATABASE_URL"]')?.value).toBe('back')
   expect(container.querySelector('[role="alert"]')).toBeNull()
 })
 
 test('a missing secret reloads the folder list', async () => {
   respondToValue(() => Promise.resolve(new Response(null, { status: 404 })))
   await renderFolder('production/api')
-  await click('Show DATABASE_URL')
+  await click('Edit DATABASE_URL')
   expect(request.mock.calls.filter(([url]) => (url as string).endsWith('/secrets'))).toHaveLength(2)
 })
 
@@ -140,7 +135,7 @@ test('an ended session signs out', async () => {
   request.mockImplementation((url: string) => url.endsWith('/v0/auth/refresh') ? Promise.resolve(new Response(null, { status: 401 })) : original(url))
   const onSignedOut = mock(() => {})
   await renderFolder('production/api', onSignedOut)
-  await click('Show DATABASE_URL')
+  await click('Edit DATABASE_URL')
   expect(onSignedOut).toHaveBeenCalledTimes(1)
 })
 
@@ -149,7 +144,7 @@ test('copy writes the shown value to the clipboard and reports a failure', async
   Object.defineProperty(browser.navigator, 'clipboard', { value: { writeText }, configurable: true })
   await renderFolder('production/api')
   expect(button('Copy PEM')).not.toBeNull()
-  await click('Show PEM')
+  await click('Edit PEM')
   writeText.mockImplementationOnce(() => Promise.reject(new Error('blocked')))
   await click('Copy PEM')
   await click('Copy failed. Try again.')
@@ -168,13 +163,7 @@ const press = (text: string) => act(async () => { textButton(text)!.click(); awa
 const submit = () => act(async () => { container.querySelector('.secret-form')!.dispatchEvent(new browser.Event('submit', { bubbles: true, cancelable: true }) as never); await settle() })
 const saves = () => request.mock.calls.filter(([, init]) => init?.method === 'PATCH').map(([, init]) => JSON.parse(init.body))
 
-function choose(item: string, key: string) {
-  const menu = document.getElementById(`secret-menu-${key}`)!
-  menu.hidePopover = () => {}
-  return act(async () => { [...menu.querySelectorAll('button')].find(({ textContent }) => textContent === item)!.click(); await settle() })
-}
-
-const edit = (key: string) => choose('Edit', key)
+const edit = (key: string) => click(`Edit ${key}`)
 
 function respondToSave(respond: () => Promise<Response>) {
   const original = request.getMockImplementation()!
@@ -206,8 +195,8 @@ test('editing reads the value, and saves only what changed', async () => {
   await renderFolder('production/api')
   await edit('DATABASE_URL')
   expect(container.querySelector<HTMLTextAreaElement>('textarea')!.value).toBe('postgres://db')
-  await edit('PEM')
   await input('Key of DATABASE_URL', 'DB_URL')
+  await edit('PEM')
   await input('Value of PEM', 'line 3')
   expect(container.querySelector('.account-save-count')?.textContent).toBe('2 unsaved changes')
   await submit()
@@ -255,26 +244,13 @@ test('a rejected or failed save keeps the draft', async () => {
   expect(draft()).toBeUndefined()
 })
 
-test('a new folder starts with a blank row, and a parent folder asks for a folder', async () => {
-  await renderFolder('production/new')
-  expect(container.querySelector('.secret-draft input')?.getAttribute('placeholder')).toBe('KEY_NAME')
+test('a parent folder creates a path draft', async () => {
   await renderFolder('production')
-  expect([...container.querySelectorAll('tbody a')].map((link) => [link.textContent, link.getAttribute('href')])).toEqual([['api/', '/orgs/org-1/secrets/production/api']])
-  const visited: string[] = []
-  setRouterMock(() => '/', ({ to }) => { visited.push(to) })
   await press('Create secret')
-  await renderFolder('production')
-  const field = container.querySelector<HTMLInputElement>('dialog input')!
-  expect(field.value).toBe('production/')
-  Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value')!.set!.call(field, 'production/worker')
-  await act(() => { field.dispatchEvent(new browser.Event('input', { bubbles: true }) as never) })
-  await act(() => { container.querySelector('dialog form')!.dispatchEvent(new browser.Event('submit', { bubbles: true, cancelable: true }) as never) })
-  expect(visited).toEqual(['/orgs/org-1/secrets/production/worker'])
+  expect(container.querySelector('.secret-draft input')?.getAttribute('placeholder')).toBe('folder/KEY_NAME')
+  await input('Key of new secret', 'worker/KEY')
+  expect(container.querySelector('.secret-hint')?.textContent).toBe('Creates folder production/worker')
 })
-
-const deleteDialog = () => [...container.querySelectorAll('dialog')].find((item) => item.querySelector('h2')?.textContent?.startsWith('Delete '))!
-const confirmDelete = () => act(async () => { [...deleteDialog().querySelectorAll('button')].at(-1)!.click(); await settle() })
-const keys = () => [...container.querySelectorAll('.secret-key')].map((cell) => cell.textContent)
 
 function serveFolders() {
   let folders = structuredClone(apiFolders)
@@ -289,57 +265,36 @@ function serveFolders() {
   })
 }
 
-test('deleting asks first, removes one secret, and keeps the other drafts', async () => {
+test('delete and undo stage changes, and save combines them with drafts', async () => {
   serveFolders()
   await renderFolder('production/api')
+  await click('Delete PEM')
+  expect(button('Undo delete PEM')).not.toBeNull()
+  expect(container.querySelector('.account-save-count')?.textContent).toBe('1 unsaved change')
+  await click('Undo delete PEM')
+  expect(button('Delete PEM')).not.toBeNull()
+  await click('Delete PEM')
   await press('Create secret')
   await input('Key of new secret', 'NEW_KEY')
-  await click('Show PEM')
-  await choose('Delete', 'PEM')
-  expect(deleteDialog().open).toBe(true)
-  expect(deleteDialog().querySelector('h2')?.textContent).toBe('Delete PEM?')
-  expect(shown()).toEqual([])
-  await act(async () => { deleteDialog().querySelector('button')!.click(); await settle() })
-  expect(deleteDialog().open).toBe(false)
-  expect(saves()).toEqual([])
-  await choose('Delete', 'PEM')
-  await confirmDelete()
-  expect(saves()).toEqual([{ folder: 'production/api', changes: [{ key: 'PEM', delete: true }] }])
-  expect(deleteDialog().open).toBe(false)
-  expect(keys()).toEqual(['DATABASE_URL', 'EMPTY'])
-  expect(container.querySelector<HTMLInputElement>('.secret-draft input')?.value).toBe('NEW_KEY')
+  await submit()
+  expect(saves()).toEqual([{ folder: 'production/api', changes: [{ key: 'NEW_KEY', value: '' }, { key: 'PEM', delete: true }] }])
 })
 
-test('deleting the last secret leaves an empty folder page', async () => {
-  serveFolders()
-  await renderFolder('staging')
-  await choose('Delete', 'DATABASE_URL')
-  await confirmDelete()
-  expect(container.querySelector('.account-table-empty')?.textContent).toBe('No secrets in this folder')
-})
-
-test('a failed delete keeps the secret and can be tried again', async () => {
+test('discard and failed saves retain the correct delete state', async () => {
   respondToSave(() => Promise.reject(new Error('offline')))
   await renderFolder('production/api')
-  await choose('Delete', 'PEM')
-  await confirmDelete()
-  expect(deleteDialog().open).toBe(true)
-  expect(deleteDialog().querySelector('[role="alert"]')?.textContent).toBe('Could not delete PEM. Try again.')
-  expect(keys()).toContain('PEM')
-  respondToSave(() => Promise.resolve(Response.json({ error: { code: 'SECRETS_FORBIDDEN' } }, { status: 403 })))
-  await confirmDelete()
-  expect(deleteDialog().querySelector('[role="alert"]')?.textContent).toBe('Only the Owner and Admins can change secrets.')
-  serveFolders()
-  await confirmDelete()
-  expect(deleteDialog().open).toBe(false)
-  expect(keys()).not.toContain('PEM')
+  await click('Delete PEM')
+  await submit()
+  expect(button('Undo delete PEM')).not.toBeNull()
+  await press('Discard')
+  expect(button('Delete PEM')).not.toBeNull()
 })
 
 test('root lists direct folders in name order', async () => {
   await renderFolder('')
   expect(container.querySelector('h1')?.textContent).toBe('Secrets')
   expect(container.querySelector('header .account-page-slash')).toBeNull()
-  expect([...container.querySelectorAll('tbody a')].map((link) => [link.textContent, link.getAttribute('href')])).toEqual([['production/', '/orgs/org-1/secrets/production'], ['staging/', '/orgs/org-1/secrets/staging']])
+  expect([...container.querySelectorAll('tbody a')].map((link) => [link.textContent, link.getAttribute('href')])).toEqual([['production', '/orgs/org-1/secrets/production'], ['staging', '/orgs/org-1/secrets/staging']])
 })
 
 test('secret keys have provider and fallback icons', async () => {
@@ -358,11 +313,11 @@ test('copy reads a hidden value without showing it or hiding another value', asy
   Object.defineProperty(browser.navigator, 'clipboard', { configurable: true, value: { write: (items: Item[]) => { called = true; return items[0].values['text/plain'].then(async (blob) => { copied = await blob.text() }) } } })
   try {
     await renderFolder('production/api')
-    await click('Show PEM')
+    await click('Edit PEM')
     await act(() => { button('Copy DATABASE_URL')!.click(); expect(called).toBe(true) })
     await act(settle)
     expect(copied).toBe('postgres://db')
-    expect(shown()).toEqual(['line 1\nline 2'])
+    expect(container.querySelector<HTMLTextAreaElement>('[aria-label="Value of PEM"]')?.value).toBe('line 1\nline 2')
     expect(container.textContent).not.toContain('postgres://db')
     expect(JSON.stringify(client.getQueryCache().getAll().map(({ state }) => state.data))).not.toContain('postgres://db')
   } finally { Object.assign(globalThis, { ClipboardItem: originalItem }) }
@@ -413,15 +368,82 @@ test('a pending copy ignores repeat clicks, does not abort a show read, and abor
     : original(url, init))
   try {
     await renderFolder('production/api')
-    await click('Show PEM')
+    await click('Edit PEM')
     await click('Copy DATABASE_URL')
     await click('Copy DATABASE_URL')
     expect(write).toHaveBeenCalledTimes(1)
     expect(signals[0].aborted).toBe(false)
     await act(async () => { respond[0](Response.json({ value: 'visible' })); await settle() })
-    expect(shown()).toEqual(['visible'])
+    expect(container.querySelector<HTMLTextAreaElement>('[aria-label="Value of PEM"]')?.value).toBe('visible')
     await act(() => root.render(null))
     expect(signals[1].aborted).toBe(true)
     await act(async () => { respond[1](Response.json({ value: 'late' })); await settle() })
   } finally { Object.assign(globalThis, { ClipboardItem: originalItem }) }
+})
+
+test('clicking a masked value opens it for editing', async () => {
+  await renderFolder('production/api')
+  await click('Edit DATABASE_URL')
+  expect(container.querySelector<HTMLTextAreaElement>('[aria-label="Value of DATABASE_URL"]')?.value).toBe('postgres://db')
+})
+
+test('an unchanged edit closes on leaving the row and Escape closes an edit', async () => {
+  await renderFolder('production/api')
+  await click('Edit PEM')
+  const field = container.querySelector<HTMLTextAreaElement>('[aria-label="Value of PEM"]')!
+  await act(async () => { button('Edit EMPTY')!.focus(); await settle() })
+  expect(container.contains(field)).toBe(false)
+  await click('Edit PEM')
+  const edited = container.querySelector<HTMLTextAreaElement>('[aria-label="Value of PEM"]')!
+  await act(() => { edited.dispatchEvent(new browser.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }) as never) })
+  expect(container.contains(edited)).toBe(false)
+})
+
+test('a path draft reports errors and counts nested folders', async () => {
+  await renderFolder('')
+  expect([...container.querySelectorAll('.folder-secrets-table tbody tr')].map((row) => row.textContent)).toEqual(['production3', 'staging1'])
+  await press('Create secret')
+  await input('Key of new secret', 'KEY')
+  expect(container.querySelector('.secret-error')?.textContent).toBe('Enter a folder and a key, such as production/API_KEY.')
+  await input('Key of KEY', 'production/api/DATABASE_URL')
+  expect(container.querySelector('.secret-error')?.textContent).toBe('This key already exists.')
+  await input('Key of production/api/DATABASE_URL', 'Bad/KEY')
+  expect(container.querySelector('.secret-error')?.textContent).toContain('Use a-z')
+})
+
+
+test('saving a path sends one folder patch and navigates', async () => {
+  const visited: string[] = []
+  setRouterMock(() => '/', ({ to }) => { visited.push(to) })
+  respondToSave(() => Promise.resolve(new Response(null, { status: 204 })))
+  await renderFolder('')
+  await press('Create secret')
+  await input('Key of new secret', 'web/cdn/API_KEY')
+  await input('Value of web/cdn/API_KEY', 'secret')
+  await submit()
+  expect(saves()).toEqual([{ folder: 'web/cdn', changes: [{ key: 'API_KEY', value: 'secret' }] }])
+  expect(visited).toEqual(['/orgs/org-1/secrets/web/cdn'])
+})
+
+test('window blur keeps an unchanged open row while focus stays inside it', async () => {
+  await renderFolder('production/api')
+  await click('Edit PEM')
+  const field = container.querySelector<HTMLTextAreaElement>('[aria-label="Value of PEM"]')!
+  await act(async () => { field.focus(); window.dispatchEvent(new browser.Event('blur') as never); await settle() })
+  expect(container.contains(field)).toBe(true)
+})
+
+test('a deleted key remains unavailable to a new draft', async () => {
+  await renderFolder('production/api')
+  await click('Delete PEM')
+  await press('Create secret')
+  await input('Key of new secret', 'PEM')
+  expect(container.querySelector('.secret-draft .secret-error')?.textContent).toBe('This key already exists.')
+})
+
+test('a key in a secret folder cannot contain a slash', async () => {
+  await renderFolder('production/api')
+  await press('Create secret')
+  await input('Key of new secret', 'web/KEY')
+  expect(container.querySelector('.secret-draft .secret-error')?.textContent).toContain('Use up to 64 characters')
 })
