@@ -131,7 +131,7 @@ test('an empty folder list at a folder URL keeps the sidebar', async () => {
 
 test('search navigation keeps the query and uses the shared folder request', async () => {
   let requests = 0
-  globalThis.fetch = (async () => { requests++; return Response.json([{ folder: 'production/api', keys: ['DATABASE_URL'] }, { folder: 'staging/api', keys: ['DATABASE_URL'] }]) }) as unknown as typeof fetch
+  globalThis.fetch = (async () => { requests++; return Response.json([{ folder: 'production/api', keys: ['DATABASE_URL'], updatedAt: '2025-01-01T00:00:00Z' }, { folder: 'staging/api', keys: ['DATABASE_URL'], updatedAt: '2025-01-01T00:00:00Z' }]) }) as unknown as typeof fetch
   await renderSecrets('')
   const input = container.querySelector<HTMLInputElement>('input[aria-label="Search folders and keys"]')!
   await act(() => { input.value = 'database'; input.dispatchEvent(new browser.Event('input', { bubbles: true }) as never) })
@@ -149,7 +149,7 @@ test('search navigation keeps the query and uses the shared folder request', asy
 
 test('opening a folder from the tree uses the existing folder page request', async () => {
   let requests = 0
-  globalThis.fetch = (async () => { requests++; return Response.json([{ folder: 'production', keys: ['DATABASE_URL'] }]) }) as unknown as typeof fetch
+  globalThis.fetch = (async () => { requests++; return Response.json([{ folder: 'production', keys: ['DATABASE_URL'], updatedAt: '2025-01-01T00:00:00Z' }]) }) as unknown as typeof fetch
   await renderSecrets('')
   await act(async () => { container.querySelector<HTMLAnchorElement>('.folder-link')!.click(); await new Promise((resolve) => setTimeout(resolve, 0)) })
   expect(requests).toBe(2)

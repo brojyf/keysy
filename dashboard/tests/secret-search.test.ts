@@ -3,8 +3,8 @@ import { test } from 'node:test'
 import { searchSecrets } from '../src/lib/secret-search.ts'
 
 const folders = [
-  { folder: 'production/api', keys: ['DATABASE_URL', 'API_KEY'] },
-  { folder: 'staging/api', keys: ['DATABASE_URL'] },
+  { folder: 'production/api', keys: ['DATABASE_URL', 'API_KEY'], updatedAt: '2025-01-01T00:00:00Z' },
+  { folder: 'staging/api', keys: ['DATABASE_URL'], updatedAt: '2025-01-01T00:00:00Z' },
 ]
 
 test('matches folder names, parent-only paths, and full paths only when a slash is present', () => {
