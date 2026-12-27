@@ -514,6 +514,12 @@
   outline-offset: -2px;
 }
 
+.account-menu-item:disabled {
+  background: none;
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
 #account-menu {
   padding: 4px;
   border: 0;

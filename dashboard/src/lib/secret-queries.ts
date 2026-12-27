@@ -66,3 +66,14 @@ export async function saveSecrets(organizationID: string, folder: string, change
   if (message) return { message }
   throw new RequestError(response)
 }
+
+export async function moveSecrets(organizationID: string, keys: string[], folder: string, toFolder: string): Promise<'moved' | 'signed-out' | { message: string }> {
+  const response = await apiFetch(`/v0/orgs/${encodeURIComponent(organizationID)}/secrets/move`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ keys, folder, toFolder }),
+  })
+  if (response.status === 204) return 'moved'
+  if (response.status === 401) return 'signed-out'
+  const body = await response.json().catch(() => null) as { error?: { message?: string } } | null
+  if (response.status < 500 && body?.error?.message) return { message: body.error.message }
+  throw new RequestError(response)
+}

@@ -36,6 +36,10 @@ export function applyChanges(folders: SecretFolder[], folder: string, changes: S
   return [...folders.filter((item) => item.folder !== folder), ...(keys.length ? [{ folder, keys, updatedAt: new Date().toISOString() }] : [])]
 }
 
+export function applyMove(folders: SecretFolder[], keys: string[], from: string, to: string): SecretFolder[] {
+  return applyChanges(applyChanges(folders, from, keys.map((key) => ({ key, delete: true }))), to, keys.map((key) => ({ key, value: '' })))
+}
+
 export function folderIssue(path: string, folders: SecretFolder[]): string | null {
   if (!folderPattern.test(path) || path.length > maxFolderLength) return 'Use a-z, 0-9, _, and - in folder names, with / between them.'
   if (folders.some(({ folder }) => folder.startsWith(`${path}/`))) return 'This folder has subfolders, so it cannot hold secrets.'

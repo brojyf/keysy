@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { buildFolderTree, compactSubfolders, pathAndAncestors, type FolderNode } from '../src/lib/folder-tree.ts'
+import { buildFolderTree, compactSubfolders, pathAndAncestors, type FolderNode, completePath, moveTargets } from '../src/lib/folder-tree.ts'
 
 const outline = (nodes: FolderNode[]): unknown[] => nodes.map(({ name, path, children }) => children.length ? [name, path, outline(children)] : [name, path])
 const heads = (nodes: FolderNode[]): string[] => nodes.flatMap(({ head, children }) => [head, ...heads(children)])
@@ -55,4 +55,42 @@ test('an org without secrets has no folders', () => {
 test('the current path expands itself and every ancestor', () => {
   assert.deepEqual(pathAndAncestors('production/shared/resend'), ['production', 'production/shared', 'production/shared/resend'])
   assert.deepEqual(pathAndAncestors(''), [])
+})
+
+const secretFolders = ['ci/github', 'infra/us-east/k8s/api', 'production/api', 'production/web', 'production/worker', 'shared/openai', 'staging/api']
+const targetPaths = (query: string) => moveTargets(secretFolders, 'production/api', query).map(({ path }) => path)
+
+test('an empty move search lists the root folders', () => {
+  assert.deepEqual(targetPaths(''), ['ci', 'infra', 'production', 'shared', 'staging'])
+})
+
+test('a path that ends with a slash lists the direct children', () => {
+  assert.deepEqual(targetPaths('production/'), ['production/api', 'production/web', 'production/worker'])
+  assert.deepEqual(targetPaths('infra/'), ['infra/us-east'])
+})
+
+test('text without a slash matches folder names anywhere', () => {
+  assert.deepEqual(targetPaths(' Worker '), ['production/worker'])
+  assert.deepEqual(targetPaths('k8'), ['infra/us-east/k8s'])
+  assert.deepEqual(targetPaths('prod'), ['production', 'production/api', 'production/web', 'production/worker'])
+  assert.deepEqual(targetPaths('nothing'), [])
+})
+
+test('text with a slash matches paths', () => {
+  assert.deepEqual(targetPaths('ion/w'), ['production/web', 'production/worker'])
+})
+
+test('only folders that hold secrets can be chosen, and the current one is marked', () => {
+  assert.deepEqual(moveTargets(secretFolders, 'production/api', 'production/'), [
+    { path: 'production/api', hasSubfolders: false, current: true },
+    { path: 'production/web', hasSubfolders: false, current: false },
+    { path: 'production/worker', hasSubfolders: false, current: false },
+  ])
+  assert.equal(moveTargets(secretFolders, 'production/api', '')[0].hasSubfolders, true)
+})
+
+test('a complete valid path selects that folder, but not the current one', () => {
+  assert.equal(completePath(secretFolders, 'production/api', 'Production/Web/'), 'production/web')
+  assert.equal(completePath(secretFolders, 'production/api', 'production'), '')
+  assert.equal(completePath(secretFolders, 'production/api', 'production/api'), '')
 })

@@ -46,3 +46,26 @@ export function pathAndAncestors(path: string): string[] {
   const segments = path.split('/')
   return segments.map((_, i) => segments.slice(0, i + 1).join('/'))
 }
+
+export type MoveTarget = { path: string; hasSubfolders: boolean; current: boolean }
+
+const withoutTrailingSlash = (query: string) => query.trim().toLowerCase().replace(/\/$/, '')
+
+export function completePath(folders: string[], current: string, query: string): string {
+  const path = withoutTrailingSlash(query)
+  return path !== current && folders.includes(path) ? path : ''
+}
+
+export function moveTargets(folders: string[], current: string, query: string): MoveTarget[] {
+  const paths = [...new Set(folders.flatMap(pathAndAncestors))].sort()
+  const text = query.trim().toLowerCase()
+  const full = withoutTrailingSlash(query)
+  const matches = (path: string) => {
+    if (!text) return !path.includes('/')
+    if (folders.includes(full)) return path.includes(full)
+    if (text.endsWith('/')) return path.startsWith(text) && !path.slice(text.length).includes('/')
+    if (text.includes('/')) return path.includes(text)
+    return path.slice(path.lastIndexOf('/') + 1).includes(text) || path.split('/')[0].includes(text)
+  }
+  return paths.filter(matches).map((path) => ({ path, hasSubfolders: !folders.includes(path), current: path === current }))
+}

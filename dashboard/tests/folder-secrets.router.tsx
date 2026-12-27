@@ -48,6 +48,12 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 20))
 const go = (router: Awaited<ReturnType<typeof renderAt>>, to: string) => act(async () => { void router.navigate({ to }); await settle() })
 const press = (text: string) => act(async () => { [...container.querySelectorAll('button')].find((item) => item.textContent === text)!.click(); await settle() })
 
+function pressDelete(key: string) {
+  const menu = container.querySelector<HTMLDivElement>(`#secret-menu-${key}`)!
+  menu.hidePopover = () => {}
+  ;[...menu.querySelectorAll('button')].find((item) => item.textContent === 'Delete')!.click()
+}
+
 async function type(value: string) {
   const field = container.querySelector<HTMLInputElement>('.secret-draft input')!
   Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value')!.set!.call(field, value)
@@ -83,7 +89,7 @@ test('leaving without changes, or to sign in, does not ask', async () => {
 
 test('leaving with only a staged delete asks first', async () => {
   const router = await renderAt('/orgs/org-1/secrets/production/api')
-  await act(() => { container.querySelector<HTMLButtonElement>('[aria-label="Delete DATABASE_URL"]')!.click() })
+  await act(() => { pressDelete('DATABASE_URL') })
   await go(router, '/orgs/org-1/secrets/staging')
   expect(router.state.location.pathname).toBe('/orgs/org-1/secrets/production/api')
   expect(dialog()?.open).toBe(true)
