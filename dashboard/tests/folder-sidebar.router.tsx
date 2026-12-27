@@ -126,3 +126,30 @@ test('an empty folder list at a folder URL keeps the sidebar', async () => {
   expect(container.textContent).not.toContain('No secrets yet')
   expect(requests).toBe(1)
 })
+
+test('search navigation keeps the query and uses the shared folder request', async () => {
+  let requests = 0
+  globalThis.fetch = (async () => { requests++; return Response.json([{ folder: 'production/api', keys: ['DATABASE_URL'] }, { folder: 'staging/api', keys: ['DATABASE_URL'] }]) }) as unknown as typeof fetch
+  await renderSecrets('')
+  const input = container.querySelector<HTMLInputElement>('input[aria-label="Search folders and keys"]')!
+  await act(() => { input.value = 'database'; input.dispatchEvent(new browser.Event('input', { bubbles: true }) as never) })
+  expect(requests).toBe(1)
+  await act(async () => { input.dispatchEvent(new browser.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }) as never); await Promise.resolve() })
+  await act(async () => { input.dispatchEvent(new browser.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }) as never); await new Promise((resolve) => setTimeout(resolve, 0)) })
+  expect(container.querySelector<HTMLInputElement>('input[aria-label="Search folders and keys"]')?.value).toBe('database')
+  expect(container.querySelector('input')?.getAttribute('aria-activedescendant')).toBe(container.querySelectorAll('[role="option"]')[1].id)
+  expect(container.querySelector('.account-page')?.textContent).toContain('DATABASE_URL')
+  expect(container.querySelector('.account-page')?.textContent).toContain('staging')
+  expect(requests).toBe(2)
+  await act(() => { container.querySelector<HTMLButtonElement>('button[aria-label="Clear search"]')!.click() })
+  expect(container.querySelector('button[aria-label="Collapse staging"]')).not.toBeNull()
+})
+
+
+test('opening a folder from the tree uses the existing folder page request', async () => {
+  let requests = 0
+  globalThis.fetch = (async () => { requests++; return Response.json([{ folder: 'production', keys: ['DATABASE_URL'] }]) }) as unknown as typeof fetch
+  await renderSecrets('')
+  await act(async () => { container.querySelector<HTMLAnchorElement>('.folder-link')!.click(); await new Promise((resolve) => setTimeout(resolve, 0)) })
+  expect(requests).toBe(2)
+})

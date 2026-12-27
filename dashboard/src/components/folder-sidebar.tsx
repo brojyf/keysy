@@ -4,6 +4,7 @@ import { ChevronRight } from 'lucide-react'
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { useCurrentUser } from './current-user'
 import FolderLink from './folder-link'
+import FolderSearch from './folder-search'
 import ResizableSidebar from './resizable-sidebar'
 import { buildFolderTree, pathAndAncestors, type FolderNode } from '../lib/folder-tree'
 import { organizationPath } from '../lib/organization-route'
@@ -40,10 +41,12 @@ export default function FolderSidebar({ currentPath }: { currentPath: string }) 
           {folderQuery.error instanceof SecretsForbiddenError ? 'Only the Owner and Admins can see secrets.' : 'Could not load folders. Refresh the page to try again.'}
         </p>
       ) : (
-        <nav aria-label="Folders" className="folder-tree-scroll">
-          <Link className={currentPath ? 'all-folders' : 'all-folders folder-row-current'} to={organizationPath(organizationID, '/secrets')} activeOptions={{ exact: true }} aria-current={currentPath ? undefined : 'page'}>All folders</Link>
-          <FolderList nodes={tree} depth={0} organizationID={organizationID} currentPath={currentPath} expanded={expanded} onToggle={toggle} />
-        </nav>
+        <FolderSearch key={organizationID} folders={folderQuery.data} organizationID={organizationID}>
+          <nav aria-label="Folders" className="folder-tree-scroll">
+            <Link className={currentPath ? 'all-folders' : 'all-folders folder-row-current'} to={organizationPath(organizationID, '/secrets')} activeOptions={{ exact: true }} aria-current={currentPath ? undefined : 'page'}>All folders</Link>
+            <FolderList nodes={tree} depth={0} organizationID={organizationID} currentPath={currentPath} expanded={expanded} onToggle={toggle} />
+          </nav>
+        </FolderSearch>
       )}
     </ResizableSidebar>
   )
