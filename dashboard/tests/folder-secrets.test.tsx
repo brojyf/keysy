@@ -646,3 +646,20 @@ test('secret rows hide their icon when the browser turns icons off', async () =>
   expect(container.querySelector('.secret-key')).not.toBeNull()
   expect(container.querySelector('.secret-key-icon')).toBeNull()
 })
+
+const keyDown = (label: string, init: { key: string; shiftKey?: boolean; isComposing?: boolean }) => act(async () => {
+  container.querySelector(`[aria-label="${label}"]`)!.dispatchEvent(new browser.KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }) as never)
+  await settle()
+})
+
+test('Enter saves from a field, but Shift+Enter and text composition do not', async () => {
+  respondToSave(() => Promise.resolve(new Response(null, { status: 204 })))
+  await renderFolder('production/api')
+  await edit('PEM')
+  await input('Value of PEM', 'line 3')
+  await keyDown('Value of PEM', { key: 'Enter', shiftKey: true })
+  await keyDown('Value of PEM', { key: 'Enter', isComposing: true })
+  expect(saves()).toEqual([])
+  await keyDown('Value of PEM', { key: 'Enter' })
+  expect(saves()).toEqual([{ folder: 'production/api', changes: [{ key: 'PEM', value: 'line 3' }] }])
+})

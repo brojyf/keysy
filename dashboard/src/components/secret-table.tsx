@@ -180,7 +180,11 @@ export default function SecretTable({ folder, keys, details, header, pathFolders
   return (
     <>
       {header(empty && !drafts.length ? null : create)}
-      <form ref={formRef} className="secret-form" onSubmit={(event) => void save(event)}>
+      <form ref={formRef} className="secret-form" onSubmit={(event) => void save(event)} onKeyDown={(event) => {
+        if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing || !(event.target as Element).matches('.secret-input')) return
+        event.preventDefault()
+        event.currentTarget.requestSubmit()
+      }}>
         {error?.kind === 'rejected' && <p className="secret-error" role="alert">{error.message}</p>}
         {(!pathFolders || drafts.length > 0) && <div className="account-table secret-table">
           <table>
