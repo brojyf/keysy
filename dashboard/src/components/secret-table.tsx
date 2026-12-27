@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useBlocker } from '@tanstack/react-router'
-import { Check, Copy, X } from 'lucide-react'
+import { Check, Copy, KeyRound, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type Ref } from 'react'
 import Button from './button'
 import { useCurrentUser } from './current-user'
@@ -11,6 +11,7 @@ import MoreMenu from './more-menu'
 import SaveBar from './save-bar'
 import SaveFailedDialog from './save-failed-dialog'
 import { openDialog } from '../lib/dialog-controls'
+import { providerIcon } from '../lib/provider-icons'
 import { SaveRequestError } from '../lib/save-request-error'
 import { applyChanges, draftIssue, isChanged, toChanges, type SecretDraft } from '../lib/secret-drafts'
 import { readSecretValue, saveSecrets, secretFolderQueryOptions, type SecretFolder } from '../lib/secret-queries'
@@ -132,10 +133,13 @@ export default function SecretTable({ folder, keys, header }: { folder: string; 
                 const draft = drafts.find(({ original }) => original?.key === key)
                 if (draft) return row(draft)
                 const menu = `secret-menu-${key}`
+                const icon = providerIcon(key)
                 return (
                   <tr key={key}>
-                    <td className="secret-key">{key}</td>
-                    <td><SecretValue name={key} reading={reading?.key === key ? reading : null} onToggle={() => toggle(key)} /></td>
+                    <td className="secret-key">{icon
+                      ? <svg className="secret-key-icon" width={16} height={16} viewBox={icon.viewBox} fill={icon.color} aria-hidden><path d={icon.path} /></svg>
+                      : <KeyRound className="secret-key-icon secret-key-icon-fallback" size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden />}{key}</td>
+                    <td><SecretValue name={key} folder={folder} reading={reading?.key === key ? reading : null} onToggle={() => toggle(key)} /></td>
                     <td className="account-table-actions">
                       <MoreMenu id={menu} label={`More actions for ${key}`}>
                         <button className="account-menu-item" type="button" disabled={saving} onClick={() => edit(key, menu)}>Edit</button>
@@ -199,7 +203,7 @@ function UnsavedChangesDialog({ unsaved }: { unsaved: boolean }) {
   )
 }
 
-function SecretValue({ name, reading, onToggle }: { name: string; reading: Reading | null; onToggle: () => void }) {
+function SecretValue({ name, folder, reading, onToggle }: { name: string; folder: string; reading: Reading | null; onToggle: () => void }) {
   const id = useId()
   const shown = reading?.status === 'shown'
   return (
@@ -210,22 +214,60 @@ function SecretValue({ name, reading, onToggle }: { name: string; reading: Readi
           ? <code id={id}>{reading.value || <span className="secret-value-empty">Empty</span>}</code>
           : <span aria-hidden>••••••••••••</span>}
       </button>
-      {shown && <CopyValue name={name} value={reading.value} />}
+      <CopyValue name={name} folder={folder} value={shown ? reading.value : undefined} />
       {reading?.status === 'failed' && <span className="secret-value-error" role="alert">Could not show the value. Try again.</span>}
     </div>
   )
 }
 
-function CopyValue({ name, value }: { name: string; value: string }) {
+function CopyValue({ name, folder, value }: { name: string; folder: string; value: string | undefined }) {
+  const { user, organization, onSignedOut } = useCurrentUser()
+  const queryClient = useQueryClient()
+  const { queryKey } = secretFolderQueryOptions(user.id, organization!.id, organization!.role, onSignedOut)
   const [status, setStatus] = useState<'idle' | 'copied' | 'failed'>('idle')
+  const pending = useRef(false)
+  const request = useRef<AbortController>(null)
+  const timer = useRef<ReturnType<typeof setTimeout>>(null)
+  useEffect(() => () => { request.current?.abort(); if (timer.current) clearTimeout(timer.current) }, [])
   const label = status === 'copied' ? `${name} copied` : status === 'failed' ? 'Copy failed. Try again.' : `Copy ${name}`
+
+  async function readBlob(signal: AbortSignal) {
+    const result = await readSecretValue(organization!.id, folder, name, signal)
+    if (result === 'signed-out' && !signal.aborted) onSignedOut()
+    if (result === 'unavailable') void queryClient.invalidateQueries({ queryKey })
+    if (typeof result !== 'object') throw new Error('Secret value unavailable')
+    return new Blob([result.value], { type: 'text/plain' })
+  }
+
+  function copy() {
+    if (pending.current) return
+    pending.current = true
+    if (timer.current) clearTimeout(timer.current)
+    setStatus('idle')
+    const controller = request.current = new AbortController()
+    try {
+      const write = value !== undefined
+        ? window.navigator.clipboard.writeText(value)
+        : window.navigator.clipboard.write([new ClipboardItem({ 'text/plain': readBlob(controller.signal) })])
+      void write.then(() => {
+        if (controller.signal.aborted) return
+        setStatus('copied')
+        timer.current = setTimeout(() => setStatus('idle'), 2000)
+      }, () => { if (!controller.signal.aborted) setStatus('failed') }).finally(() => { pending.current = false })
+    } catch {
+      controller.abort()
+      pending.current = false
+      setStatus('failed')
+    }
+  }
+
   return (
     <>
-      <IconButton shape="square" aria-label={label} title={label}
-        onClick={() => void window.navigator.clipboard.writeText(value).then(() => setStatus('copied'), () => setStatus('failed'))}>
+      <IconButton shape="square" aria-label={label} title={label} onClick={copy}>
         {status === 'copied' ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}
       </IconButton>
       <span className="visually-hidden" role="status">{status === 'idle' ? '' : label}</span>
+      {status === 'failed' && <span className="secret-value-error" role="alert">Could not copy the value. Try again.</span>}
     </>
   )
 }

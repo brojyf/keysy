@@ -148,13 +148,13 @@ test('copy writes the shown value to the clipboard and reports a failure', async
   const writeText = mock<(text: string) => Promise<void>>(() => Promise.resolve())
   Object.defineProperty(browser.navigator, 'clipboard', { value: { writeText }, configurable: true })
   await renderFolder('production/api')
-  expect(button('Copy PEM')).toBeNull()
+  expect(button('Copy PEM')).not.toBeNull()
   await click('Show PEM')
   writeText.mockImplementationOnce(() => Promise.reject(new Error('blocked')))
   await click('Copy PEM')
   await click('Copy failed. Try again.')
   expect(writeText).toHaveBeenLastCalledWith('line 1\nline 2')
-  expect(container.querySelector('[role="status"]')?.textContent).toBe('PEM copied')
+  expect(button('PEM copied')).toBeTruthy()
 })
 
 function input(label: string, value: string) {
@@ -259,8 +259,7 @@ test('a new folder starts with a blank row, and a parent folder asks for a folde
   await renderFolder('production/new')
   expect(container.querySelector('.secret-draft input')?.getAttribute('placeholder')).toBe('KEY_NAME')
   await renderFolder('production')
-  expect(container.querySelector('table')).toBeNull()
-  expect(container.querySelector('.folder-secrets-message')?.textContent).toBe('Open a folder to see its secrets.')
+  expect([...container.querySelectorAll('tbody a')].map((link) => [link.textContent, link.getAttribute('href')])).toEqual([['api/', '/orgs/org-1/secrets/production/api']])
   const visited: string[] = []
   setRouterMock(() => '/', ({ to }) => { visited.push(to) })
   await press('Create secret')
@@ -334,4 +333,95 @@ test('a failed delete keeps the secret and can be tried again', async () => {
   await confirmDelete()
   expect(deleteDialog().open).toBe(false)
   expect(keys()).not.toContain('PEM')
+})
+
+test('root lists direct folders in name order', async () => {
+  await renderFolder('')
+  expect(container.querySelector('h1')?.textContent).toBe('Secrets')
+  expect(container.querySelector('header .account-page-slash')).toBeNull()
+  expect([...container.querySelectorAll('tbody a')].map((link) => [link.textContent, link.getAttribute('href')])).toEqual([['production/', '/orgs/org-1/secrets/production'], ['staging/', '/orgs/org-1/secrets/staging']])
+})
+
+test('secret keys have provider and fallback icons', async () => {
+  await renderFolder('production/api')
+  const cells = [...container.querySelectorAll('.secret-key')]
+  expect(cells[0].querySelector('svg')?.getAttribute('fill')).toBe('#4169E1')
+  expect(cells[1].querySelector('svg.lucide-key-round')).not.toBeNull()
+})
+
+test('copy reads a hidden value without showing it or hiding another value', async () => {
+  let copied = ''
+  let called = false
+  const originalItem = globalThis.ClipboardItem
+  class Item { constructor(public values: Record<string, Promise<Blob>>) {} }
+  Object.assign(globalThis, { ClipboardItem: Item })
+  Object.defineProperty(browser.navigator, 'clipboard', { configurable: true, value: { write: (items: Item[]) => { called = true; return items[0].values['text/plain'].then(async (blob) => { copied = await blob.text() }) } } })
+  try {
+    await renderFolder('production/api')
+    await click('Show PEM')
+    await act(() => { button('Copy DATABASE_URL')!.click(); expect(called).toBe(true) })
+    await act(settle)
+    expect(copied).toBe('postgres://db')
+    expect(shown()).toEqual(['line 1\nline 2'])
+    expect(container.textContent).not.toContain('postgres://db')
+    expect(JSON.stringify(client.getQueryCache().getAll().map(({ state }) => state.data))).not.toContain('postgres://db')
+  } finally { Object.assign(globalThis, { ClipboardItem: originalItem }) }
+})
+
+test('copy failure shows an error and unavailable reloads the folders', async () => {
+  const originalItem = globalThis.ClipboardItem
+  class Item { constructor(public values: Record<string, Promise<Blob>>) {} }
+  Object.assign(globalThis, { ClipboardItem: Item })
+  Object.defineProperty(browser.navigator, 'clipboard', { configurable: true, value: { write: (items: Item[]) => items[0].values['text/plain'].then(() => {}) } })
+  try {
+    respondToValue(() => Promise.resolve(new Response(null, { status: 404 })))
+    await renderFolder('production/api')
+    await click('Copy PEM')
+    expect(button('Copy failed. Try again.')).toBeTruthy()
+    expect(container.querySelector('.secret-value-error')?.textContent).toBe('Could not copy the value. Try again.')
+    expect(request.mock.calls.filter(([url]) => (url as string).endsWith('/secrets'))).toHaveLength(2)
+  } finally { Object.assign(globalThis, { ClipboardItem: originalItem }) }
+})
+
+test('a signed-out copy calls onSignedOut', async () => {
+  const originalItem = globalThis.ClipboardItem
+  class Item { constructor(public values: Record<string, Promise<Blob>>) {} }
+  Object.assign(globalThis, { ClipboardItem: Item })
+  Object.defineProperty(browser.navigator, 'clipboard', { configurable: true, value: { write: (items: Item[]) => items[0].values['text/plain'].then(() => {}) } })
+  try {
+    respondToValue(() => Promise.resolve(new Response(null, { status: 401 })))
+    const original = request.getMockImplementation()!
+    request.mockImplementation((url: string) => url.endsWith('/v0/auth/refresh') ? Promise.resolve(new Response(null, { status: 401 })) : original(url))
+    const onSignedOut = mock(() => {})
+    await renderFolder('production/api', onSignedOut)
+    await click('Copy PEM')
+    expect(onSignedOut).toHaveBeenCalledTimes(1)
+  } finally { Object.assign(globalThis, { ClipboardItem: originalItem }) }
+})
+
+test('a pending copy ignores repeat clicks, does not abort a show read, and aborts on unmount', async () => {
+  const originalItem = globalThis.ClipboardItem
+  class Item { constructor(public values: Record<string, Promise<Blob>>) {} }
+  Object.assign(globalThis, { ClipboardItem: Item })
+  const write = mock((items: Item[]) => items[0].values['text/plain'].then(() => {}))
+  Object.defineProperty(browser.navigator, 'clipboard', { configurable: true, value: { write } })
+  const signals: AbortSignal[] = []
+  const respond: ((response: Response) => void)[] = []
+  const original = request.getMockImplementation()!
+  request.mockImplementation((url: string, init?: RequestInit) => url.includes('/secrets/value')
+    ? new Promise<Response>((resolve) => { signals.push(init!.signal as AbortSignal); respond.push(resolve) })
+    : original(url, init))
+  try {
+    await renderFolder('production/api')
+    await click('Show PEM')
+    await click('Copy DATABASE_URL')
+    await click('Copy DATABASE_URL')
+    expect(write).toHaveBeenCalledTimes(1)
+    expect(signals[0].aborted).toBe(false)
+    await act(async () => { respond[0](Response.json({ value: 'visible' })); await settle() })
+    expect(shown()).toEqual(['visible'])
+    await act(() => root.render(null))
+    expect(signals[1].aborted).toBe(true)
+    await act(async () => { respond[1](Response.json({ value: 'late' })); await settle() })
+  } finally { Object.assign(globalThis, { ClipboardItem: originalItem }) }
 })

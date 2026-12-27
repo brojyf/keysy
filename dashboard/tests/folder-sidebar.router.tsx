@@ -47,14 +47,14 @@ async function renderAt(currentPath: string) {
 
 test('only the open folder is marked current when a parent folder link matches by prefix', async () => {
   await renderAt('production/api')
-  expect([...container.querySelectorAll('a')].map((link) => link.textContent)).toEqual(['production', 'api'])
+  expect([...container.querySelectorAll('a')].map((link) => link.textContent)).toEqual(['All folders', 'production', 'api'])
   expect([...container.querySelectorAll('[aria-current="page"]')].map((item) => item.textContent)).toEqual(['api'])
 })
 
 test('the open folder stays closed after its name is clicked, though the router navigates again', async () => {
   globalThis.fetch = (async () => Response.json([{ folder: 'production/api', keys: ['DATABASE_URL'] }])) as unknown as typeof fetch
   await renderAt('production')
-  const link = container.querySelector('a')!
+  const link = container.querySelector<HTMLAnchorElement>('.folder-link')!
   await act(async () => { link.click(); await new Promise((resolve) => setTimeout(resolve, 0)) })
   expect(container.querySelector('button')!.getAttribute('aria-expanded')).toBe('false')
 })
@@ -81,8 +81,10 @@ test('an empty folder list at the root shows the empty state', async () => {
   await renderSecrets('')
   expect(container.querySelector('h1')?.textContent).toBe('Secrets')
   expect(container.querySelector('h2')?.textContent).toBe('No secrets yet')
-  expect(container.querySelector('p')?.textContent).toBe('Every secret lives in a folder, such as production/API_KEY.')
-  expect(container.querySelector('code')?.textContent).toBe('production/API_KEY')
+  expect(container.querySelector('.secrets-empty')?.textContent).toBe('No secrets yetCreate secret')
+  expect(container.querySelector('header button')).toBeNull()
+  await act(() => { [...container.querySelectorAll('button')].find((button) => button.textContent === 'Create secret')!.click() })
+  expect(container.querySelector('dialog')?.open).toBe(true)
   expect(container.querySelector('.account-sidebar')).toBeNull()
   expect(container.querySelector('table')).toBeNull()
   expect(requests).toBe(1)

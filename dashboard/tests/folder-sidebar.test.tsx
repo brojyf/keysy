@@ -71,9 +71,12 @@ function toggle(name: string) {
   return act(() => { button.click() })
 }
 
-test('the root page lists top-level folders collapsed, with no root row', async () => {
+test('the root page lists top-level folders collapsed, with a current root row', async () => {
   await renderSidebar('')
   expect(container.querySelector('.account-sidebar-title')?.textContent).toBe('Secrets')
+  expect(container.querySelector('nav a')?.textContent).toBe('All folders')
+  expect(container.querySelector('nav a')?.getAttribute('aria-current')).toBe('page')
+  expect(container.querySelector('nav a')?.getAttribute('href')).toBe('/orgs/org-1/secrets')
   expect(rows()).toEqual([
     ['8px', 'leaf', 'analytics', '/orgs/org-1/secrets/analytics', null],
     ['8px', 'false', 'production', '/orgs/org-1/secrets/production', null],
@@ -83,6 +86,7 @@ test('the root page lists top-level folders collapsed, with no root row', async 
 
 test('the current folder and its parents start expanded, and the current row is marked', async () => {
   await renderSidebar('production/shared')
+  expect(container.querySelector('nav a')?.getAttribute('aria-current')).toBeNull()
   expect(rows()).toEqual([
     ['8px', 'leaf', 'analytics', '/orgs/org-1/secrets/analytics', null],
     ['8px', 'true', 'production', '/orgs/org-1/secrets/production', null],

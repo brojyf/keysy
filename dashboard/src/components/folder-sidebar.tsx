@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { Link } from '@tanstack/react-router'
 import { ChevronRight } from 'lucide-react'
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { useCurrentUser } from './current-user'
@@ -40,6 +41,7 @@ export default function FolderSidebar({ currentPath }: { currentPath: string }) 
         </p>
       ) : (
         <nav aria-label="Folders" className="folder-tree-scroll">
+          <Link className={currentPath ? 'all-folders' : 'all-folders folder-row-current'} to={organizationPath(organizationID, '/secrets')} activeOptions={{ exact: true }} aria-current={currentPath ? undefined : 'page'}>All folders</Link>
           <FolderList nodes={tree} depth={0} organizationID={organizationID} currentPath={currentPath} expanded={expanded} onToggle={toggle} />
         </nav>
       )}
