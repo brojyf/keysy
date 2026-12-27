@@ -960,6 +960,7 @@ paths:
       description: |
         Lists every folder that holds at least one secret, with its keys. Values are never returned. Only the Owner and Admins can list.
         Folders without secrets are left out, and parent folders are not listed on their own: clients build the tree from the paths.
+        Each folder includes the time of the last save that changed its secrets.
         Folders are sorted by path and keys by name, both by byte order. There is no pagination.
         When other roles get access through services, this list must hold only the folders the caller can read.
       responses:
@@ -981,7 +982,7 @@ paths:
                 items:
                   type: object
                   additionalProperties: false
-                  required: [folder, keys]
+                  required: [folder, keys, updatedAt]
                   properties:
                     folder:
                       type: string
@@ -993,11 +994,16 @@ paths:
                       items:
                         type: string
                         pattern: '^[A-Z_][A-Z0-9_]{0,63}$'
+                    updatedAt:
+                      type: string
+                      format: date-time
               example:
                 - folder: production/api
                   keys: [DATABASE_URL, STRIPE_SECRET_KEY]
+                  updatedAt: "2026-12-27T06:00:00Z"
                 - folder: production/shared/resend
                   keys: [RESEND_API_KEY]
+                  updatedAt: "2026-12-27T07:00:00Z"
         '400':
           $ref: '#/components/responses/InvalidRequest'
         '401':
