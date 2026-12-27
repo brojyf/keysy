@@ -16,18 +16,18 @@
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.148",
-    "@vercel/connect": ">=3.0.1",
-    "ai": "^7.1.17",
-    "eve": "^1.15.0",
+    "@vercel/connect": ">=3.0.7",
+    "ai": "^7.1.18",
+    "eve": "^1.24.0",
     "zod": "4.6.7"
   },
   "overrides": {
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@types/bun": "1.4.5",
+    "@types/bun": "1.5.0",
     "@types/node": "24.x",
-    "typescript": "7.0.2"
+    "typescript": "7.1.2"
   },
   "engines": {
     "node": "24.x"
