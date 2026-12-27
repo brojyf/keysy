@@ -81,24 +81,9 @@ type row struct {
 
 func (s Store) Save(ctx context.Context, requestID, callerID, orgID string, request SaveRequest) error {
 	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		var orgs []int
-		if err := tx.Raw("SELECT 1 FROM public.orgs WHERE id = ? FOR NO KEY UPDATE", orgID).Scan(&orgs).Error; err != nil {
+		email, err := lockManager(tx, orgID, callerID)
+		if err != nil {
 			return err
-		}
-		if len(orgs) == 0 {
-			return ErrOrgNotFound
-		}
-		var callers []struct{ Role, Email string }
-		if err := tx.Raw(`SELECT members.role, profiles.email FROM public.members AS members
-			JOIN public.profiles AS profiles ON profiles.id = members.user_id AND profiles.deleted_at IS NULL
-			WHERE members.org_id = ? AND members.user_id = ? FOR KEY SHARE OF members`, orgID, callerID).Scan(&callers).Error; err != nil {
-			return err
-		}
-		if len(callers) == 0 {
-			return ErrOrgNotFound
-		}
-		if callers[0].Role != "owner" && callers[0].Role != "admin" {
-			return ErrForbidden
 		}
 
 		var folderIDs []string
@@ -234,8 +219,31 @@ func (s Store) Save(ctx context.Context, requestID, callerID, orgID string, requ
 		if err := tx.Exec("UPDATE public.folders SET updated_at = now() WHERE id = ?", folderIDs[0]).Error; err != nil {
 			return err
 		}
-		return recordAuditEvent(tx, orgID, callers[0].Email, request.Folder, event)
+		return recordAuditEvent(tx, orgID, email, request.Folder, event)
 	})
+}
+
+func lockManager(tx *gorm.DB, orgID, callerID string) (string, error) {
+	var orgs []int
+	if err := tx.Raw("SELECT 1 FROM public.orgs WHERE id = ? FOR NO KEY UPDATE", orgID).Scan(&orgs).Error; err != nil {
+		return "", err
+	}
+	if len(orgs) == 0 {
+		return "", ErrOrgNotFound
+	}
+	var callers []struct{ Role, Email string }
+	if err := tx.Raw(`SELECT members.role, profiles.email FROM public.members AS members
+		JOIN public.profiles AS profiles ON profiles.id = members.user_id AND profiles.deleted_at IS NULL
+		WHERE members.org_id = ? AND members.user_id = ? FOR KEY SHARE OF members`, orgID, callerID).Scan(&callers).Error; err != nil {
+		return "", err
+	}
+	if len(callers) == 0 {
+		return "", ErrOrgNotFound
+	}
+	if callers[0].Role != "owner" && callers[0].Role != "admin" {
+		return "", ErrForbidden
+	}
+	return callers[0].Email, nil
 }
 
 func checkFolderRule(tx *gorm.DB, orgID, folder string) error {

@@ -102,12 +102,13 @@ func TestAccessAndFilters(t *testing.T) {
 
 func TestDetailsMapping(t *testing.T) {
 	raw := map[string]json.RawMessage{"role": json.RawMessage(`"developer"`), "member_email": json.RawMessage(`"member"`), "invited_by_email": json.RawMessage(`"inviter"`), "account_deleted": json.RawMessage(`false`), "secret": json.RawMessage(`"hidden"`),
-		"added": json.RawMessage(`["A"]`), "changed": json.RawMessage(`["B"]`), "renamed": json.RawMessage(`[{"from":"C","to":"D"}]`), "deleted": json.RawMessage(`["E"]`), "folder": json.RawMessage(`"app"`)}
+		"added": json.RawMessage(`["A"]`), "changed": json.RawMessage(`["B"]`), "renamed": json.RawMessage(`[{"from":"C","to":"D"}]`), "deleted": json.RawMessage(`["E"]`), "folder": json.RawMessage(`"app"`),
+		"keys": json.RawMessage(`["F"]`), "to": json.RawMessage(`"worker"`)}
 	for _, tc := range []struct {
 		action string
 		want   string
 	}{{"member_joined", `{"role":"developer"}`}, {"member_left", `{"accountDeleted":false,"role":"developer"}`}, {"member_removed", `{"role":"developer"}`}, {"member_role_changed", `{"role":"developer"}`}, {"owner_transferred", `{}`},
-		{"secrets_updated", `{"added":["A"],"changed":["B"],"deleted":["E"],"renamed":[{"from":"C","to":"D"}]}`}, {"unknown", `{}`}} {
+		{"secrets_updated", `{"added":["A"],"changed":["B"],"deleted":["E"],"renamed":[{"from":"C","to":"D"}]}`}, {"secret_moved", `{"keys":["F"],"to":"worker"}`}, {"unknown", `{}`}} {
 		b, _ := json.Marshal(mapDetails(tc.action, raw))
 		if string(b) != tc.want {
 			t.Errorf("%s: %s", tc.action, b)
