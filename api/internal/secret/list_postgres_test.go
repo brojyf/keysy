@@ -41,10 +41,18 @@ func TestStoreListPostgres(t *testing.T) {
 		}
 	}
 
+	updatedAt := time.Date(2020, 1, 2, 3, 4, 5, 0, time.UTC)
+	if err := db.Exec("UPDATE public.folders SET updated_at = ? WHERE org_id = ?", updatedAt, orgID).Error; err != nil {
+		t.Fatal(err)
+	}
+
 	t.Run("owner and admin list non-empty folders of their org in order", func(t *testing.T) {
-		want := []Folder{{Folder: "a-b", Keys: []string{"TOKEN"}}, {Folder: "a_b", Keys: []string{"TOKEN"}}, {Folder: "app", Keys: []string{"TOKEN"}}, {Folder: "production/api", Keys: []string{"AB", "A_A", "A_KEY", "Z_KEY"}}}
+		want := []Folder{{Folder: "a-b", Keys: []string{"TOKEN"}, UpdatedAt: updatedAt}, {Folder: "a_b", Keys: []string{"TOKEN"}, UpdatedAt: updatedAt}, {Folder: "app", Keys: []string{"TOKEN"}, UpdatedAt: updatedAt}, {Folder: "production/api", Keys: []string{"AB", "A_A", "A_KEY", "Z_KEY"}, UpdatedAt: updatedAt}}
 		for _, caller := range []string{ownerID, adminID} {
 			got, err := store.List(ctx, caller, orgID)
+			for i := range got {
+				got[i].UpdatedAt = got[i].UpdatedAt.UTC()
+			}
 			if err != nil || !reflect.DeepEqual(got, want) {
 				t.Fatalf("caller %s: folders = %#v, err = %v", caller, got, err)
 			}

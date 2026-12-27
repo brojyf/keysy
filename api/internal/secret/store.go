@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"time"
 
 	"github.com/brojyf/keysy/api/internal/kms"
 	"github.com/google/uuid"
@@ -31,16 +32,18 @@ var (
 )
 
 type Folder struct {
-	Folder string   `json:"folder"`
-	Keys   []string `json:"keys"`
+	Folder    string    `json:"folder"`
+	Keys      []string  `json:"keys"`
+	UpdatedAt time.Time `json:"updatedAt"`
 }
 
 func (s Store) List(ctx context.Context, callerID, orgID string) ([]Folder, error) {
 	var rows []struct {
 		Role      string
 		Path, Key *string
+		UpdatedAt *time.Time
 	}
-	if err := s.DB.WithContext(ctx).Raw(`SELECT members.role, folders.path, secrets.key
+	if err := s.DB.WithContext(ctx).Raw(`SELECT members.role, folders.path, secrets.key, folders.updated_at
 		FROM public.members AS members
 		JOIN public.profiles AS profiles ON profiles.id = members.user_id AND profiles.deleted_at IS NULL
 		LEFT JOIN (public.folders AS folders JOIN public.secrets AS secrets ON secrets.folder_id = folders.id)
@@ -61,7 +64,7 @@ func (s Store) List(ctx context.Context, callerID, orgID string) ([]Folder, erro
 			continue
 		}
 		if n := len(folders); n == 0 || folders[n-1].Folder != *r.Path {
-			folders = append(folders, Folder{Folder: *r.Path})
+			folders = append(folders, Folder{Folder: *r.Path, UpdatedAt: *r.UpdatedAt})
 		}
 		folders[len(folders)-1].Keys = append(folders[len(folders)-1].Keys, *r.Key)
 	}
@@ -225,6 +228,12 @@ func (s Store) Save(ctx context.Context, requestID, callerID, orgID string, requ
 			}
 		}
 		event.Deleted = deletes
+		if len(event.Added)+len(event.Changed)+len(event.Renamed)+len(event.Deleted) == 0 {
+			return nil
+		}
+		if err := tx.Exec("UPDATE public.folders SET updated_at = now() WHERE id = ?", folderIDs[0]).Error; err != nil {
+			return err
+		}
 		return recordAuditEvent(tx, orgID, callers[0].Email, request.Folder, event)
 	})
 }
