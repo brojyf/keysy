@@ -36,6 +36,10 @@ begin
     ('70000000-0000-0000-0000-000000000001', repeat('a', 64)),
     ('70000000-0000-0000-0000-000000000001', repeat(repeat('b', 63) || '/', 7) || repeat('b', 64));
 
+  assert (select updated_at = now() from public.folders
+    where id = '71000000-0000-0000-0000-000000000001'),
+    'A new folder must record when it was updated';
+
   begin
     insert into public.folders (org_id, path)
     values ('70000000-0000-0000-0000-000000000001', 'production/api');
