@@ -116,6 +116,7 @@ test('a forbidden folder list at the root hides the sidebar', async () => {
   await renderSecrets('')
   expect(container.querySelector('.account-sidebar')).toBeNull()
   expect(container.querySelector('h2')?.textContent).toBe('No visible secrets in your scope')
+  expect(container.textContent).toContain('Ask the Owner or an Admin for access.')
   expect(container.textContent).not.toContain('No secrets yet')
   expect(requests).toBe(1)
 })
@@ -167,6 +168,7 @@ for (const path of ['', 'production']) {
     await renderSecrets(path, 'developer')
     expect(container.querySelector('.account-sidebar')).toBeNull()
     expect(container.querySelector('h2')?.textContent).toBe('No visible secrets in your scope')
+    expect(container.textContent).toContain('Ask the Owner or an Admin for access.')
   })
 }
 
@@ -184,6 +186,7 @@ for (const status of [500, 403]) test(`a ${status} refetch handles an open draft
     expect(container.querySelector('nav[aria-label="Folders"]')).not.toBeNull()
   } else {
     expect(container.querySelector('h2')?.textContent).toBe('No visible secrets in your scope')
+    expect(container.textContent).toContain('Ask the Owner or an Admin for access.')
     expect(container.querySelector('.account-sidebar')).toBeNull()
   }
 })
