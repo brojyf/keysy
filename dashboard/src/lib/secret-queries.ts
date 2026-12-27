@@ -1,6 +1,8 @@
 import { queryOptions } from '@tanstack/react-query'
 import { apiFetch } from './api-client'
 import type { Organization } from './organization'
+import { SaveRequestError } from './save-request-error'
+import type { SecretChange } from './secret-drafts'
 
 export type SecretFolder = { folder: string; keys: string[] }
 
@@ -42,4 +44,25 @@ export async function readSecretValue(organizationID: string, folder: string, ke
   const body = await response.json() as { value?: unknown } | null
   if (typeof body?.value !== 'string') throw new Error('Invalid secret value')
   return { value: body.value }
+}
+
+const rejectedMessages: Record<string, string> = {
+  SECRETS_FORBIDDEN: 'Only the Owner and Admins can change secrets.',
+  SECRET_NOT_FOUND: 'A key that you renamed no longer exists.',
+  SECRET_KEY_EXISTS: 'One of these keys already exists.',
+  FOLDER_HAS_SUBFOLDERS: 'This folder has subfolders, so it cannot hold secrets.',
+  PARENT_HAS_SECRETS: 'A parent folder holds secrets, so it cannot have subfolders.',
+}
+
+export async function saveSecrets(organizationID: string, folder: string, changes: SecretChange[]): Promise<'saved' | 'signed-out' | { message: string }> {
+  const response = await apiFetch(`/v0/orgs/${encodeURIComponent(organizationID)}/secrets`, {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ folder, changes }),
+  })
+  if (response.status === 204) return 'saved'
+  if (response.status === 401) return 'signed-out'
+  if (response.status === 413) return { message: 'These changes are too large to save together. Save fewer at a time.' }
+  const body = await response.json().catch(() => null) as { error?: { code?: string } } | null
+  const message = rejectedMessages[body?.error?.code ?? '']
+  if (message) return { message }
+  throw new SaveRequestError(response)
 }
