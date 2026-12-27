@@ -192,12 +192,9 @@ export default function SecretTable({ folder, keys, details, header, pathFolders
                 const isDeleted = marked.includes(key)
                 const name = draft?.key ?? key
                 const issue = draft ? draftIssue(draft, drafts, keys) : null
-                const icon = providerIcon(name)
                 return (
                   <tr key={key} className={isDeleted ? "secret-deleted" : undefined}>
-                    <td className="secret-key">{icon
-                      ? <svg className="secret-key-icon" width={16} height={16} viewBox={icon.viewBox} fill={icon.color} aria-hidden><path d={icon.path} /></svg>
-                      : <KeyRound className="secret-key-icon secret-key-icon-fallback" size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden />}
+                    <td className="secret-key"><KeyIcon name={name} />
                       <KeyCell original={key} name={name} issue={issue} editing={editingKey === key} disabled={saving || isDeleted} onEdit={() => setEditingKey(key)} onChange={(next) => rename(key, next)} onClose={(restore) => closeRename(key, restore)} /></td>
                     <td><SecretValue name={key} folder={folder} reading={reading?.key === key ? reading : null} deleted={isDeleted} disabled={saving} onEdit={() => edit(key)} /></td>
                     <td className="secret-note">{noteCell(key)}</td>
@@ -230,10 +227,11 @@ function DraftRow({ draft, issue, hint, pathMode, disabled, keyRef, onChange, on
   const name = original?.key ?? (key || 'new secret')
   return (
     <tr className="secret-draft" onBlur={(event) => { const row = event.currentTarget; queueMicrotask(() => { if (original && !isChanged(draft) && !row.contains(document.activeElement)) onRemove() }) }} onKeyDown={(event) => { if (event.key === 'Escape' && original) { event.preventDefault(); onRemove() } }} onMouseDown={(event) => { if ((event.target as HTMLElement).closest('button')) event.preventDefault() }}>
-      <td>
-        <input ref={keyRef} className="secret-input" aria-label={`Key of ${name}`} placeholder={pathMode ? "folder/KEY_NAME" : "KEY_NAME"} autoComplete="off" autoCapitalize="characters" spellCheck={false}
+      <td className={original ? 'secret-key' : undefined}>
+        {original && <KeyIcon name={key} />}
+        <div className={original ? 'secret-key-name' : undefined}><input ref={keyRef} className="secret-input" aria-label={`Key of ${name}`} placeholder={pathMode ? "folder/KEY_NAME" : "KEY_NAME"} autoComplete="off" autoCapitalize="characters" spellCheck={false}
           autoFocus={!original} value={key} disabled={disabled} aria-invalid={issue ? true : undefined} aria-describedby={issueId} onInput={(event) => onChange({ key: event.currentTarget.value })} />
-        <p id={issueId} className={issue ? "secret-error" : "secret-hint"} role="status">{issue || hint}</p>
+        <p id={issueId} className={issue ? "secret-error" : "secret-hint"} role="status">{issue || hint}</p></div>
       </td>
       <td>
         <div className="secret-value"><textarea className="secret-input" aria-label={`Value of ${name}`} placeholder="Value" rows={1} autoComplete="off" autoCapitalize="none" spellCheck={false}
@@ -247,6 +245,13 @@ function DraftRow({ draft, issue, hint, pathMode, disabled, keyRef, onChange, on
       </td>
     </tr>
   )
+}
+
+function KeyIcon({ name }: { name: string }) {
+  const icon = providerIcon(name)
+  return icon
+    ? <svg className="secret-key-icon" width={16} height={16} viewBox={icon.viewBox} fill={icon.color} aria-hidden><path d={icon.path} /></svg>
+    : <KeyRound className="secret-key-icon secret-key-icon-fallback" size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden />
 }
 
 function KeyCell({ original, name, issue, editing, disabled, onEdit, onChange, onClose }: { original: string; name: string; issue: string | null; editing: boolean; disabled: boolean; onEdit: () => void; onChange: (name: string) => void; onClose: (restore: boolean) => void }) {
