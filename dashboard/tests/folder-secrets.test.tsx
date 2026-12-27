@@ -53,8 +53,8 @@ afterEach(async () => {
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 
-async function renderFolder(folder: string, onSignedOut = () => {}) {
-  const currentUser = { user, organizations: [organization], organization, onSignedOut } as never
+async function renderFolder(folder: string, onSignedOut = () => {}, selectedOrganization = organization) {
+  const currentUser = { user, organizations: [selectedOrganization], organization: selectedOrganization, onSignedOut } as never
   await act(async () => root.render(
     <CurrentUserContext.Provider value={currentUser}>
       <QueryClientProvider client={client}><FolderSecrets folder={folder} /></QueryClientProvider>
@@ -460,6 +460,57 @@ test('folder rows show the newest descendant update', async () => {
   const time = container.querySelector('tbody time')!
   expect(time.getAttribute('datetime')).toBe('2025-02-01T00:00:00Z')
   expect(time.title).toBe(new Date('2025-02-01T00:00:00Z').toLocaleString())
+})
+
+test('folder headers sort by name and update time', async () => {
+  const folders = [
+    { folder: 'zeta/old', keys: ['A'], updatedAt: '2025-01-01T00:00:00Z' },
+    { folder: 'zeta/new', keys: ['B'], updatedAt: '2025-03-01T00:00:00Z' },
+    { folder: 'beta', keys: ['C'], updatedAt: '2025-03-01T01:00:00+01:00' },
+    { folder: 'alpha', keys: ['D'], updatedAt: '2025-02-01T00:00:00Z' },
+  ]
+  request.mockImplementation((url: string) => url.endsWith('/secrets') ? Promise.resolve(Response.json(folders)) : Promise.reject(new Error(`Unexpected request ${url}`)))
+  await renderFolder('')
+  const names = () => [...container.querySelectorAll('.folder-secrets-table tbody tr')].map((row) => row.querySelector('td')!.textContent)
+  const sort = () => [...container.querySelectorAll('.folder-secrets-table th')].map((th) => th.getAttribute('aria-sort'))
+  expect(names()).toEqual(['alpha', 'beta', 'zeta'])
+  expect(sort()).toEqual(['ascending', null, null])
+  expect(container.querySelectorAll('.folder-secrets-table th button')).toHaveLength(2)
+  expect(container.querySelector('.folder-secrets-table th:nth-child(2) button')).toBeNull()
+  await press('Last updated')
+  expect(names()).toEqual(['beta', 'zeta', 'alpha'])
+  expect(sort()).toEqual([null, null, 'descending'])
+  await press('Last updated')
+  expect(names()).toEqual(['alpha', 'beta', 'zeta'])
+  expect(sort()).toEqual([null, null, 'ascending'])
+  await press('Folder')
+  expect(names()).toEqual(['alpha', 'beta', 'zeta'])
+  expect(sort()).toEqual(['ascending', null, null])
+  await press('Folder')
+  expect(names()).toEqual(['zeta', 'beta', 'alpha'])
+})
+
+test('folder sorting resets on navigation and survives a refetch', async () => {
+  const folders = [
+    { folder: 'alpha/a', keys: ['A'], updatedAt: '2025-01-01T00:00:00Z' },
+    { folder: 'alpha/b', keys: ['B'], updatedAt: '2025-02-01T00:00:00Z' },
+    { folder: 'beta/a', keys: ['C'], updatedAt: '2025-03-01T00:00:00Z' },
+  ]
+  request.mockImplementation((url: string) => url.endsWith('/secrets') ? Promise.resolve(Response.json(folders)) : Promise.reject(new Error(`Unexpected request ${url}`)))
+  await renderFolder('')
+  await press('Last updated')
+  await act(async () => { await client.invalidateQueries({ queryKey: ['secret-folders'] }); await settle() })
+  expect(container.querySelector('.folder-secrets-table th:nth-child(3)')?.getAttribute('aria-sort')).toBe('descending')
+  expect(container.querySelector('.folder-secrets-table tbody tr td')?.textContent).toBe('beta')
+  await renderFolder('alpha')
+  expect(container.querySelector('.folder-secrets-table th:first-child')?.getAttribute('aria-sort')).toBe('ascending')
+  expect(container.querySelector('.folder-secrets-table tbody tr td')?.textContent).toBe('a')
+  await renderFolder('')
+  expect(container.querySelector('.folder-secrets-table th:first-child')?.getAttribute('aria-sort')).toBe('ascending')
+  await press('Last updated')
+  await renderFolder('', () => {}, { ...organization, id: 'org-2' })
+  expect(container.querySelector('.folder-secrets-table th:first-child')?.getAttribute('aria-sort')).toBe('ascending')
+  expect(container.querySelector('.folder-secrets-table tbody tr td')?.textContent).toBe('alpha')
 })
 
 

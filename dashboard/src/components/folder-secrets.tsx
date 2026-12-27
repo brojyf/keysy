@@ -1,15 +1,16 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { Folder, KeyRound } from 'lucide-react'
-import { Fragment, type ReactNode } from 'react'
+import { Fragment, useState, type ReactNode } from 'react'
+import { SortableHeader } from './account-table-controls'
 import { useCurrentUser } from './current-user'
 import { SecretTableSkeleton } from './loading-skeleton'
 import MoreMenu from './more-menu'
 import SecretTable from './secret-table'
-import { buildFolderTree, pathAndAncestors } from '../lib/folder-tree'
+import { buildFolderTree, pathAndAncestors, type FolderNode } from '../lib/folder-tree'
 import { organizationPath } from '../lib/organization-route'
 import { formatRelativeTime } from '../lib/session-last-used'
-import { secretFolderQueryOptions } from '../lib/secret-queries'
+import { secretFolderQueryOptions, type SecretFolder } from '../lib/secret-queries'
 import './folder-secrets.css'
 
 export default function FolderSecrets({ folder }: { folder: string }) {
@@ -49,17 +50,37 @@ export default function FolderSecrets({ folder }: { folder: string }) {
         : holdsFolders
           ? (
             <SecretTable key={`${organizationID}/${folder}/path`} folder={folder} keys={[]} header={header} pathFolders={folders} empty={empty}>
-              {!empty && <div className="account-table secret-table folder-secrets-table"><table>
-                <thead><tr><th>Folder</th><th>Secrets</th><th>Last updated</th></tr></thead>
-                <tbody>{children.map(({ name, path }) => {
-                  const descendants = folders.filter((item) => item.folder === path || item.folder.startsWith(`${path}/`))
-                  const updatedAt = descendants.reduce((latest, item) => Date.parse(item.updatedAt) > Date.parse(latest) ? item.updatedAt : latest, descendants[0].updatedAt)
-                  return <tr key={path}><td><Link to={organizationPath(organizationID, `/secrets/${path}`)}><Folder size={14} strokeWidth={1.5} absoluteStrokeWidth aria-hidden />{name}</Link></td><td>{descendants.reduce((count, item) => count + item.keys.length, 0)}</td><td><time dateTime={updatedAt} title={new Date(updatedAt).toLocaleString()}>{formatRelativeTime(updatedAt)}</time></td></tr>
-                })}</tbody>
-              </table></div>}
+              {!empty && <FolderTable key={`${organizationID}/${folder}`} nodes={children} folders={folders} organizationID={organizationID} />}
             </SecretTable>
           )
           : <SecretTable key={`${organizationID}/${folder}`} folder={folder} keys={folders.find((item) => item.folder === folder)?.keys ?? []} header={header} />}
     </div>
   )
+}
+
+function FolderTable({ nodes, folders, organizationID }: { nodes: FolderNode[]; folders: SecretFolder[]; organizationID: string }) {
+  const [sort, setSort] = useState<{ column: 'folder' | 'updated'; direction: 'ascending' | 'descending' }>({ column: 'folder', direction: 'ascending' })
+  const toggle = (column: 'folder' | 'updated') => setSort((current) => ({
+    column,
+    direction: current.column === column ? (current.direction === 'ascending' ? 'descending' : 'ascending') : (column === 'folder' ? 'ascending' : 'descending'),
+  }))
+  const rows = nodes.map(({ name, path }) => {
+    const descendants = folders.filter((item) => item.folder === path || item.folder.startsWith(`${path}/`))
+    const updatedAt = descendants.reduce((latest, item) => Date.parse(item.updatedAt) > Date.parse(latest) ? item.updatedAt : latest, descendants[0].updatedAt)
+    return { name, path, updatedAt, count: descendants.reduce((count, item) => count + item.keys.length, 0) }
+  })
+  rows.sort((a, b) => {
+    const name = a.name < b.name ? -1 : a.name > b.name ? 1 : 0
+    if (sort.column === 'folder') return sort.direction === 'ascending' ? name : -name
+    const time = Date.parse(a.updatedAt) - Date.parse(b.updatedAt)
+    return (sort.direction === 'ascending' ? time : -time) || name
+  })
+  return <div className="account-table secret-table folder-secrets-table"><table>
+    <thead><tr>
+      <SortableHeader label="Folder" active={sort.column === 'folder'} direction={sort.column === 'folder' ? sort.direction : 'ascending'} onToggle={() => toggle('folder')} />
+      <th>Secrets</th>
+      <SortableHeader label="Last updated" active={sort.column === 'updated'} direction={sort.column === 'updated' ? sort.direction : 'descending'} onToggle={() => toggle('updated')} />
+    </tr></thead>
+    <tbody>{rows.map(({ name, path, updatedAt, count }) => <tr key={path}><td><Link to={organizationPath(organizationID, `/secrets/${path}`)}><Folder size={14} strokeWidth={1.5} absoluteStrokeWidth aria-hidden />{name}</Link></td><td>{count}</td><td><time dateTime={updatedAt} title={new Date(updatedAt).toLocaleString()}>{formatRelativeTime(updatedAt)}</time></td></tr>)}</tbody>
+  </table></div>
 }
