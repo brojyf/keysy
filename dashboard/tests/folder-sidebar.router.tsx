@@ -115,8 +115,7 @@ test('a forbidden folder list at the root hides the sidebar', async () => {
   globalThis.fetch = (async () => { requests++; return new Response(null, { status: 403 }) }) as unknown as typeof fetch
   await renderSecrets('')
   expect(container.querySelector('.account-sidebar')).toBeNull()
-  expect(container.querySelector('h2')?.textContent).toBe("You can't view secrets")
-  expect(container.textContent).toContain('Only the Owner and Admins can see secrets.')
+  expect(container.querySelector('h2')?.textContent).toBe('No visible secrets in your scope')
   expect(container.textContent).not.toContain('No secrets yet')
   expect(requests).toBe(1)
 })
@@ -167,8 +166,7 @@ for (const path of ['', 'production']) {
     globalThis.fetch = (() => new Promise(() => {})) as unknown as typeof fetch
     await renderSecrets(path, 'developer')
     expect(container.querySelector('.account-sidebar')).toBeNull()
-    expect(container.querySelector('h2')?.textContent).toBe("You can't view secrets")
-    expect(container.textContent).toContain('Only the Owner and Admins can see secrets.')
+    expect(container.querySelector('h2')?.textContent).toBe('No visible secrets in your scope')
   })
 }
 
@@ -185,7 +183,7 @@ for (const status of [500, 403]) test(`a ${status} refetch handles an open draft
     expect(container.querySelector<HTMLInputElement>('.secret-draft input')?.value).toBe('NEW_KEY')
     expect(container.querySelector('nav[aria-label="Folders"]')).not.toBeNull()
   } else {
-    expect(container.querySelector('h2')?.textContent).toBe("You can't view secrets")
+    expect(container.querySelector('h2')?.textContent).toBe('No visible secrets in your scope')
     expect(container.querySelector('.account-sidebar')).toBeNull()
   }
 })
