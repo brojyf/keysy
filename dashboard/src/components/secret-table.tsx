@@ -72,6 +72,7 @@ export default function SecretTable({ folder, keys, details, header, pathFolders
   const savedNote = (key: string) => details?.[key]?.note ?? ''
   const noted = remainingNoteKeys.filter((key) => !marked.includes(key) && notes[key] !== savedNote(key))
   const count = new Set([...drafts.filter(isChanged).map(({ id, original }) => original?.key ?? id), ...noted, ...marked]).size
+  const isPending = (key: string) => marked.includes(key) || noted.includes(key) || drafts.some((draft) => draft.original?.key === key && isChanged(draft))
   function pathDetails(draft: SecretDraft) {
     const slash = draft.key.lastIndexOf('/')
     const relative = draft.key.slice(0, slash)
@@ -220,7 +221,7 @@ export default function SecretTable({ folder, keys, details, header, pathFolders
   const row = (draft: SecretDraft) => (
     <DraftRow key={draft.id} draft={draft} issue={pathFolders ? pathDetails(draft).issue : draftIssue(draft, drafts, keys)} hint={pathFolders && !pathDetails(draft).issue && isChanged(draft) && !pathFolders.some((item) => item.folder === pathDetails(draft).target) ? `Creates folder ${pathDetails(draft).target}` : undefined} pathMode={!!pathFolders} disabled={saving} keyRef={draft === drafts[0] ? firstKeyRef : undefined}
       onChange={(change) => changeDrafts(allDrafts.map((item) => item.id === draft.id ? { ...item, ...change } : item))}
-      onRemove={() => changeDrafts((current) => current.filter(({ id }) => id !== draft.id))} onDelete={() => mark(draft.original!.key, true)} onMove={() => setMoving(draft.original!.key)} folder={folder}
+      onRemove={() => changeDrafts((current) => current.filter(({ id }) => id !== draft.id))} onDelete={() => mark(draft.original!.key, true)} moveDisabled={!!draft.original && isPending(draft.original.key)} onMove={() => setMoving(draft.original!.key)} folder={folder}
       noteCell={draft.original ? noteCell(draft.original.key) : <NoteInput name={draft.key || 'new secret'} value={draft.note ?? ''} disabled={saving} onChange={(note) => changeDrafts(allDrafts.map((item) => item.id === draft.id ? { ...item, note } : item))} />}
       expiresOn={draft.original ? details?.[draft.original.key]?.expiresOn : undefined} />
   )
@@ -257,7 +258,7 @@ export default function SecretTable({ folder, keys, details, header, pathFolders
                     <td className="account-table-actions">
                       {isDeleted
                         ? <IconButton shape="square" aria-label={`Undo delete ${key}`} disabled={saving} onClick={() => mark(key, false)}><Undo2 size={14} aria-hidden /></IconButton>
-                        : <SecretRowMenu name={key} disabled={saving} onMove={() => setMoving(key)} onDelete={() => mark(key, true)} />}
+                        : <SecretRowMenu name={key} disabled={saving} moveDisabled={isPending(key)} onMove={() => setMoving(key)} onDelete={() => mark(key, true)} />}
                     </td>
                   </tr>
                 )
@@ -269,7 +270,7 @@ export default function SecretTable({ folder, keys, details, header, pathFolders
         {empty && !drafts.length && <div className="secrets-empty"><h2>No secrets yet</h2>{create}</div>}
         {children}
         {(saveBar.mounted || movedBar?.move) && <div className="secret-bars">
-          {movedBar?.move && <MovedBar bar={movedBar} />}
+          {movedBar?.move && <MovedBar bar={movedBar} undoDisabled={movedBar.move.to === folder && isPending(movedBar.move.key)} />}
           {saveBar.mounted && <SaveBar saveBar={saveBar} count={count} networkError={error?.kind === 'network'} saveDisabled={invalid} onDiscard={discard} />}
         </div>}
       </form>
@@ -280,7 +281,7 @@ export default function SecretTable({ folder, keys, details, header, pathFolders
   )
 }
 
-function DraftRow({ draft, issue, hint, pathMode, disabled, keyRef, onChange, onRemove, onDelete, onMove, folder, noteCell, expiresOn }: { noteCell: ReactNode; expiresOn?: string; draft: SecretDraft; issue: string | null; hint?: string; pathMode: boolean; disabled: boolean; keyRef?: Ref<HTMLInputElement>; onChange: (change: Partial<SecretDraft>) => void; onRemove: () => void; onDelete: () => void; onMove: () => void; folder: string }) {
+function DraftRow({ draft, issue, hint, pathMode, disabled, keyRef, onChange, onRemove, onDelete, moveDisabled, onMove, folder, noteCell, expiresOn }: { noteCell: ReactNode; expiresOn?: string; draft: SecretDraft; issue: string | null; hint?: string; pathMode: boolean; disabled: boolean; keyRef?: Ref<HTMLInputElement>; onChange: (change: Partial<SecretDraft>) => void; onRemove: () => void; onDelete: () => void; moveDisabled: boolean; onMove: () => void; folder: string }) {
   const issueId = useId()
   const { key, value, original } = draft
   const name = original?.key ?? (key || 'new secret')
@@ -301,7 +302,7 @@ function DraftRow({ draft, issue, hint, pathMode, disabled, keyRef, onChange, on
       <td className="secret-expiry"><Expiry expiresOn={expiresOn} /></td>
       <td className="account-table-actions">
         {original
-          ? <SecretRowMenu name={original.key} disabled={disabled} moveDisabled={isChanged(draft)} onMove={onMove} onDelete={onDelete} />
+          ? <SecretRowMenu name={original.key} disabled={disabled} moveDisabled={moveDisabled} onMove={onMove} onDelete={onDelete} />
           : <IconButton shape="square" aria-label={`Remove ${name}`} disabled={disabled} onClick={onRemove}><X size={14} strokeWidth={2} absoluteStrokeWidth aria-hidden /></IconButton>}
       </td>
     </tr>

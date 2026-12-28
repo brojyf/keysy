@@ -12,7 +12,12 @@ export type MovedSecretBar = {
 
 export const MovedSecretContext = createContext<MovedSecretBar | null>(null)
 
-export function movedSecretText({ key, from, to, status }: MovedSecret) {
-  if (status === 'failed') return 'Could not undo the move'
-  return status === 'undone' ? `Moved ${key} back to ${from}` : `Moved ${key} to ${to}`
+export function movedSecretParts({ key, from, to, status }: MovedSecret) {
+  if (status === 'failed') return { before: 'Could not undo the move', key: '', after: '' }
+  return { before: 'Moved ', key, after: status === 'undone' ? ` back to ${from}` : ` to ${to}` }
+}
+
+export function movedSecretText(move: MovedSecret) {
+  const { before, key, after } = movedSecretParts(move)
+  return before + key + after
 }

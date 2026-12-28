@@ -52,7 +52,10 @@ function applyDetails(details: Record<string, SecretDetail>, changes: SecretChan
 }
 
 export function applyMove(folders: SecretFolder[], keys: string[], from: string, to: string): SecretFolder[] {
-  return applyChanges(applyChanges(folders, from, keys.map((key) => ({ key, delete: true }))), to, keys.map((key) => ({ key, value: '' })))
+  const details = folders.find((item) => item.folder === from)?.details ?? {}
+  const carried = Object.fromEntries(Object.entries(details).filter(([key]) => keys.includes(key)))
+  const moved = applyChanges(applyChanges(folders, from, keys.map((key) => ({ key, delete: true }))), to, keys.map((key) => ({ key, value: '' })))
+  return Object.keys(carried).length ? moved.map((item) => item.folder === to ? { ...item, details: { ...item.details, ...carried } } : item) : moved
 }
 
 export function folderIssue(path: string, folders: SecretFolder[]): string | null {

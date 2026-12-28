@@ -13,7 +13,7 @@ let browser: Window
 let root: Root
 let container: HTMLDivElement
 let client: QueryClient
-let folders: { folder: string; keys: string[]; updatedAt: string }[]
+let folders: { folder: string; keys: string[]; updatedAt: string; details?: Record<string, { note?: string; expiresOn?: string }> }[]
 let respondToMove: ((url: string) => Promise<Response>) | null
 let moves: unknown[]
 const originalFetch = globalThis.fetch
@@ -38,7 +38,7 @@ beforeEach(() => {
       if (respondToMove) return respondToMove(url)
       folders = folders.map((item) => item.folder === body.folder ? { ...item, keys: item.keys.filter((key) => !body.keys.includes(key)) } : item)
       if (!folders.some((item) => item.folder === body.toFolder)) folders.push(folder(body.toFolder))
-      folders = folders.map((item) => item.folder === body.toFolder ? { ...item, keys: [...item.keys, ...body.keys].sort() } : item).filter((item) => item.keys.length)
+      folders = folders.map((item) => item.folder === body.toFolder ? { ...item, keys: [...item.keys, ...body.keys].sort() } : item)
       return new Response(null, { status: 204 })
     }
     throw new Error(`Unexpected request ${url}`)
@@ -250,8 +250,7 @@ test('the bar closes after 10 seconds, but not while hovered or focused', async 
   try {
     await renderFolder()
     await move('API_KEY', 'staging')
-    expect(timers.size).toBe(1)
-    await act(() => button('Undo', bar()!).focus())
+    expect(document.activeElement).toBe(button('Undo', bar()!))
     expect(timers.size).toBe(0)
     await act(() => button('Undo', bar()!).blur())
     expect(timers.size).toBe(1)
@@ -262,4 +261,68 @@ test('the bar closes after 10 seconds, but not while hovered or focused', async 
     await act(() => [...timers.values()][0]())
     expect(bar()).toBeNull()
   } finally { Object.assign(globalThis, { setTimeout: originalSetTimeout, clearTimeout: originalClearTimeout }) }
+})
+
+test('Move is disabled while the key has an unsaved note, and enabled again without it', async () => {
+  await renderFolder()
+  await click(container.querySelector<HTMLButtonElement>('[aria-label="Edit note of API_KEY"]')!)
+  expect(button('Move', menu('API_KEY')).disabled).toBe(false)
+  await type(container.querySelector('[aria-label="Note of API_KEY"]')!, 'Main key')
+  expect(button('Move', menu('API_KEY')).disabled).toBe(true)
+  expect(button('Move', menu('PEM')).disabled).toBe(false)
+  await type(container.querySelector('[aria-label="Note of API_KEY"]')!, '')
+  expect(button('Move', menu('API_KEY')).disabled).toBe(false)
+})
+
+test('Move is disabled while an open value row has an unsaved note', async () => {
+  await renderFolder()
+  await click(container.querySelector<HTMLButtonElement>('[aria-label="Edit API_KEY"]')!)
+  await click(container.querySelector<HTMLButtonElement>('[aria-label="Edit note of API_KEY"]')!)
+  await type(container.querySelector('[aria-label="Note of API_KEY"]')!, 'Main key')
+  expect(button('Move', menu('API_KEY')).disabled).toBe(true)
+})
+
+test('Move is disabled while the key has an unsaved rename', async () => {
+  await renderFolder()
+  await click(container.querySelector<HTMLButtonElement>('[aria-label="Rename API_KEY"]')!)
+  await type(container.querySelector('[aria-label="Key of API_KEY"]')!, 'NEW_KEY')
+  expect(button('Move', menu('API_KEY')).disabled).toBe(true)
+})
+
+test('an empty folder that has subfolders opens and cannot be the target', async () => {
+  folders = [folder('production'), folder('production/api', 'OTHER'), folder('staging', 'API_KEY')]
+  await renderFolder('staging')
+  await openMove('API_KEY')
+  await type(search(), 'production')
+  expect(moveButton().disabled).toBe(true)
+  await click(option('production'))
+  expect(search().value).toBe('production/')
+  expect(options()).toEqual(['production/api'])
+  expect(moveButton().disabled).toBe(true)
+})
+
+test('Undo is disabled while the moved key has an unsaved change in the open folder', async () => {
+  await renderFolder()
+  await move('API_KEY', 'staging')
+  await renderFolder('staging')
+  const undo = () => button('Undo', bar()!)
+  expect(undo().disabled).toBe(false)
+  await click(container.querySelector<HTMLButtonElement>('[aria-label="Edit API_KEY"]')!)
+  await type(container.querySelector('[aria-label="Value of API_KEY"]')!, 'changed')
+  expect(undo().disabled).toBe(true)
+  await click(button('Discard'))
+  expect(undo().disabled).toBe(false)
+  await click(container.querySelector<HTMLButtonElement>('[aria-label="Edit note of API_KEY"]')!)
+  await type(container.querySelector('[aria-label="Note of API_KEY"]')!, 'Main key')
+  expect(undo().disabled).toBe(true)
+  await click(button('Discard'))
+  await click(button('Delete', menu('API_KEY')))
+  expect(undo().disabled).toBe(true)
+  expect(moves).toHaveLength(1)
+})
+
+test('focus goes to Undo after a move', async () => {
+  await renderFolder()
+  await move('API_KEY', 'staging')
+  expect(document.activeElement === button('Undo', bar()!)).toBe(true)
 })

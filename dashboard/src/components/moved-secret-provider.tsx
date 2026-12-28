@@ -20,6 +20,11 @@ export default function MovedSecretProvider({ children }: { children: ReactNode 
     return () => clearTimeout(timer)
   }, [move, hovered, focused])
 
+  const moveID = move?.id
+  useEffect(() => {
+    if (moveID) document.querySelector<HTMLButtonElement>('.secret-moved-bar button')?.focus()
+  }, [moveID])
+
   function show(key: string, from: string, to: string) {
     setFocused(false)
     setMove({ id: ++lastID.current, organizationID, key, from, to, status: 'moved' })

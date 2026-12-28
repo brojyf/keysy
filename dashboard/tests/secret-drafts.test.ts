@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { applyChanges, applyMove, draftIssue, folderIssue, isChanged, toChanges } from '../src/lib/secret-drafts.ts'
+import type { SecretFolder } from '../src/lib/secret-queries.ts'
 
 const created = (id: string, key: string, value = 'v') => ({ id, key, value })
 const edited = (from: string, key: string, value = 'old') => ({ id: `edit-${from}`, key, value, original: { key: from, value: 'old' } })
@@ -66,6 +67,13 @@ test('a move takes the key from one folder and adds it to another', () => {
   const moved = applyMove(folders, ['A'], 'api', 'web')
   assert.deepEqual(moved.map(({ folder, keys }) => [folder, keys]), [['api', []], ['web', ['A', 'B']]])
   assert.deepEqual(applyMove(moved, ['A'], 'web', 'api').map(({ folder, keys }) => [folder, keys]).sort(), [['api', ['A']], ['web', ['B']]])
+})
+
+test('a move takes the note and expiry with the key', () => {
+  const detail = { note: 'a', expiresOn: '2027-01-02' }
+  const folders: SecretFolder[] = [{ folder: 'api', keys: ['A', 'B'], updatedAt: '2025-01-01T00:00:00Z', details: { A: detail, B: { note: 'b' } } }, { folder: 'web', keys: ['C'], updatedAt: '2025-01-01T00:00:00Z', details: { C: { note: 'c' } } }]
+  const moved = applyMove(folders, ['A'], 'api', 'web')
+  assert.deepEqual(moved.map(({ folder, details }) => [folder, details]), [['api', { B: { note: 'b' } }], ['web', { C: { note: 'c' }, A: detail }]])
 })
 
 test('saved changes move and clear the cached notes', () => {
