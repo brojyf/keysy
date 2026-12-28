@@ -697,6 +697,72 @@ test('renaming by clicking a key reads no value', async () => {
   expect(valueRequests()).toEqual([])
 })
 
+test('a rename stays discarded when a missing key returns after a refetch', async () => {
+  let keys = apiFolders[0].keys
+  request.mockImplementation(() => Promise.resolve(Response.json([{ ...apiFolders[0], keys }])))
+  respondToSave(() => {
+    keys = keys.filter((key) => key !== 'PEM')
+    return Promise.resolve(Response.json({ error: { code: 'SECRET_NOT_FOUND' } }, { status: 409 }))
+  })
+  await renderFolder('production/api')
+  await click('Rename PEM')
+  await input('Key of PEM', 'PEM_KEY')
+  await submit()
+  expect(container.querySelector('p.secret-error[role="alert"]')?.textContent).toBe('A key that you renamed no longer exists.')
+  expect(button('Edit PEM')).toBeNull()
+
+  keys = apiFolders[0].keys
+  await act(async () => { await client.invalidateQueries({ queryKey: ['secret-folders'] }); await settle() })
+  expect(button('Edit PEM')).not.toBeNull()
+  await click('Rename EMPTY')
+  await input('Key of EMPTY', 'OTHER')
+  respondToSave(() => Promise.resolve(new Response(null, { status: 204 })))
+  await submit()
+  expect(saves()).toEqual([
+    { folder: 'production/api', changes: [{ key: 'PEM', newKey: 'PEM_KEY' }] },
+    { folder: 'production/api', changes: [{ key: 'EMPTY', newKey: 'OTHER' }] },
+  ])
+})
+
+test('a refetch clears the missing key and its pending read but keeps unrelated drafts', async () => {
+  let keys = apiFolders[0].keys
+  let failRefresh = false
+  request.mockImplementation(() => Promise.resolve(failRefresh
+    ? new Response(null, { status: 503 })
+    : Response.json([{ ...apiFolders[0], keys }])))
+  const response = Promise.withResolvers<Response>()
+  respondToValue(() => response.promise)
+  respondToSave(() => Promise.resolve(new Response(null, { status: 204 })))
+  const refresh = () => act(async () => { await client.invalidateQueries({ queryKey: ['secret-folders'] }); await settle() })
+
+  await renderFolder('production/api')
+  await click('Rename EMPTY')
+  await input('Key of EMPTY', 'OTHER')
+  await press('Create secret')
+  await input('Key of new secret', 'NEW_KEY')
+  await click('Edit note of PEM')
+  await input('Note of PEM', 'Old note')
+  await edit('PEM')
+
+  failRefresh = true
+  await refresh()
+  expect(button('Edit PEM')?.getAttribute('aria-busy')).toBe('true')
+  expect(container.querySelector('.account-save-count')?.textContent).toBe('3 unsaved changes')
+
+  failRefresh = false
+  keys = keys.filter((key) => key !== 'PEM')
+  await refresh()
+  expect(button('Edit PEM')).toBeNull()
+  keys = apiFolders[0].keys
+  await refresh()
+  await act(async () => { response.resolve(Response.json({ value: 'late value' })); await settle() })
+
+  expect(button('Edit PEM')?.getAttribute('aria-busy')).toBeNull()
+  expect(container.querySelector('[aria-label="Value of PEM"]')).toBeNull()
+  await submit()
+  expect(saves()).toEqual([{ folder: 'production/api', changes: [{ key: 'NEW_KEY', value: '' }, { key: 'EMPTY', newKey: 'OTHER' }] }])
+})
+
 test('a duplicate renamed key cannot be saved, and Escape restores the key', async () => {
   noted()
   await renderFolder('production/api')

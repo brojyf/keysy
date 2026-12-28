@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useBlocker, useNavigate, useRouter } from '@tanstack/react-router'
 import { Check, Copy, KeyRound, Trash2, Undo2, X } from 'lucide-react'
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type Ref, type RefObject } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, type Ref, type RefObject, type SetStateAction } from 'react'
 import Button from './button'
 import { useCurrentUser } from './current-user'
 import Dialog from './dialog'
@@ -44,12 +44,27 @@ export default function SecretTable({ folder, keys, details, header, pathFolders
   const [allDrafts, setDrafts] = useState<SecretDraft[]>([])
   const [error, setError] = useState<{ kind: 'network' } | { kind: 'rejected'; message: string } | { kind: 'failed'; requestId: string | null } | null>(null)
   useEffect(() => () => request.current?.abort(), [])
+  useLayoutEffect(() => {
+    if (reading?.status !== 'loading') return
+    const controller = request.current
+    return () => controller?.abort()
+  }, [reading])
 
   const marked = deleted.filter((key) => keys.includes(key))
-  const drafts = allDrafts.filter(({ original }) => !original || (keys.includes(original.key) && !marked.includes(original.key)))
+  const remainingDrafts = allDrafts.filter(({ original }) => !original || keys.includes(original.key))
+  const noteKeys = Object.keys(notes)
+  const remainingNoteKeys = noteKeys.filter((key) => keys.includes(key))
+  if (marked.length !== deleted.length) setDeleted(marked)
+  if (remainingDrafts.length !== allDrafts.length) setDrafts(remainingDrafts)
+  if (remainingNoteKeys.length !== noteKeys.length) setNotes(Object.fromEntries(remainingNoteKeys.map((key) => [key, notes[key]])))
+  if (editingKey !== null && !keys.includes(editingKey)) setEditingKey(null)
+  if (editingNote !== null && !keys.includes(editingNote)) setEditingNote(null)
+  if (reading && !keys.includes(reading.key)) setReading(null)
+
+  const drafts = remainingDrafts.filter(({ original }) => !original || !marked.includes(original.key))
   const newDrafts = drafts.filter(({ original }) => !original)
   const savedNote = (key: string) => details?.[key]?.note ?? ''
-  const noted = Object.keys(notes).filter((key) => keys.includes(key) && !marked.includes(key) && notes[key] !== savedNote(key))
+  const noted = remainingNoteKeys.filter((key) => !marked.includes(key) && notes[key] !== savedNote(key))
   const count = new Set([...drafts.filter(isChanged).map(({ id, original }) => original?.key ?? id), ...noted, ...marked]).size
   function pathDetails(draft: SecretDraft) {
     const slash = draft.key.lastIndexOf('/')
@@ -63,7 +78,7 @@ export default function SecretTable({ folder, keys, details, header, pathFolders
   const saveBar = useSaveBar(count > 0)
   const { saving, saved, setSaveState } = saveBar
 
-  function changeDrafts(next: SecretDraft[]) {
+  function changeDrafts(next: SetStateAction<SecretDraft[]>) {
     setDrafts(next)
     setError(null)
     if (saved) setSaveState('idle')
@@ -199,7 +214,7 @@ export default function SecretTable({ folder, keys, details, header, pathFolders
   const row = (draft: SecretDraft) => (
     <DraftRow key={draft.id} draft={draft} issue={pathFolders ? pathDetails(draft).issue : draftIssue(draft, drafts, keys)} hint={pathFolders && !pathDetails(draft).issue && isChanged(draft) && !pathFolders.some((item) => item.folder === pathDetails(draft).target) ? `Creates folder ${pathDetails(draft).target}` : undefined} pathMode={!!pathFolders} disabled={saving} keyRef={draft === drafts[0] ? firstKeyRef : undefined}
       onChange={(change) => changeDrafts(allDrafts.map((item) => item.id === draft.id ? { ...item, ...change } : item))}
-      onRemove={() => changeDrafts(allDrafts.filter(({ id }) => id !== draft.id))} onDelete={() => mark(draft.original!.key, true)} folder={folder}
+      onRemove={() => changeDrafts((current) => current.filter(({ id }) => id !== draft.id))} onDelete={() => mark(draft.original!.key, true)} folder={folder}
       noteCell={draft.original ? noteCell(draft.original.key) : <NoteInput name={draft.key || 'new secret'} value={draft.note ?? ''} disabled={saving} onChange={(note) => changeDrafts(allDrafts.map((item) => item.id === draft.id ? { ...item, note } : item))} />}
       expiresOn={draft.original ? details?.[draft.original.key]?.expiresOn : undefined} />
   )
