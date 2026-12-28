@@ -47,21 +47,19 @@ export default function FolderSearch({ folders, organizationID, children }: { fo
       }} /></div>
       {searching ? (
         <div className="folder-search-results">
-          <ul id={listId} role="listbox" aria-label="Search results">
+          <div id={listId} className="folder-search-list" role="listbox" aria-label="Search results">
             {results.map((result, index) => {
               const icon = result.type === 'key' ? providerIcon(result.name) : null
               return (
-                <li id={`${listId}-${index}`} role="option" aria-selected={index === selected} key={`${result.type}:${result.path}:${result.name}`}>
-                  <Link ref={(element) => { links.current[index] = element }} className="folder-search-result" tabIndex={-1} to={organizationPath(organizationID, `/secrets/${result.path}`)}>
-                    {result.type === 'folder' ? <Folder size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden /> : icon
-                      ? <svg width={16} height={16} viewBox={icon.viewBox} fill={icon.color} aria-hidden><path d={icon.path} /></svg>
-                      : <KeyRound size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden />}
-                    <span className="folder-search-text"><span className="folder-search-name" title={result.name}>{result.name}</span>{result.parent && <span className="folder-search-path" title={result.parent}><bdi dir="ltr">{result.parent}</bdi></span>}</span>
-                  </Link>
-                </li>
+                <Link id={`${listId}-${index}`} role="option" aria-selected={index === selected} key={`${result.type}:${result.path}:${result.name}`} ref={(element) => { links.current[index] = element }} className="folder-search-result" tabIndex={-1} to={organizationPath(organizationID, `/secrets/${result.path}`)}>
+                  {result.type === 'folder' ? <Folder size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden /> : icon
+                    ? <svg width={16} height={16} viewBox={icon.viewBox} fill={icon.color} aria-hidden><path d={icon.path} /></svg>
+                    : <KeyRound size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden />}
+                  <span className="folder-search-text"><span className="folder-search-name" title={result.name}>{result.name}</span>{result.parent && <span className="folder-search-path" title={result.parent}><bdi dir="ltr">{result.parent}</bdi></span>}</span>
+                </Link>
               )
             })}
-          </ul>
+          </div>
           {!results.length && <p className="folder-search-empty" role="status">No folders or keys found</p>}
         </div>
       ) : children}

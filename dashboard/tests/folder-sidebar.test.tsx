@@ -275,6 +275,12 @@ test('search results stay out of the Tab order, so the box keeps the only focus'
   expect(results().map((item) => item.getAttribute('tabindex'))).toEqual(['-1', '-1'])
 })
 
+test('each search result is one element: the link is the option', async () => {
+  await renderSidebar('')
+  await search('database')
+  expect([...container.querySelectorAll('[role="option"]')].map((option) => option.tagName)).toEqual(['A', 'A'])
+})
+
 test('search matches keys, folder names, paths, and parent-only folders without another request', async () => {
   await renderSidebar('')
   await search(' database ')
