@@ -1,0 +1,32 @@
+.request-id {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  color: var(--color-muted);
+  font: var(--text-caption--font-weight) var(--text-caption)/var(--text-caption--line-height) var(--font-sans);
+}
+
+.request-id code {
+  font: var(--text-code-small--font-weight) var(--text-code-small)/var(--text-code-small--line-height) var(--font-mono);
+}
+
+.request-id-copyable {
+  align-items: center;
+  max-width: 100%;
+}
+
+.request-id-copyable > span,
+.request-id-copyable .icon-button {
+  flex: none;
+}
+
+.request-id-copyable code {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.request-id-copyable .icon-button {
+  width: 24px;
+  height: 24px;
+  margin: -4px -5px;
+}

@@ -10,6 +10,7 @@ import Button from './button'
 import { useCurrentUser } from './current-user'
 import Dialog from './dialog'
 import JoinInvitationDialog from './join-invitation-dialog'
+import RequestID from './request-id'
 
 const serverFailureMessage = "Keysy couldn't load this invitation. Try again in a moment."
 
@@ -107,7 +108,7 @@ export default function InvitationLinkDialog() {
     action={<Button variant="primary" onClick={retry}>Retry</Button>}>
     <div className="save-failed-body">
       <p id={descriptionID}>{failure.message}</p>
-      {failure.requestId && <div className="save-failed-request-id"><span>Request ID</span><code>{failure.requestId}</code></div>}
+      {failure.requestId && <RequestID requestId={failure.requestId} />}
     </div>
   </Dialog>
   if (result === 'invalid') return <Dialog ref={dialog} title="Invalid invitation" describedBy={descriptionID} cancelLabel="Close" onClose={() => setResult(null)}>

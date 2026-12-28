@@ -5,41 +5,12 @@
   justify-content: center;
   gap: 12px;
   min-height: calc(84vh - 230px);
-  max-width: var(--content-width);
+  max-width: var(--load-failed-width, var(--content-width));
   text-align: center;
-}
-
-.folder-secrets .load-failed {
-  max-width: 1080px;
-}
-
-.audit-log-page .load-failed {
-  max-width: var(--audit-log-width);
 }
 
 .load-failed h2 {
   margin: 0;
   color: var(--color-text);
   font: var(--text-heading--font-weight) var(--text-heading)/var(--text-heading--line-height) var(--font-sans);
-}
-
-.load-failed .load-failed-request-id {
-  align-items: center;
-  max-width: 100%;
-}
-
-.load-failed-request-id > span,
-.load-failed-request-id .icon-button {
-  flex: none;
-}
-
-.load-failed-request-id code {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.load-failed-request-id .icon-button {
-  width: 24px;
-  height: 24px;
-  margin: -4px -5px;
 }

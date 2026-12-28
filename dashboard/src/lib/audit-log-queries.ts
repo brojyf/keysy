@@ -1,6 +1,6 @@
 import { keepPreviousData, queryOptions } from '@tanstack/react-query'
 import { apiFetch } from './api-client'
-import { RequestError } from './request-error'
+import { parseResponse, RequestError } from './request-error'
 
 export type AuditEvent = {
   id: string
@@ -61,8 +61,7 @@ export function auditLogQueryOptions(userID: string, organizationID: string, par
       const response = await apiFetch(`/v0/orgs/${encodeURIComponent(organizationID)}/audit-log?${search}`, { signal })
       if (response.status === 401) { onSignedOut(); throw new RequestError(response) }
       if (response.status === 404) void client.invalidateQueries({ queryKey: ['organizations', userID], exact: true })
-      if (!response.ok) throw new RequestError(response)
-      return response.json().then(parseAuditLogPage).catch(() => { throw new RequestError(response) })
+      return parseResponse(response, parseAuditLogPage)
     },
     placeholderData: keepPreviousData,
     retry: false,

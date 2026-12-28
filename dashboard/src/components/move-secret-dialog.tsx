@@ -5,6 +5,7 @@ import { TableSearch } from './account-table-controls'
 import Button from './button'
 import { useCurrentUser } from './current-user'
 import Dialog from './dialog'
+import RequestID from './request-id'
 import { closeDialog, openDialog } from '../lib/dialog-controls'
 import { completePath, moveTargets } from '../lib/folder-tree'
 import { MovedSecretContext } from '../lib/moved-secret'
@@ -134,7 +135,7 @@ export default function MoveSecretDialog({ secretKey, folder, onClose }: { secre
       </div>
       <div className="move-message" role="alert">
         {clash ? <p className="dialog-error">{picked} already has {secretKey}.</p> : error && <p className="dialog-error">{error.message}</p>}
-        {!clash && error?.requestId && <div className="save-failed-request-id"><span>Request ID</span><code>{error.requestId}</code></div>}
+        {!clash && error?.requestId && <RequestID requestId={error.requestId} />}
       </div>
     </Dialog>
   )
