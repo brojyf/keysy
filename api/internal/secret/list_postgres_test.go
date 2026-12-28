@@ -46,8 +46,8 @@ func TestStoreListPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	t.Run("owner and admin list non-empty folders of their org in order", func(t *testing.T) {
-		want := []Folder{{Folder: "a-b", Keys: []string{"TOKEN"}, UpdatedAt: updatedAt}, {Folder: "a_b", Keys: []string{"TOKEN"}, UpdatedAt: updatedAt}, {Folder: "app", Keys: []string{"TOKEN"}, UpdatedAt: updatedAt}, {Folder: "production/api", Keys: []string{"AB", "A_A", "A_KEY", "Z_KEY"}, UpdatedAt: updatedAt}}
+	t.Run("owner and admin list the folders of their org in order, empty ones too", func(t *testing.T) {
+		want := []Folder{{Folder: "a-b", Keys: []string{"TOKEN"}, UpdatedAt: updatedAt}, {Folder: "a_b", Keys: []string{"TOKEN"}, UpdatedAt: updatedAt}, {Folder: "app", Keys: []string{"TOKEN"}, UpdatedAt: updatedAt}, {Folder: "old", Keys: []string{}, UpdatedAt: updatedAt}, {Folder: "production/api", Keys: []string{"AB", "A_A", "A_KEY", "Z_KEY"}, UpdatedAt: updatedAt}}
 		for _, caller := range []string{ownerID, adminID} {
 			got, err := store.List(ctx, caller, orgID)
 			for i := range got {

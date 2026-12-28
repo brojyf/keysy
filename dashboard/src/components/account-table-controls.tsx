@@ -16,10 +16,10 @@ export function TableSearch({ label, value, onChange }: { label: string; value: 
   )
 }
 
-export function SortableHeader({ label, direction, onToggle }: { label: string; direction: 'ascending' | 'descending'; onToggle: () => void }) {
+export function SortableHeader({ label, direction, onToggle, active = true }: { label: string; direction: 'ascending' | 'descending'; onToggle: () => void; active?: boolean }) {
   return (
-    <th aria-sort={direction}>
-      <button className="account-sort" type="button" onClick={onToggle}>
+    <th aria-sort={active ? direction : undefined}>
+      <button className="account-sort" type="button" onClick={onToggle} data-direction={active ? undefined : direction}>
         {label}
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
           <path d="M17 10L12 5L7 10M12 5V19" />
@@ -32,9 +32,9 @@ export function SortableHeader({ label, direction, onToggle }: { label: string; 
 export function MoreIcon() {
   return (
     <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden>
-      <circle cx="3.33" cy="8" r="1.67" />
-      <circle cx="8" cy="8" r="1.67" />
-      <circle cx="12.67" cy="8" r="1.67" />
+      <circle cx="3.33" cy="8" r="1.33" />
+      <circle cx="8" cy="8" r="1.33" />
+      <circle cx="12.67" cy="8" r="1.33" />
     </svg>
   )
 }

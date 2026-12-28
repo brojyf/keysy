@@ -1,6 +1,12 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { auditLogParams, isValidSearchText, parseFilter, searchSuggestions } from '../src/lib/audit-log-search.ts'
+import { auditLogParams, isValidSearchText, parseFilter, searchSuggestions, validateAuditLogSearch } from '../src/lib/audit-log-search.ts'
+
+test('route search accepts valid text and drops invalid or empty values', () => {
+  for (const q of ['', '  ', '\u0001', 'x'.repeat(513), 42, null]) assert.equal(validateAuditLogSearch({ q }).q, undefined)
+  assert.equal(validateAuditLogSearch({ q: 'production/api' }).q, 'production/api')
+  assert.equal(validateAuditLogSearch({ q: 'x'.repeat(512) }).q, 'x'.repeat(512))
+})
 
 process.env.TZ = 'America/Los_Angeles'
 const now = new Date('2026-12-01T01:30:00Z')

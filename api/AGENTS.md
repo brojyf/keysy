@@ -46,7 +46,10 @@ Only owners and admins can save; developers get 403 SECRETS_FORBIDDEN until serv
 which serializes saves per org without blocking member changes (FOR KEY SHARE), then the caller's member row FOR KEY SHARE. It applies deletes,
 then renames, then values. A secret keeps its ID across renames and value changes. Each value gets a new DEK (AES-256-GCM, AAD = `org_id/secret_id`),
 and one `POST /v0/wrap` call to kms wraps all DEKs inside the transaction. `MaxChanges` must not exceed `MaxItems` in `kms/internal/deks`, because one save sends one wrap request. A rename alone does not call kms. Never log values, DEKs, or wrapped DEKs.
+A secret can have a note of at most 60 characters and an expiry date. Both are stored as plain text, and the date does not block reads.
+The list returns them in `details`, only for keys that have one. A change to only these records the key as `changed` and does not call kms.
 A save that changes secrets updates the folder timestamp in the same transaction.
+A folder stays after its last secret is deleted. It is listed with no keys, and it still counts as a subfolder of its parents.
 A save that changes something writes one `secrets_updated` audit event with the folder and the `added`, `changed`, `renamed`, and `deleted` key names, never values.
 `POST /v0/orgs/{orgId}/secrets/move` moves 1 to 1000 keys with `{"keys", "folder", "toFolder"}`, all or none. It takes the save locks and role check,
 changes only `secrets.folder_id` (no kms call), never creates a folder or overwrites a key, and applies the folder rule to the target after the update.

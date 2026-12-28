@@ -14,10 +14,10 @@ let client: QueryClient
 const organization = { id: 'org-1', name: 'platform', role: 'owner' as const, memberCount: 3 }
 const user = { id: 'user-id', email: 'jordan@acme.dev', displayName: 'Jordan Lee', agentAutoApply: false, memberships: [] }
 const apiFolders = [
-  { folder: 'analytics', keys: ['SEGMENT_KEY'] },
-  { folder: 'production/api', keys: ['DATABASE_URL'] },
-  { folder: 'production/shared/resend', keys: ['RESEND_API_KEY'] },
-  { folder: 'staging/api', keys: ['DATABASE_URL'] },
+  { folder: 'analytics', keys: ['SEGMENT_KEY'], updatedAt: '2025-01-01T00:00:00Z' },
+  { folder: 'production/api', keys: ['DATABASE_URL'], updatedAt: '2025-01-01T00:00:00Z' },
+  { folder: 'production/shared/resend', keys: ['RESEND_API_KEY'], updatedAt: '2025-01-01T00:00:00Z' },
+  { folder: 'staging/api', keys: ['DATABASE_URL'], updatedAt: '2025-01-01T00:00:00Z' },
 ]
 const originalFetch = globalThis.fetch
 const originalAPIURL = process.env.VITE_API_URL
@@ -71,9 +71,12 @@ function toggle(name: string) {
   return act(() => { button.click() })
 }
 
-test('the root page lists top-level folders collapsed, with no root row', async () => {
+test('the root page lists top-level folders collapsed, with a current root row', async () => {
   await renderSidebar('')
   expect(container.querySelector('.account-sidebar-title')?.textContent).toBe('Secrets')
+  expect(container.querySelector('nav a')?.textContent).toBe('All folders')
+  expect(container.querySelector('nav a')?.getAttribute('aria-current')).toBe('page')
+  expect(container.querySelector('nav a')?.getAttribute('href')).toBe('/orgs/org-1/secrets')
   expect(rows()).toEqual([
     ['8px', 'leaf', 'analytics', '/orgs/org-1/secrets/analytics', null],
     ['8px', 'false', 'production', '/orgs/org-1/secrets/production', null],
@@ -83,6 +86,7 @@ test('the root page lists top-level folders collapsed, with no root row', async 
 
 test('the current folder and its parents start expanded, and the current row is marked', async () => {
   await renderSidebar('production/shared')
+  expect(container.querySelector('nav a')?.getAttribute('aria-current')).toBeNull()
   expect(rows()).toEqual([
     ['8px', 'leaf', 'analytics', '/orgs/org-1/secrets/analytics', null],
     ['8px', 'true', 'production', '/orgs/org-1/secrets/production', null],
@@ -133,16 +137,16 @@ test('the tree shows a skeleton while the folders load', async () => {
   expect(container.querySelector('nav')).toBeNull()
 })
 
-test('a Developer sees why the tree is empty', async () => {
+test('a forbidden folder list does not render a tree', async () => {
   request.mockImplementation(() => Promise.resolve(Response.json({ error: { code: 'SECRETS_FORBIDDEN' } }, { status: 403 })))
   await renderSidebar('')
-  expect(container.querySelector('[role="alert"]')?.textContent).toBe('Only the Owner and Admins can see secrets.')
+  expect(container.querySelector('nav')).toBeNull()
 })
 
-test('a failed load asks for a refresh', async () => {
+test('a failed folder list does not render a tree', async () => {
   request.mockImplementation(() => Promise.resolve(new Response(null, { status: 500 })))
   await renderSidebar('')
-  expect(container.querySelector('[role="alert"]')?.textContent).toBe('Could not load folders. Refresh the page to try again.')
+  expect(container.querySelector('nav')).toBeNull()
 })
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
@@ -156,7 +160,7 @@ test('a role change does not show the folders cached for the old role', async ()
   expect(rows()).toEqual([])
   expect(container.querySelector('[role="status"]')?.textContent).toBe('Loading folders...')
   await act(async () => { respond(new Response(null, { status: 403 })); await settle() })
-  expect(container.querySelector('[role="alert"]')?.textContent).toBe('Only the Owner and Admins can see secrets.')
+  expect(container.querySelector('nav')).toBeNull()
 })
 
 test('a request abandoned during the session refresh does not sign out', async () => {

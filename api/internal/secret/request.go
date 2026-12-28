@@ -7,6 +7,8 @@ import (
 	"io"
 	"net/http"
 	"regexp"
+	"time"
+	"unicode/utf8"
 )
 
 const (
@@ -14,6 +16,7 @@ const (
 	MaxBodyBytes  = 1 << 20
 	MaxValueBytes = 64 << 10
 	maxFolderPath = 512
+	maxNoteLength = 60
 )
 
 var (
@@ -22,10 +25,17 @@ var (
 )
 
 type Change struct {
-	Key    string  `json:"key"`
-	NewKey string  `json:"newKey"`
-	Value  *string `json:"value"`
-	Delete bool    `json:"delete"`
+	Key       string  `json:"key"`
+	NewKey    string  `json:"newKey"`
+	Value     *string `json:"value"`
+	Note      *string `json:"note"`
+	ExpiresOn *string `json:"expiresOn"`
+	Delete    bool    `json:"delete"`
+}
+
+func validDate(value string) bool {
+	date, err := time.Parse(time.DateOnly, value)
+	return err == nil && date.Year() > 0
 }
 
 type SaveRequest struct {
@@ -94,11 +104,18 @@ func (request SaveRequest) validate() error {
 		if change.Value != nil && len(*change.Value) > MaxValueBytes {
 			return requestError{http.StatusBadRequest, "SECRET_VALUE_TOO_LARGE", "Each value can have at most 64 KB."}
 		}
+		if change.Note != nil && utf8.RuneCountInString(*change.Note) > maxNoteLength {
+			return invalid("A note can have at most 60 characters.")
+		}
+		if change.ExpiresOn != nil && *change.ExpiresOn != "" && !validDate(*change.ExpiresOn) {
+			return invalid("Use an expiry date such as 2027-01-31.")
+		}
+		edits := change.NewKey != "" || change.Value != nil || change.Note != nil || change.ExpiresOn != nil
 		switch {
-		case change.Delete && (change.NewKey != "" || change.Value != nil):
-			return invalid("A deleted key cannot have a new key or a value.")
-		case !change.Delete && change.NewKey == "" && change.Value == nil:
-			return invalid("Each change needs delete, newKey, or value.")
+		case change.Delete && edits:
+			return invalid("A deleted key cannot have other changes.")
+		case !change.Delete && !edits:
+			return invalid("Each change needs delete, newKey, value, note, or expiresOn.")
 		case change.NewKey == change.Key:
 			return invalid("A new key must differ from the key.")
 		case keys[change.Key]:
