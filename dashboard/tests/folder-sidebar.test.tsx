@@ -365,6 +365,24 @@ test('a closed merged row stays closed when a new folder splits it', async () =>
   expect(rows().map(([, state, name]) => [state, name])).toEqual([['true', 'infra'], ['true', 'us-east'], ['leaf', 'db'], ['false', 'k8s']])
 })
 
+for (const [state, closed] of [['closed', true], ['open', false]] as const) {
+  test(`a folder that was ${state} stays ${state} when it merges with its parent`, async () => {
+    request.mockImplementation(() => Promise.resolve(Response.json(deepFolders)))
+    await renderSidebar('')
+    await splitMergedRow()
+    await toggle('infra')
+    await toggle('us-east')
+    await toggle('k8s')
+    if (closed) await toggle('k8s')
+    request.mockImplementation(() => Promise.resolve(Response.json(deepFolders)))
+    await act(async () => { await client.invalidateQueries() })
+    await act(async () => { await settle() })
+    expect(rows().map(([, open, name]) => [open, name])).toEqual([
+      ['true', 'infra'], [String(!closed), 'us-east/k8s'], ...(closed ? [] : [['leaf', 'api'], ['false', 'auth']]),
+    ])
+  })
+}
+
 test('pinned levels leave room for one ordinary row in a short sidebar', async () => {
   let resize!: (height: number) => void
   const disconnect = mock(() => {})

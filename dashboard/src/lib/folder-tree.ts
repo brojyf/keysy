@@ -51,9 +51,20 @@ export function mergedPaths(head: string, path: string): string[] {
   return pathAndAncestors(path).slice(head.split('/').length - 1)
 }
 
-export function openPaths(nodes: FolderNode[], expanded: Set<string>): string[] {
-  return nodes.flatMap(({ head, path, children }) => [
-    ...(children.length > 0 && expanded.has(head) ? mergedPaths(head, path) : []),
-    ...openPaths(children, expanded),
-  ])
+export function carryExpanded(previousTree: FolderNode[], tree: FolderNode[], expanded: Set<string>): Set<string> {
+  const next = new Set(expanded)
+  const closed = new Set<string>()
+  for (const { head, path } of parentRows(previousTree)) {
+    if (expanded.has(head)) mergedPaths(head, path).forEach((folder) => next.add(folder))
+    else closed.add(path)
+  }
+  for (const { head, path } of parentRows(tree)) {
+    const folders = mergedPaths(head, path)
+    if (folders.some((folder) => closed.has(folder))) folders.forEach((folder) => next.delete(folder))
+  }
+  return next
+}
+
+function parentRows(nodes: FolderNode[]): FolderNode[] {
+  return nodes.flatMap((node) => node.children.length > 0 ? [node, ...parentRows(node.children)] : [])
 }

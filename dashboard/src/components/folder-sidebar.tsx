@@ -6,7 +6,7 @@ import { useCurrentUser } from './current-user'
 import FolderLink from './folder-link'
 import FolderSearch from './folder-search'
 import ResizableSidebar from './resizable-sidebar'
-import { buildFolderTree, compactSubfolders, mergedPaths, openPaths, pathAndAncestors, type FolderNode } from '../lib/folder-tree'
+import { buildFolderTree, carryExpanded, compactSubfolders, mergedPaths, pathAndAncestors, type FolderNode } from '../lib/folder-tree'
 import { organizationPath } from '../lib/organization-route'
 import { secretFolderQueryOptions, type SecretFolder } from '../lib/secret-queries'
 import './folder-sidebar.css'
@@ -20,7 +20,7 @@ export default function FolderSidebar({ currentPath }: { currentPath: string }) 
   const [expandedTree, setExpandedTree] = useState(tree)
   if (expandedTree !== tree) {
     setExpandedTree(tree)
-    setExpanded((previous) => new Set([...previous, ...openPaths(expandedTree, previous)]))
+    setExpanded((previous) => carryExpanded(expandedTree, tree, previous))
   }
   const [expandedFor, setExpandedFor] = useState(currentPath)
   if (expandedFor !== currentPath) {
