@@ -239,7 +239,7 @@ test('a rejected or failed save keeps the draft', async () => {
   expect(container.querySelector('.account-save-error')?.textContent).toBe("Couldn't reach Keysy")
   respondToSave(() => Promise.resolve(new Response(null, { status: 503, headers: { 'X-Request-ID': 'request-1' } })))
   await submit()
-  expect(container.querySelector('.save-failed-request-id code')?.textContent).toBe('request-1')
+  expect(container.querySelector('.request-id code')?.textContent).toBe('request-1')
   expect(draft()).toBe('NEW_KEY')
   await press('Discard')
   expect(draft()).toBeUndefined()

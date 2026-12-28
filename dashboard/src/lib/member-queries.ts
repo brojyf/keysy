@@ -1,7 +1,7 @@
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiFetch } from './api-client'
 import type { Organization } from './organization'
-import { RequestError } from './request-error'
+import { parseResponse, RequestError } from './request-error'
 
 export type Member = { userId: string; name: string; email: string; role: Organization['role']; deleting: boolean }
 
@@ -102,8 +102,7 @@ export function memberQueryOptions(userID: string, organizationID: string, onSig
       const response = await apiFetch(`/v0/orgs/${encodeURIComponent(organizationID)}/members`, { signal })
       if (response.status === 401) { onSignedOut(); throw new RequestError(response) }
       if (response.status === 404) void client.invalidateQueries({ queryKey: ['organizations', userID], exact: true })
-      if (!response.ok) throw new RequestError(response)
-      const members = await response.json().then(parseMembers).catch(() => { throw new RequestError(response) })
+      const members = await parseResponse(response, parseMembers)
       const viewerRole = members.find((member) => member.userId === userID)?.role
       const cachedRole = client.getQueryData<Organization[]>(['organizations', userID])?.find(({ id }) => id === organizationID)?.role
       if (viewerRole && viewerRole !== cachedRole) void client.invalidateQueries({ queryKey: ['organizations', userID], exact: true })

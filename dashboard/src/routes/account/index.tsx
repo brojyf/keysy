@@ -8,7 +8,7 @@ import { parseSessionUser } from '../../lib/session-user'
 import { SettingsRow, SettingsSection } from '../../components/settings-section'
 import SaveBar from '../../components/save-bar'
 import SaveFailedDialog from '../../components/save-failed-dialog'
-import { RequestError } from '../../lib/request-error'
+import { parseResponse, RequestError } from '../../lib/request-error'
 import { useSaveBar } from '../../lib/use-save-bar'
 import ThemeSwitch from '../../components/theme-switch'
 import DeleteAccountDialog from '../../components/delete-account-dialog'
@@ -51,8 +51,7 @@ function GeneralPage() {
         onSignedOut()
         return
       }
-      if (!response.ok) throw new RequestError(response)
-      const updated = await response.json().then(parseSessionUser).catch(() => { throw new RequestError(response) })
+      const updated = await parseResponse(response, parseSessionUser)
       setDraft(updated.displayName)
       setSaveState('saved')
       onUserChange(updated)

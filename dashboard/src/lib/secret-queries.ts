@@ -1,7 +1,7 @@
 import { queryOptions } from '@tanstack/react-query'
 import { apiFetch } from './api-client'
 import type { Organization } from './organization'
-import { RequestError } from './request-error'
+import { parseResponse, RequestError } from './request-error'
 import type { SecretChange } from './secret-drafts'
 
 export type SecretDetail = { note?: string; expiresOn?: string }
@@ -32,8 +32,7 @@ export function secretFolderQueryOptions(userID: string, organizationID: string,
       if (response.status === 401) { onSignedOut(); throw new RequestError(response) }
       if (response.status === 403) throw new SecretsForbiddenError('Secrets forbidden')
       if (response.status === 404) void client.invalidateQueries({ queryKey: ['organizations', userID], exact: true })
-      if (!response.ok) throw new RequestError(response)
-      return response.json().then(parseSecretFolders).catch(() => { throw new RequestError(response) })
+      return parseResponse(response, parseSecretFolders)
     },
     retry: false,
     refetchOnWindowFocus: false,

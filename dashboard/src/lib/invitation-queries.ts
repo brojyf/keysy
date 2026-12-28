@@ -1,6 +1,6 @@
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiFetch } from './api-client'
-import { RequestError } from './request-error'
+import { parseResponse, RequestError } from './request-error'
 
 export type Invitation = { id: string; email: string; role: 'admin' | 'developer'; status: 'pending' | 'expired'; expiresAt: string }
 
@@ -23,8 +23,7 @@ export function invitationQueryOptions(userID: string, organizationID: string, o
       const response = await apiFetch(`/v0/orgs/${encodeURIComponent(organizationID)}/invitations`, { signal })
       if (response.status === 401) { onSignedOut(); throw new RequestError(response) }
       if (response.status === 404) void client.invalidateQueries({ queryKey: ['organizations', userID], exact: true })
-      if (!response.ok) throw new RequestError(response)
-      return response.json().then(parseInvitations).catch(() => { throw new RequestError(response) })
+      return parseResponse(response, parseInvitations)
     },
     retry: false,
     refetchOnWindowFocus: false,
