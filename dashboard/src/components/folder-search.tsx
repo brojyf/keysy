@@ -52,7 +52,7 @@ export default function FolderSearch({ folders, organizationID, children }: { fo
               const icon = result.type === 'key' ? providerIcon(result.name) : null
               return (
                 <li id={`${listId}-${index}`} role="option" aria-selected={index === selected} key={`${result.type}:${result.path}:${result.name}`}>
-                  <Link ref={(element) => { links.current[index] = element }} className="folder-search-result" to={organizationPath(organizationID, `/secrets/${result.path}`)}>
+                  <Link ref={(element) => { links.current[index] = element }} className="folder-search-result" tabIndex={-1} to={organizationPath(organizationID, `/secrets/${result.path}`)}>
                     {result.type === 'folder' ? <Folder size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden /> : icon
                       ? <svg width={16} height={16} viewBox={icon.viewBox} fill={icon.color} aria-hidden><path d={icon.path} /></svg>
                       : <KeyRound size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden />}

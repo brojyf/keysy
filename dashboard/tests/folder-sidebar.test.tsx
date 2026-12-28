@@ -269,6 +269,12 @@ async function search(value: string) {
 }
 const results = () => [...container.querySelectorAll<HTMLAnchorElement>('.folder-search-result')]
 
+test('search results stay out of the Tab order, so the box keeps the only focus', async () => {
+  await renderSidebar('')
+  await search('database')
+  expect(results().map((item) => item.getAttribute('tabindex'))).toEqual(['-1', '-1'])
+})
+
 test('search matches keys, folder names, paths, and parent-only folders without another request', async () => {
   await renderSidebar('')
   await search(' database ')
