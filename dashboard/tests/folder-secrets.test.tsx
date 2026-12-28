@@ -281,6 +281,68 @@ test('delete and undo stage changes, and save combines them with drafts', async 
   expect(saves()).toEqual([{ folder: 'production/api', changes: [{ key: 'NEW_KEY', value: '' }, { key: 'PEM', delete: true }] }])
 })
 
+test('undo restores an edited key, value, and note without reading again', async () => {
+  noted()
+  await renderFolder('production/api')
+  await edit('DATABASE_URL')
+  await input('Key of DATABASE_URL', 'DB_URL')
+  await input('Value of DATABASE_URL', 'new value')
+  await click('Edit note of DATABASE_URL')
+  await input('Note of DATABASE_URL', 'New note')
+  await click('Delete DATABASE_URL')
+  expect(container.querySelector('[aria-label="Value of DATABASE_URL"]')).toBeNull()
+  expect(button('Rename DATABASE_URL')?.textContent).toBe('DATABASE_URL')
+  expect(button('Rename DATABASE_URL')?.disabled).toBe(true)
+  expect(button('Edit DATABASE_URL')?.textContent).toBe('••••••••••••')
+  expect(button('Edit DATABASE_URL')?.disabled).toBe(true)
+  expect(button('Edit note of DATABASE_URL')?.textContent).toBe('Primary')
+  expect(button('Edit note of DATABASE_URL')?.disabled).toBe(true)
+  expect(container.querySelector('.account-save-count')?.textContent).toBe('1 unsaved change')
+
+  await click('Undo delete DATABASE_URL')
+  expect(container.querySelector<HTMLInputElement>('[aria-label="Key of DATABASE_URL"]')?.value).toBe('DB_URL')
+  expect(container.querySelector<HTMLTextAreaElement>('[aria-label="Value of DATABASE_URL"]')?.value).toBe('new value')
+  expect(button('Edit note of DATABASE_URL')?.textContent).toBe('New note')
+  expect(valueRequests()).toHaveLength(1)
+  await submit()
+  expect(saves()).toEqual([{ folder: 'production/api', changes: [{ key: 'DATABASE_URL', newKey: 'DB_URL', value: 'new value', note: 'New note' }] }])
+})
+
+test('undo restores an invalid unread rename and saving it while marked sends only the delete', async () => {
+  serveFolders()
+  await renderFolder('production/api')
+  await click('Rename PEM')
+  await input('Key of PEM', 'EMPTY')
+  expect(textButton('Save')?.disabled).toBe(true)
+  await click('Delete PEM')
+  expect(container.querySelector('.account-save-count')?.textContent).toBe('1 unsaved change')
+  expect(textButton('Save')?.disabled).toBe(false)
+
+  await click('Undo delete PEM')
+  expect(button('Rename PEM')?.textContent).toBe('EMPTY')
+  expect(textButton('Save')?.disabled).toBe(true)
+  await click('Delete PEM')
+  await submit()
+  expect(saves()).toEqual([{ folder: 'production/api', changes: [{ key: 'PEM', delete: true }] }])
+  expect(valueRequests()).toEqual([])
+})
+
+test('a marked rename frees its draft name and undo keeps the unchanged value masked', async () => {
+  await renderFolder('production/api')
+  await edit('PEM')
+  await input('Key of PEM', 'NEW_KEY')
+  await click('Delete PEM')
+  await press('Create secret')
+  await input('Key of new secret', 'NEW_KEY')
+  expect(textButton('Save')?.disabled).toBe(false)
+
+  await click('Undo delete PEM')
+  expect(button('Rename PEM')?.textContent).toBe('NEW_KEY')
+  expect(button('Edit PEM')?.textContent).toBe('••••••••••••')
+  expect(textButton('Save')?.disabled).toBe(true)
+  expect(valueRequests()).toHaveLength(1)
+})
+
 test('discard and failed saves retain the correct delete state', async () => {
   respondToSave(() => Promise.reject(new Error('offline')))
   await renderFolder('production/api')
@@ -289,6 +351,28 @@ test('discard and failed saves retain the correct delete state', async () => {
   expect(button('Undo delete PEM')).not.toBeNull()
   await press('Discard')
   expect(button('Delete PEM')).not.toBeNull()
+})
+
+test('discard aborts a pending edit read and ignores a late value', async () => {
+  const response = Promise.withResolvers<Response>()
+  respondToValue(() => response.promise)
+  await renderFolder('production/api')
+  await click('Delete PEM')
+  await edit('DATABASE_URL')
+  expect(button('Edit DATABASE_URL')?.getAttribute('aria-busy')).toBe('true')
+  const signal = request.mock.calls.find(([url]) => url.includes('/secrets/value'))![1].signal as AbortSignal
+
+  await press('Discard')
+  const busyAfterDiscard = button('Edit DATABASE_URL')?.getAttribute('aria-busy')
+  const abortedAfterDiscard = signal.aborted
+  const focused = button('Edit EMPTY')!
+  await act(() => focused.focus())
+  expect(document.activeElement).toBe(focused)
+  await act(async () => { response.resolve(Response.json({ value: 'late value' })); await settle() })
+
+  expect({ busyAfterDiscard, abortedAfterDiscard, editor: container.querySelector('[aria-label="Value of DATABASE_URL"]')?.tagName, keptFocus: document.activeElement === focused }).toEqual({
+    busyAfterDiscard: null, abortedAfterDiscard: true, editor: undefined, keptFocus: true,
+  })
 })
 
 test('root lists direct folders in name order', async () => {

@@ -43,9 +43,9 @@ export default function SecretTable({ folder, keys, details, header, pathFolders
   const [error, setError] = useState<{ kind: 'network' } | { kind: 'rejected'; message: string } | { kind: 'failed'; requestId: string | null } | null>(null)
   useEffect(() => () => request.current?.abort(), [])
 
-  const drafts = allDrafts.filter(({ original }) => !original || keys.includes(original.key))
-  const newDrafts = drafts.filter(({ original }) => !original)
   const marked = deleted.filter((key) => keys.includes(key))
+  const drafts = allDrafts.filter(({ original }) => !original || (keys.includes(original.key) && !marked.includes(original.key)))
+  const newDrafts = drafts.filter(({ original }) => !original)
   const savedNote = (key: string) => details?.[key]?.note ?? ''
   const noted = Object.keys(notes).filter((key) => keys.includes(key) && !marked.includes(key) && notes[key] !== savedNote(key))
   const count = new Set([...drafts.filter(isChanged).map(({ id, original }) => original?.key ?? id), ...noted, ...marked]).size
@@ -79,6 +79,8 @@ export default function SecretTable({ folder, keys, details, header, pathFolders
   }
 
   function discard() {
+    request.current?.abort()
+    setReading(null)
     changeDrafts([])
     setDeleted([])
     setNotes({})
@@ -130,8 +132,16 @@ export default function SecretTable({ folder, keys, details, header, pathFolders
   function mark(key: string, remove: boolean) {
     request.current?.abort()
     setReading(null)
-    setDrafts((current) => current.filter((draft) => draft.original?.key !== key))
-    cancelNote(key)
+    if (remove) {
+      setDrafts((current) => current.flatMap((draft): SecretDraft[] => {
+        const { original } = draft
+        if (original?.key !== key || draft.value !== original.value) return [draft]
+        if (draft.key === key) return []
+        return [{ ...draft, value: '', original: { key, value: '' }, unread: true }]
+      }))
+      setEditingKey((current) => current === key ? null : current)
+      setEditingNote((current) => current === key ? null : current)
+    }
     setDeleted((current) => remove ? [...current, key] : current.filter((item) => item !== key))
     setError(null)
     if (saved) setSaveState('idle')
@@ -164,9 +174,13 @@ export default function SecretTable({ folder, keys, details, header, pathFolders
     }
   }
 
-  const noteCell = (key: string) => editingNote === key
-    ? <NoteInput name={key} value={notes[key] ?? savedNote(key)} disabled={saving} autoFocus onChange={(note) => changeNote(key, note)} onBlur={() => setEditingNote((current) => current === key ? null : current)} onCancel={() => cancelNote(key)} />
-    : <NoteToggle name={key} value={notes[key] ?? savedNote(key)} disabled={saving || marked.includes(key)} onClick={() => setEditingNote(key)} />
+  const noteCell = (key: string) => {
+    const isDeleted = marked.includes(key)
+    const value = isDeleted ? savedNote(key) : notes[key] ?? savedNote(key)
+    return editingNote === key && !isDeleted
+      ? <NoteInput name={key} value={value} disabled={saving} autoFocus onChange={(note) => changeNote(key, note)} onBlur={() => setEditingNote((current) => current === key ? null : current)} onCancel={() => cancelNote(key)} />
+      : <NoteToggle name={key} value={value} disabled={saving || isDeleted} onClick={() => setEditingNote(key)} />
+  }
 
   const row = (draft: SecretDraft) => (
     <DraftRow key={draft.id} draft={draft} issue={pathFolders ? pathDetails(draft).issue : draftIssue(draft, drafts, keys)} hint={pathFolders && !pathDetails(draft).issue && isChanged(draft) && !pathFolders.some((item) => item.folder === pathDetails(draft).target) ? `Creates folder ${pathDetails(draft).target}` : undefined} pathMode={!!pathFolders} disabled={saving} keyRef={draft === drafts[0] ? firstKeyRef : undefined}
