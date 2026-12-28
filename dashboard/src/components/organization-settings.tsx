@@ -4,7 +4,7 @@ import { openDialog } from '../lib/dialog-controls'
 import { useSaveBar } from '../lib/use-save-bar'
 import SaveBar from './save-bar'
 import SaveFailedDialog from './save-failed-dialog'
-import { SaveRequestError } from '../lib/save-request-error'
+import { RequestError } from '../lib/request-error'
 import Button from './button'
 import { useCurrentUser } from './current-user'
 import DeleteOrganizationDialog from './delete-organization-dialog'
@@ -53,7 +53,7 @@ export default function OrganizationSettings() {
       setNameDraft(null)
       setSaveState('saved')
     } catch (error) {
-      if (error instanceof SaveRequestError) {
+      if (error instanceof RequestError) {
         setRequestId(error.requestId)
         if (saveFailedDialog.current) openDialog(saveFailedDialog.current)
       } else setRenameError(true)

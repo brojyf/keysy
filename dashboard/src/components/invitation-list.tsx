@@ -8,6 +8,7 @@ import CancelInvitationDialog from './cancel-invitation-dialog'
 import ChangeInvitationRoleDialog from './change-invitation-role-dialog'
 import { useCurrentUser } from './current-user'
 import InviteMemberDialog from './invite-member-dialog'
+import LoadFailed from './load-failed'
 import { InvitationTableSkeleton } from './loading-skeleton'
 import MoreMenu from './more-menu'
 import { usePeopleNav } from './people-nav'
@@ -57,7 +58,7 @@ export default function InvitationList() {
   const hasActions = owner || organization?.role === 'admin'
   const columnCount = hasActions ? 4 : 3
   const search = query.trim().toLowerCase()
-  const invitations = (invitationQuery.isError ? [] : invitationQuery.data ?? [])
+  const invitations = (invitationQuery.data ?? [])
     .filter(({ email }) => email.includes(search))
     .sort((a, b) => (direction === 'ascending' ? 1 : -1) * a.email.localeCompare(b.email))
 
@@ -143,12 +144,14 @@ export default function InvitationList() {
 
   return (
     <SettingsLayout title="People" className="member-page" Icon={Users} heading="Invitations" nav={nav}>
-      <div className="account-toolbar">
-        <TableSearch label="Search invitations" value={query} onChange={setQuery} />
-        {hasActions && <Button variant="primary" onClick={openInviteDialog}>Invite member</Button>}
-      </div>
+      {!invitationQuery.isError && (
+        <div className="account-toolbar">
+          <TableSearch label="Search invitations" value={query} onChange={setQuery} />
+          {hasActions && <Button variant="primary" onClick={openInviteDialog}>Invite member</Button>}
+        </div>
+      )}
       <div ref={tooltipRef} className="invitation-table-region">
-        {invitationQuery.isPending ? (
+        {invitationQuery.isError ? <LoadFailed things="invitations" query={invitationQuery} /> : invitationQuery.isPending ? (
           <>
             <p role="status" className="visually-hidden">Loading invitations...</p>
             <InvitationTableSkeleton />
@@ -197,7 +200,6 @@ export default function InvitationList() {
                     )}
                   </tr>
                 ))}
-                {invitationQuery.isError && <tr><td className="account-table-empty" colSpan={columnCount} role="alert">Could not load invitations. Refresh the page to try again.</td></tr>}
                 {invitationQuery.isSuccess && invitations.length === 0 && (
                   <tr><td className="account-table-empty" colSpan={columnCount}>{search ? `No invitations match “${query.trim()}”` : 'No invitations'}</td></tr>
                 )}

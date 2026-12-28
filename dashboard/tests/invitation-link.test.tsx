@@ -121,7 +121,7 @@ for (const [name, response, message, requestId] of [
     expect(container.querySelector('dialog')?.open).toBe(true)
     expect(container.textContent).toContain("Couldn't load invitation")
     expect(container.textContent).toContain(message)
-    expect(container.querySelector('.save-failed-request-id code')?.textContent ?? null).toBe(requestId)
+    expect(container.querySelector('.request-id code')?.textContent ?? null).toBe(requestId)
     expect(container.textContent?.includes('Request ID')).toBe(!!requestId)
   })
 }

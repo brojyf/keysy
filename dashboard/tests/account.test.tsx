@@ -22,6 +22,7 @@ let root: Root
 let container: HTMLDivElement
 const organizations = [{ id: 'org-1', name: 'platform', role: 'developer' as const, memberCount: 12 }, { id: 'org-2', name: 'marketing-site', role: 'admin' as const, memberCount: 4 }, { id: 'org-3', name: 'z-owner', role: 'owner' as const, memberCount: 1 }]
 const user = { id: 'user-id', email: 'member@example.com', displayName: 'Test Member', agentAutoApply: false, memberships: [] }
+const { testLoadFailed } = await import('./load-failed-cases')
 const originalFetch = globalThis.fetch
 const originalAPIURL = process.env.VITE_API_URL
 const originalAuthURL = process.env.VITE_AUTH_URL
@@ -355,11 +356,20 @@ test('Sessions search matches the client or the device', async () => {
   expect(tableRows()).toEqual([['No sessions match “acme”']])
 })
 
-test('Sessions shows a load failure in the table', async () => {
+testLoadFailed('Sessions', {
+  heading: 'Could not load sessions',
+  container: () => container,
+  load: async (respond) => { request.mockImplementation(respond); await renderSessions() },
+  recover: () => sessionsAPI(),
+  expectContent: () => expect(tableRows()).toHaveLength(3),
+})
+
+test('a sessions load failure keeps the page and drops the table', async () => {
   request.mockImplementation(() => Promise.resolve(new Response(null, { status: 500 })))
   await renderSessions()
-  expect(tableRows()).toEqual([['Could not load sessions. Refresh the page to try again.']])
-  expect(container.querySelector('tbody td')?.getAttribute('role')).toBe('alert')
+  expect(container.querySelector('h1')?.textContent).toBe('Sessions')
+  expect(container.querySelector('.account-sidebar')).not.toBeNull()
+  expect(container.querySelector('table, input')).toBeNull()
 })
 
 test('an expired session on the sessions list signs out', async () => {

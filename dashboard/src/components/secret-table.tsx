@@ -12,7 +12,7 @@ import { Expiry, NoteInput, NoteToggle } from './secret-metadata'
 import { openDialog } from '../lib/dialog-controls'
 import { providerIcon } from '../lib/provider-icons'
 import { useSecretIcons } from '../lib/secret-icons'
-import { SaveRequestError } from '../lib/save-request-error'
+import { RequestError } from '../lib/request-error'
 import { applyChanges, draftIssue, folderIssue, isChanged, toChanges, type SecretChange, type SecretDraft } from '../lib/secret-drafts'
 import { readSecretValue, saveSecrets, secretFolderQueryOptions, type SecretDetail, type SecretFolder } from '../lib/secret-queries'
 import { useSaveBar } from '../lib/use-save-bar'
@@ -196,7 +196,7 @@ export default function SecretTable({ folder, keys, details, header, pathFolders
       setSaveState(result === 'saved' ? 'saved' : 'idle')
     } catch (failure) {
       setSaveState('idle')
-      if (failure instanceof SaveRequestError) {
+      if (failure instanceof RequestError) {
         setError({ kind: 'failed', requestId: failure.requestId })
         if (saveFailedDialog.current) openDialog(saveFailedDialog.current)
       } else setError({ kind: 'network' })

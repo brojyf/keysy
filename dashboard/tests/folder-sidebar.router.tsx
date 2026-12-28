@@ -8,6 +8,7 @@ import { CurrentUserContext } from '../src/components/current-user'
 import FolderSidebar from '../src/components/folder-sidebar'
 import FolderSecrets from '../src/components/folder-secrets'
 import SecretsPage from '../src/pages/secrets'
+import { testLoadFailed } from './load-failed-cases'
 
 let browser: Window
 let root: Root
@@ -114,8 +115,8 @@ test('a forbidden folder list at the root hides the sidebar', async () => {
   globalThis.fetch = (async () => { requests++; return new Response(null, { status: 403 }) }) as unknown as typeof fetch
   await renderSecrets('')
   expect(container.querySelector('.account-sidebar')).toBeNull()
-  expect(container.querySelector('h2')?.textContent).toBe("You can't view secrets")
-  expect(container.textContent).toContain('Only the Owner and Admins can see secrets.')
+  expect(container.querySelector('h2')?.textContent).toBe('No visible secrets in your scope')
+  expect(container.textContent).toContain('Ask the Owner or an Admin for access.')
   expect(container.textContent).not.toContain('No secrets yet')
   expect(requests).toBe(1)
 })
@@ -161,14 +162,13 @@ for (const path of ['', 'production']) {
     await renderSecrets(path)
     expect(container.querySelector('.account-sidebar')).toBeNull()
     expect(container.querySelector('[role="alert"] h2')?.textContent).toBe('Could not load secrets')
-    expect(container.querySelector('[role="alert"] p')?.textContent).toBe('Refresh the page to try again.')
   })
   test(`a developer at ${path || 'root'} never sees the sidebar`, async () => {
     globalThis.fetch = (() => new Promise(() => {})) as unknown as typeof fetch
     await renderSecrets(path, 'developer')
     expect(container.querySelector('.account-sidebar')).toBeNull()
-    expect(container.querySelector('h2')?.textContent).toBe("You can't view secrets")
-    expect(container.textContent).toContain('Only the Owner and Admins can see secrets.')
+    expect(container.querySelector('h2')?.textContent).toBe('No visible secrets in your scope')
+    expect(container.textContent).toContain('Ask the Owner or an Admin for access.')
   })
 }
 
@@ -185,7 +185,16 @@ for (const status of [500, 403]) test(`a ${status} refetch handles an open draft
     expect(container.querySelector<HTMLInputElement>('.secret-draft input')?.value).toBe('NEW_KEY')
     expect(container.querySelector('nav[aria-label="Folders"]')).not.toBeNull()
   } else {
-    expect(container.querySelector('h2')?.textContent).toBe("You can't view secrets")
+    expect(container.querySelector('h2')?.textContent).toBe('No visible secrets in your scope')
+    expect(container.textContent).toContain('Ask the Owner or an Admin for access.')
     expect(container.querySelector('.account-sidebar')).toBeNull()
   }
+})
+
+testLoadFailed('Secrets', {
+  heading: 'Could not load secrets',
+  container: () => container,
+  load: async (respond) => { globalThis.fetch = respond as unknown as typeof fetch; await renderSecrets('') },
+  recover: () => { globalThis.fetch = (async () => Response.json([{ folder: 'production', keys: ['DATABASE_URL'], updatedAt: '2025-01-01T00:00:00Z' }])) as unknown as typeof fetch },
+  expectContent: () => expect(container.querySelector('.account-sidebar')).not.toBeNull(),
 })
