@@ -6,7 +6,7 @@ import { useCurrentUser } from './current-user'
 import FolderLink from './folder-link'
 import FolderSearch from './folder-search'
 import ResizableSidebar from './resizable-sidebar'
-import { buildFolderTree, carryExpanded, compactSubfolders, mergedPaths, pathAndAncestors, type FolderNode } from '../lib/folder-tree'
+import { buildFolderTree, compactSubfolders, expandNewlyMerged, isExpanded, mergedPaths, pathsToOpen, type FolderNode } from '../lib/folder-tree'
 import { organizationPath } from '../lib/organization-route'
 import { secretFolderQueryOptions, type SecretFolder } from '../lib/secret-queries'
 import './folder-sidebar.css'
@@ -16,21 +16,21 @@ export default function FolderSidebar({ currentPath }: { currentPath: string }) 
   const organizationID = organization?.id ?? ''
   const folderQuery = useQuery({ ...secretFolderQueryOptions(user.id, organizationID, organization?.role, onSignedOut), enabled: !!organization })
   const tree = useMemo(() => compactSubfolders(buildFolderTree((folderQuery.data ?? []).map(({ folder }) => folder))), [folderQuery.data])
-  const [expanded, setExpanded] = useState(() => new Set(pathAndAncestors(currentPath)))
+  const [expanded, setExpanded] = useState(() => new Set(pathsToOpen(tree, currentPath)))
   const [expandedTree, setExpandedTree] = useState(tree)
   if (expandedTree !== tree) {
     setExpandedTree(tree)
-    setExpanded((previous) => carryExpanded(expandedTree, tree, previous))
+    setExpanded((previous) => expandNewlyMerged(expandedTree, tree, previous))
   }
   const [expandedFor, setExpandedFor] = useState(currentPath)
   if (expandedFor !== currentPath) {
     setExpandedFor(currentPath)
-    setExpanded((previous) => new Set([...previous, ...pathAndAncestors(currentPath)]))
+    setExpanded((previous) => new Set([...previous, ...pathsToOpen(tree, currentPath)]))
   }
-  const toggle = (head: string, path: string) => {
+  const toggle = (row: FolderNode) => {
     const next = new Set(expanded)
-    const open = next.has(head)
-    for (const folder of mergedPaths(head, path)) {
+    const open = isExpanded(row, expanded)
+    for (const folder of mergedPaths(row.head, row.path)) {
       if (open) next.delete(folder)
       else next.add(folder)
     }
@@ -65,7 +65,7 @@ function keepRowInPlace(control: Element) {
   control.closest('.folder-tree-scroll')!.scrollTop -= stuckBy
 }
 
-type FolderTreeProps = { nodes: FolderNode[]; organizationID: string; currentPath: string; expanded: Set<string>; onToggle: (head: string, path: string) => void }
+type FolderTreeProps = { nodes: FolderNode[]; organizationID: string; currentPath: string; expanded: Set<string>; onToggle: (row: FolderNode) => void }
 
 function FolderTree({ folders, ...tree }: FolderTreeProps & { folders: SecretFolder[] }) {
   const { organizationID, currentPath } = tree
@@ -98,14 +98,15 @@ function FolderList({ nodes, depth, ...props }: FolderListProps) {
   const { organizationID, currentPath, expanded, onToggle, pinnedLevels } = props
   return (
     <ul className="folder-tree" style={depth ? { '--guide-left': `${3 + depth * 12}px` } as CSSProperties : undefined}>
-      {nodes.map(({ name, head, path, children }) => {
-        const open = children.length > 0 && expanded.has(head)
+      {nodes.map((node) => {
+        const { name, head, path, children } = node
+        const open = children.length > 0 && isExpanded(node, expanded)
         const current = path === currentPath
         const passedThrough = currentPath.length >= head.length && path.startsWith(`${currentPath}/`)
         const pinned = open && depth < pinnedLevels
         const toggleFrom = (control: Element) => {
           keepRowInPlace(control)
-          onToggle(head, path)
+          onToggle(node)
         }
         return (
           <li key={head} style={{ '--depth': depth, '--pinned-levels': Math.min(depth, pinnedLevels) } as CSSProperties}>

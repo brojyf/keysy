@@ -383,6 +383,31 @@ for (const [state, closed] of [['closed', true], ['open', false]] as const) {
   })
 }
 
+test('a parent stays open and its closed subfolder stays closed after they merge and split again', async () => {
+  request.mockImplementation(() => Promise.resolve(Response.json(deepFolders)))
+  await renderSidebar('')
+  await splitMergedRow()
+  await toggle('infra')
+  await toggle('us-east')
+  request.mockImplementation(() => Promise.resolve(Response.json(deepFolders)))
+  await act(async () => { await client.invalidateQueries() })
+  await act(async () => { await settle() })
+  expect(rows().map(([, state, name]) => [state, name])).toEqual([['true', 'infra'], ['false', 'us-east/k8s']])
+  await splitMergedRow()
+  expect(rows().map(([, state, name]) => [state, name])).toEqual([['true', 'infra'], ['true', 'us-east'], ['leaf', 'db'], ['false', 'k8s']])
+})
+
+test('a current folder inside a merged row opens that row when the folders are already loaded', async () => {
+  request.mockImplementation(() => Promise.resolve(Response.json(deepFolders)))
+  const opened = [['true', 'infra'], ['true', 'us-east/k8s'], ['leaf', 'api'], ['false', 'auth']]
+  await renderSidebar('')
+  await renderSidebar('infra/us-east')
+  expect(rows().map(([, state, name]) => [state, name])).toEqual(opened)
+  await act(() => root.render(null))
+  await renderSidebar('infra/us-east')
+  expect(rows().map(([, state, name]) => [state, name])).toEqual(opened)
+})
+
 test('pinned levels leave room for one ordinary row in a short sidebar', async () => {
   let resize!: (height: number) => void
   const disconnect = mock(() => {})
