@@ -13,6 +13,7 @@ import { useSaveBar } from '../../lib/use-save-bar'
 import ThemeSwitch from '../../components/theme-switch'
 import DeleteAccountDialog from '../../components/delete-account-dialog'
 import { openDialog } from '../../lib/dialog-controls'
+import { setSecretIcons, useSecretIcons } from '../../lib/secret-icons'
 import NameInput from '../../components/name-input'
 import { validateName } from '../../lib/name-validation'
 
@@ -23,6 +24,7 @@ function GeneralPage() {
   const [pendingAutoApply, setPendingAutoApply] = useState<boolean | null>(null)
   const settingSaving = pendingAutoApply !== null
   const [settingError, setSettingError] = useState(false)
+  const secretIcons = useSecretIcons()
   const trimmed = draft.trim()
   const changed = trimmed !== user.displayName
   const nameIssue = validateName(draft)
@@ -102,6 +104,9 @@ function GeneralPage() {
       <SettingsSection title="Appearance">
         <SettingsRow label="Theme" control>
           <ThemeSwitch />
+        </SettingsRow>
+        <SettingsRow label="Show secret icons" control>
+          <button className="account-switch" type="button" role="switch" aria-checked={secretIcons} aria-label="Show secret icons" onClick={() => setSecretIcons(!secretIcons)} />
         </SettingsRow>
       </SettingsSection>
       <SettingsSection title="Danger zone" danger>

@@ -39,7 +39,7 @@ func (s Store) ListEvents(ctx context.Context, orgID uuid.UUID, f filters) (page
 	}
 	if f.Query != "" {
 		pattern := "%" + escapeLike(f.Query) + "%"
-		base = base.Where(`(actor_email ILIKE ? ESCAPE '\' OR target ILIKE ? ESCAPE '\')`, pattern, pattern)
+		base = base.Where(`(actor_email ILIKE ? ESCAPE '\' OR target ILIKE ? ESCAPE '\' OR details->>'to' ILIKE ? ESCAPE '\')`, pattern, pattern, pattern)
 	}
 	if f.Action != "" {
 		base = base.Where("action = ?", f.Action)

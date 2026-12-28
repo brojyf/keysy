@@ -34,7 +34,8 @@ test('saved changes update the cached folder list', () => {
   const changed = applyChanges(folders, 'api', [{ key: 'A', newKey: 'Z' }, { key: 'M', value: '1' }, { key: 'B', value: '2' }])
   assert.deepEqual(changed.map(({ folder, keys }) => ({ folder, keys })), [{ folder: 'web', keys: ['C'] }, { folder: 'api', keys: ['B', 'M', 'Z'] }])
   assert.deepEqual(applyChanges(folders, 'api', [{ key: 'A', delete: true }])[1].keys, ['B'])
-  assert.deepEqual(applyChanges(folders, 'web', [{ key: 'C', delete: true }]), [folders[0]])
+  assert.deepEqual(applyChanges(folders, 'web', [{ key: 'C', delete: true }])[1].keys, [])
+  assert.deepEqual(applyChanges(folders, 'none', [{ key: 'C', delete: true }]), folders)
   assert.deepEqual(applyChanges([], 'new', [{ key: 'A', value: '1' }])[0].keys, ['A'])
 })
 
@@ -45,7 +46,11 @@ test('saved changes update the cached folder timestamp', () => {
   assert.ok(Date.parse(result[0].updatedAt) >= before)
   assert.deepEqual(result[0].keys, ['A', 'B'])
   assert.deepEqual(applyChanges(folders, 'api', []), folders)
-  assert.deepEqual(applyChanges(folders, 'api', [{ key: 'A', delete: true }, { key: 'B', delete: true }]), [])
+  assert.deepEqual(applyChanges(folders, 'api', [{ key: 'A', delete: true }, { key: 'B', delete: true }])[0].keys, [])
+})
+
+test('an empty folder can get subfolders', () => {
+  assert.equal(folderIssue('production/v2', [{ folder: 'production', keys: [], updatedAt: '2025-01-01T00:00:00Z' }]), null)
 })
 
 test('a folder holds secrets or subfolders, not both', () => {
@@ -54,4 +59,10 @@ test('a folder holds secrets or subfolders, not both', () => {
   assert.equal(folderIssue('production', folders), 'This folder has subfolders, so it cannot hold secrets.')
   assert.equal(folderIssue('production/api/v2', folders), 'production/api holds secrets, so it cannot have subfolders.')
   for (const path of ['', '/a', 'a/', 'a//b', 'A', 'a b', 'a'.repeat(65), Array(9).fill('a'.repeat(60)).join('/')]) assert.match(folderIssue(path, folders) ?? '', /^Use a-z/, path)
+})
+
+test('saved changes move and clear the cached notes', () => {
+  const folders = [{ folder: 'api', keys: ['A', 'B'], updatedAt: '2025-01-01T00:00:00Z', details: { A: { note: 'a', expiresOn: '2027-01-02' }, B: { note: 'b' } } }]
+  assert.deepEqual(applyChanges(folders, 'api', [{ key: 'A', newKey: 'B' }, { key: 'B', delete: true }])[0].details, { B: { note: 'a', expiresOn: '2027-01-02' } })
+  assert.deepEqual(applyChanges(folders, 'api', [{ key: 'B', note: '' }, { key: 'A', note: 'z' }])[0].details, { A: { note: 'z', expiresOn: '2027-01-02' } })
 })

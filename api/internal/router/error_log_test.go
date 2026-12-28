@@ -25,6 +25,7 @@ func TestEveryDatabaseFailureLogsItsCause(t *testing.T) {
 		"PATCH /v0/orgs/:orgId/members/:userId":           `{"role":"admin"}`,
 		"PATCH /v0/orgs/:orgId/secrets":                   `{"folder":"app","changes":[{"key":"A","value":"v"}]}`,
 		"POST /v0/orgs/:orgId/invitations":                `{"email":"private@example.com","role":"admin"}`,
+		"POST /v0/orgs/:orgId/secrets/move":               `{"keys":["A"],"folder":"app","toFolder":"other"}`,
 		"POST /v0/orgs/:orgId/transfer-ownership":         `{"userId":"` + id + `"}`,
 	}
 	queries := map[string]string{"GET /v0/orgs/:orgId/secrets/value": "?folder=app&key=A"}
