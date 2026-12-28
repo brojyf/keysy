@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { applyChanges, draftIssue, folderIssue, isChanged, toChanges } from '../src/lib/secret-drafts.ts'
+import { applyChanges, applyMove, draftIssue, folderIssue, isChanged, toChanges } from '../src/lib/secret-drafts.ts'
+import type { SecretFolder } from '../src/lib/secret-queries.ts'
 
 const created = (id: string, key: string, value = 'v') => ({ id, key, value })
 const edited = (from: string, key: string, value = 'old') => ({ id: `edit-${from}`, key, value, original: { key: from, value: 'old' } })
@@ -59,6 +60,20 @@ test('a folder holds secrets or subfolders, not both', () => {
   assert.equal(folderIssue('production', folders), 'This folder has subfolders, so it cannot hold secrets.')
   assert.equal(folderIssue('production/api/v2', folders), 'production/api holds secrets, so it cannot have subfolders.')
   for (const path of ['', '/a', 'a/', 'a//b', 'A', 'a b', 'a'.repeat(65), Array(9).fill('a'.repeat(60)).join('/')]) assert.match(folderIssue(path, folders) ?? '', /^Use a-z/, path)
+})
+
+test('a move takes the key from one folder and adds it to another', () => {
+  const folders = [{ folder: 'api', keys: ['A'], updatedAt: '2025-01-01T00:00:00Z' }, { folder: 'web', keys: ['B'], updatedAt: '2025-01-01T00:00:00Z' }]
+  const moved = applyMove(folders, ['A'], 'api', 'web')
+  assert.deepEqual(moved.map(({ folder, keys }) => [folder, keys]), [['api', []], ['web', ['A', 'B']]])
+  assert.deepEqual(applyMove(moved, ['A'], 'web', 'api').map(({ folder, keys }) => [folder, keys]).sort(), [['api', ['A']], ['web', ['B']]])
+})
+
+test('a move takes the note and expiry with the key', () => {
+  const detail = { note: 'a', expiresOn: '2027-01-02' }
+  const folders: SecretFolder[] = [{ folder: 'api', keys: ['A', 'B'], updatedAt: '2025-01-01T00:00:00Z', details: { A: detail, B: { note: 'b' } } }, { folder: 'web', keys: ['C'], updatedAt: '2025-01-01T00:00:00Z', details: { C: { note: 'c' } } }]
+  const moved = applyMove(folders, ['A'], 'api', 'web')
+  assert.deepEqual(moved.map(({ folder, details }) => [folder, details]), [['api', { B: { note: 'b' } }], ['web', { C: { note: 'c' }, A: detail }]])
 })
 
 test('saved changes move and clear the cached notes', () => {

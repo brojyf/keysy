@@ -7,7 +7,7 @@ import { useCurrentUser } from '../components/current-user'
 import IconButton from '../components/icon-button'
 import LoadFailed from '../components/load-failed'
 import { AuditLogTableSkeleton } from '../components/loading-skeleton'
-import { actionLabel, eventDetails, formatEventTime, formatEventTimestamp, secretChanges } from '../lib/audit-log-format'
+import { actionLabel, eventDetails, formatEventTime, formatEventTimestamp, movedSecrets, secretChanges } from '../lib/audit-log-format'
 import { auditLogQueryOptions, type AuditEvent } from '../lib/audit-log-queries'
 import { auditLogParams, type AuditFilter } from '../lib/audit-log-search'
 import { useTooltipDismissal } from '../lib/use-tooltip-dismissal'
@@ -87,7 +87,7 @@ function AuditLogContent({ initialQ }: { initialQ: string }) {
 
 function AuditLogRow({ event, now }: { event: AuditEvent; now: Date }) {
   const [expanded, setExpanded] = useState(false)
-  const secrets = event.action === 'secrets_updated' ? secretChanges(event.details) : null
+  const secrets = event.action === 'secrets_updated' ? secretChanges(event.details) : event.action === 'secret_moved' ? movedSecrets(event.details) : null
   const expandable = (secrets?.keyCount ?? 0) >= 2
   const toggle = () => setExpanded((current) => !current)
   return (
@@ -95,7 +95,7 @@ function AuditLogRow({ event, now }: { event: AuditEvent; now: Date }) {
       <td><span className="audit-log-time" tabIndex={0} data-tooltip={formatEventTimestamp(event.occurredAt)}>{formatEventTime(event.occurredAt, now)}</span></td>
       <td>{event.actorEmail}</td>
       <td>{secrets?.label ?? actionLabel(event.action)}</td>
-      <td className={event.action === 'secrets_updated' && event.target !== null ? 'audit-log-code' : undefined}>{event.target ?? '-'}</td>
+      <td className={secrets && event.target !== null ? 'audit-log-code' : undefined}>{event.target ?? '-'}</td>
       <td>
         {expandable ? <>
           <div className="audit-log-summary">

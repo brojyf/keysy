@@ -5,6 +5,7 @@ import { useCurrentUser } from '../components/current-user'
 import FolderSecrets from '../components/folder-secrets'
 import FolderSidebar from '../components/folder-sidebar'
 import LoadFailed from '../components/load-failed'
+import MovedSecretProvider from '../components/moved-secret-provider'
 import { secretFolderQueryOptions, SecretsForbiddenError } from '../lib/secret-queries'
 
 export default function SecretsPage() {
@@ -22,9 +23,11 @@ export default function SecretsPage() {
     </div></div>
   )
   return (
-    <div className="account">
-      {!empty && <FolderSidebar currentPath={currentPath} />}
-      {currentPath ? <Outlet /> : <FolderSecrets folder="" />}
-    </div>
+    <MovedSecretProvider>
+      <div className="account">
+        {!empty && <FolderSidebar currentPath={currentPath} />}
+        {currentPath ? <Outlet /> : <FolderSecrets folder="" />}
+      </div>
+    </MovedSecretProvider>
   )
 }

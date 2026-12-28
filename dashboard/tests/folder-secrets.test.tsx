@@ -166,6 +166,12 @@ const saves = () => request.mock.calls.filter(([, init]) => init?.method === 'PA
 
 const edit = (key: string) => click(`Edit ${key}`)
 
+function remove(key: string) {
+  const menu = container.querySelector<HTMLDivElement>(`#secret-menu-${key}`)!
+  menu.hidePopover = () => {}
+  return act(async () => { [...menu.querySelectorAll('button')].find((item) => item.textContent === 'Delete')!.click(); await settle() })
+}
+
 function respondToSave(respond: () => Promise<Response>) {
   const original = request.getMockImplementation()!
   request.mockImplementation((url: string, init?: RequestInit) => init?.method === 'PATCH' ? respond() : original(url))
@@ -280,12 +286,12 @@ function serveFolders() {
 test('delete and undo stage changes, and save combines them with drafts', async () => {
   serveFolders()
   await renderFolder('production/api')
-  await click('Delete PEM')
+  await remove('PEM')
   expect(button('Undo delete PEM')).not.toBeNull()
   expect(container.querySelector('.account-save-count')?.textContent).toBe('1 unsaved change')
   await click('Undo delete PEM')
-  expect(button('Delete PEM')).not.toBeNull()
-  await click('Delete PEM')
+  expect(button('More actions for PEM')).not.toBeNull()
+  await remove('PEM')
   await press('Create secret')
   await input('Key of new secret', 'NEW_KEY')
   await submit()
@@ -300,7 +306,7 @@ test('undo restores an edited key, value, and note without reading again', async
   await input('Value of DATABASE_URL', 'new value')
   await click('Edit note of DATABASE_URL')
   await input('Note of DATABASE_URL', 'New note')
-  await click('Delete DATABASE_URL')
+  await remove('DATABASE_URL')
   expect(container.querySelector('[aria-label="Value of DATABASE_URL"]')).toBeNull()
   expect(button('Rename DATABASE_URL')?.textContent).toBe('DATABASE_URL')
   expect(button('Rename DATABASE_URL')?.disabled).toBe(true)
@@ -325,14 +331,14 @@ test('undo restores an invalid unread rename and saving it while marked sends on
   await click('Rename PEM')
   await input('Key of PEM', 'EMPTY')
   expect(textButton('Save')?.disabled).toBe(true)
-  await click('Delete PEM')
+  await remove('PEM')
   expect(container.querySelector('.account-save-count')?.textContent).toBe('1 unsaved change')
   expect(textButton('Save')?.disabled).toBe(false)
 
   await click('Undo delete PEM')
   expect(button('Rename PEM')?.textContent).toBe('EMPTY')
   expect(textButton('Save')?.disabled).toBe(true)
-  await click('Delete PEM')
+  await remove('PEM')
   await submit()
   expect(saves()).toEqual([{ folder: 'production/api', changes: [{ key: 'PEM', delete: true }] }])
   expect(valueRequests()).toEqual([])
@@ -342,7 +348,7 @@ test('a marked rename frees its draft name and undo keeps the unchanged value ma
   await renderFolder('production/api')
   await edit('PEM')
   await input('Key of PEM', 'NEW_KEY')
-  await click('Delete PEM')
+  await remove('PEM')
   await press('Create secret')
   await input('Key of new secret', 'NEW_KEY')
   expect(textButton('Save')?.disabled).toBe(false)
@@ -357,18 +363,18 @@ test('a marked rename frees its draft name and undo keeps the unchanged value ma
 test('discard and failed saves retain the correct delete state', async () => {
   respondToSave(() => Promise.reject(new Error('offline')))
   await renderFolder('production/api')
-  await click('Delete PEM')
+  await remove('PEM')
   await submit()
   expect(button('Undo delete PEM')).not.toBeNull()
   await press('Discard')
-  expect(button('Delete PEM')).not.toBeNull()
+  expect(button('More actions for PEM')).not.toBeNull()
 })
 
 test('discard aborts a pending edit read and ignores a late value', async () => {
   const response = Promise.withResolvers<Response>()
   respondToValue(() => response.promise)
   await renderFolder('production/api')
-  await click('Delete PEM')
+  await remove('PEM')
   await edit('DATABASE_URL')
   expect(button('Edit DATABASE_URL')?.getAttribute('aria-busy')).toBe('true')
   const signal = request.mock.calls.find(([url]) => url.includes('/secrets/value'))![1].signal as AbortSignal
@@ -531,7 +537,7 @@ test('window blur keeps an unchanged open row while focus stays inside it', asyn
 
 test('a deleted key remains unavailable to a new draft', async () => {
   await renderFolder('production/api')
-  await click('Delete PEM')
+  await remove('PEM')
   await press('Create secret')
   await input('Key of new secret', 'PEM')
   expect(container.querySelector('.secret-draft .secret-error')?.textContent).toBe('This key already exists.')
@@ -652,7 +658,7 @@ test('read, edit, and deleted cells share one field box', async () => {
   await click('Edit PEM')
   expect(container.querySelector('[aria-label="Value of PEM"]')).not.toBeNull()
   expectSameLayout()
-  await click('Delete PEM')
+  await remove('PEM')
   expectSameLayout([])
 })
 
