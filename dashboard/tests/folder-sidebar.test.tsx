@@ -47,8 +47,8 @@ afterEach(async () => {
   await browser.happyDOM.close()
 })
 
-async function renderSidebar(currentPath: string, { role = 'owner' as 'owner' | 'developer', onSignedOut = () => {} } = {}) {
-  const current = { ...organization, role }
+async function renderSidebar(currentPath: string, { role = 'owner' as 'owner' | 'developer', onSignedOut = () => {}, organizationID = 'org-1' } = {}) {
+  const current = { ...organization, role, id: organizationID }
   const currentUser = { user, organizations: [current], organization: current, onSignedOut } as never
   await act(async () => root.render(
     <CurrentUserContext.Provider value={currentUser}>
@@ -261,4 +261,94 @@ test('each nested list draws its guide line under the tip of the parent chevron'
   await renderSidebar('production/shared')
   const guides = [...container.querySelectorAll<HTMLElement>('.folder-tree')].map((list) => list.style.getPropertyValue('--guide-left'))
   expect(guides).toEqual(['', '15px', '27px'])
+})
+
+const searchInput = () => container.querySelector<HTMLInputElement>('input[aria-label="Search folders and keys"]')!
+async function search(value: string) {
+  await act(() => { searchInput().value = value; searchInput().dispatchEvent(new browser.Event('input', { bubbles: true }) as never) })
+}
+const results = () => [...container.querySelectorAll<HTMLAnchorElement>('.folder-search-result')]
+
+test('search results stay out of the Tab order, so the box keeps the only focus', async () => {
+  await renderSidebar('')
+  await search('database')
+  expect(results().map((item) => item.getAttribute('tabindex'))).toEqual(['-1', '-1'])
+})
+
+test('each search result is one element: the link is the option', async () => {
+  await renderSidebar('')
+  await search('database')
+  expect([...container.querySelectorAll('[role="option"]')].map((option) => option.tagName)).toEqual(['A', 'A'])
+})
+
+test('search matches keys, folder names, paths, and parent-only folders without another request', async () => {
+  await renderSidebar('')
+  await search(' database ')
+  expect(results().map((item) => [item.textContent, item.getAttribute('href')])).toEqual([
+    ['DATABASE_URLproduction/api', '/orgs/org-1/secrets/production/api'],
+    ['DATABASE_URLstaging/api', '/orgs/org-1/secrets/staging/api'],
+  ])
+  await search('PRODUCTION')
+  expect(results().map((item) => item.textContent)).toEqual(['production'])
+  await search('production/shared')
+  expect(results().map((item) => item.textContent)).toEqual(['sharedproduction', 'resendproduction/shared'])
+  await search('not found')
+  expect(results()).toHaveLength(0)
+  expect(container.querySelector('.folder-search-empty')?.textContent).toBe('No folders or keys found')
+  expect(request).toHaveBeenCalledTimes(1)
+})
+
+test('clear and Escape restore the tree and retain expanded folders', async () => {
+  await renderSidebar('')
+  await toggle('staging')
+  await search('database')
+  expect(container.querySelector('nav')).toBeNull()
+  await act(() => { container.querySelector<HTMLButtonElement>('button[aria-label="Clear search"]')!.click() })
+  expect(rows().some(([, state, name]) => state === 'true' && name === 'staging')).toBe(true)
+  expect(document.activeElement).toBe(searchInput())
+  await search('database')
+  await fire(searchInput(), 'keydown', { key: 'Escape', isComposing: true })
+  expect(searchInput().value).toBe('database')
+  await fire(searchInput(), 'keydown', { key: 'Escape' })
+  expect(rows().some(([, state, name]) => state === 'true' && name === 'staging')).toBe(true)
+  expect(document.activeElement).toBe(searchInput())
+})
+
+test('arrows select results, Enter opens the active link, and a changed query resets selection', async () => {
+  await renderSidebar('')
+  await search('database')
+  expect(container.querySelector('[role="option"][aria-selected="true"]')?.textContent).toBe('DATABASE_URLproduction/api')
+  await fire(searchInput(), 'keydown', { key: 'ArrowDown' })
+  expect(container.querySelector('[role="option"][aria-selected="true"]')?.textContent).toBe('DATABASE_URLstaging/api')
+  expect(searchInput().getAttribute('aria-activedescendant')).toBe(container.querySelector('[role="option"][aria-selected="true"]')?.id)
+  await fire(searchInput(), 'keydown', { key: 'ArrowUp' })
+  expect(container.querySelector('[role="option"][aria-selected="true"]')?.textContent).toBe('DATABASE_URLproduction/api')
+  await fire(searchInput(), 'keydown', { key: 'ArrowDown', isComposing: true })
+  expect(container.querySelector('[role="option"][aria-selected="true"]')?.textContent).toBe('DATABASE_URLproduction/api')
+  await fire(searchInput(), 'keydown', { key: 'ArrowDown' })
+  const click = mock(() => {})
+  results()[1].addEventListener('click', click)
+  await fire(searchInput(), 'keydown', { key: 'Enter', isComposing: true })
+  expect(click).not.toHaveBeenCalled()
+  await fire(searchInput(), 'keydown', { key: 'Enter' })
+  expect(click).toHaveBeenCalledTimes(1)
+  expect(searchInput().value).toBe('database')
+  await search('api')
+  expect(container.querySelector('[role="option"][aria-selected="true"]')).toBe(container.querySelector('[role="option"]'))
+})
+
+test('search is hidden when folders fail to load', async () => {
+  request.mockImplementation(() => Promise.resolve(new Response(null, { status: 500 })))
+  await renderSidebar('')
+  expect(container.querySelector('input[aria-label="Search folders and keys"]')).toBeNull()
+})
+
+
+test('switching organizations clears the search', async () => {
+  request.mockImplementation(() => Promise.resolve(Response.json(apiFolders)))
+  await renderSidebar('')
+  await search('database')
+  await renderSidebar('', { organizationID: 'org-2' })
+  expect(searchInput().value).toBe('')
+  expect(container.querySelector('nav')).not.toBeNull()
 })
