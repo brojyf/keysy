@@ -1,10 +1,16 @@
 import { queryOptions } from '@tanstack/react-query'
 import { apiFetch } from './api-client'
 import type { Organization } from './organization'
-import { SaveRequestError } from './save-request-error'
+import { parseResponse, RequestError } from './request-error'
 import type { SecretChange } from './secret-drafts'
 
-export type SecretFolder = { folder: string; keys: string[]; updatedAt: string }
+export type SecretDetail = { note?: string; expiresOn?: string }
+export type SecretFolder = { folder: string; keys: string[]; updatedAt: string; details?: Record<string, SecretDetail> }
+
+const isDetail = (value: unknown) => {
+  const detail = (value ?? {}) as Record<string, unknown>
+  return (detail.note === undefined || typeof detail.note === 'string') && (detail.expiresOn === undefined || (typeof detail.expiresOn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(detail.expiresOn)))
+}
 
 export class SecretsForbiddenError extends Error {}
 
@@ -12,8 +18,8 @@ export function parseSecretFolders(value: unknown): SecretFolder[] {
   if (!Array.isArray(value)) throw new Error('Invalid secret folders')
   return value.map((item: unknown) => {
     const entry = (item ?? {}) as Record<string, unknown>
-    if (typeof entry.folder !== 'string' || !entry.folder || !Array.isArray(entry.keys) || !entry.keys.every((key) => typeof key === 'string') || typeof entry.updatedAt !== 'string' || Number.isNaN(Date.parse(entry.updatedAt))) throw new Error('Invalid secret folder')
-    return { folder: entry.folder, keys: entry.keys as string[], updatedAt: entry.updatedAt }
+    if (typeof entry.folder !== 'string' || !entry.folder || !Array.isArray(entry.keys) || !entry.keys.every((key) => typeof key === 'string') || typeof entry.updatedAt !== 'string' || Number.isNaN(Date.parse(entry.updatedAt)) || (entry.details !== undefined && !Object.values(Object(entry.details)).every(isDetail))) throw new Error('Invalid secret folder')
+    return { folder: entry.folder, keys: entry.keys as string[], updatedAt: entry.updatedAt, ...(entry.details !== undefined && { details: entry.details as Record<string, SecretDetail> }) }
   })
 }
 
@@ -23,11 +29,10 @@ export function secretFolderQueryOptions(userID: string, organizationID: string,
     queryFn: async ({ signal, client }): Promise<SecretFolder[]> => {
       const response = await apiFetch(`/v0/orgs/${encodeURIComponent(organizationID)}/secrets`, { signal })
       signal.throwIfAborted()
-      if (response.status === 401) { onSignedOut(); throw new Error('Session expired') }
+      if (response.status === 401) { onSignedOut(); throw new RequestError(response) }
       if (response.status === 403) throw new SecretsForbiddenError('Secrets forbidden')
       if (response.status === 404) void client.invalidateQueries({ queryKey: ['organizations', userID], exact: true })
-      if (!response.ok) throw new Error('Secret folders check failed')
-      return parseSecretFolders(await response.json())
+      return parseResponse(response, parseSecretFolders)
     },
     retry: false,
     refetchOnWindowFocus: false,
@@ -64,5 +69,5 @@ export async function saveSecrets(organizationID: string, folder: string, change
   const body = await response.json().catch(() => null) as { error?: { code?: string } } | null
   const message = rejectedMessages[body?.error?.code ?? '']
   if (message) return { message }
-  throw new SaveRequestError(response)
+  throw new RequestError(response)
 }

@@ -8,11 +8,12 @@ import { parseSessionUser } from '../../lib/session-user'
 import { SettingsRow, SettingsSection } from '../../components/settings-section'
 import SaveBar from '../../components/save-bar'
 import SaveFailedDialog from '../../components/save-failed-dialog'
-import { SaveRequestError } from '../../lib/save-request-error'
+import { parseResponse, RequestError } from '../../lib/request-error'
 import { useSaveBar } from '../../lib/use-save-bar'
 import ThemeSwitch from '../../components/theme-switch'
 import DeleteAccountDialog from '../../components/delete-account-dialog'
 import { openDialog } from '../../lib/dialog-controls'
+import { setSecretIcons, useSecretIcons } from '../../lib/secret-icons'
 import { setKeyboardShortcuts, useKeyboardShortcuts } from '../../lib/keyboard-shortcuts'
 import NameInput from '../../components/name-input'
 import { validateName } from '../../lib/name-validation'
@@ -24,6 +25,7 @@ function GeneralPage() {
   const [pendingAutoApply, setPendingAutoApply] = useState<boolean | null>(null)
   const settingSaving = pendingAutoApply !== null
   const [settingError, setSettingError] = useState(false)
+  const secretIcons = useSecretIcons()
   const shortcuts = useKeyboardShortcuts()
   const trimmed = draft.trim()
   const changed = trimmed !== user.displayName
@@ -51,13 +53,12 @@ function GeneralPage() {
         onSignedOut()
         return
       }
-      if (!response.ok) throw new SaveRequestError(response)
-      const updated = await response.json().then(parseSessionUser).catch(() => { throw new SaveRequestError(response) })
+      const updated = await parseResponse(response, parseSessionUser)
       setDraft(updated.displayName)
       setSaveState('saved')
       onUserChange(updated)
     } catch (error) {
-      if (error instanceof SaveRequestError) {
+      if (error instanceof RequestError) {
         setRequestId(error.requestId)
         if (saveFailedDialog.current) openDialog(saveFailedDialog.current)
       } else setError(true)
@@ -96,6 +97,9 @@ function GeneralPage() {
       <SettingsSection title="Preferences">
         <SettingsRow label="Theme" control>
           <ThemeSwitch />
+        </SettingsRow>
+        <SettingsRow label="Show secret icons" control>
+          <button className="account-switch" type="button" role="switch" aria-checked={secretIcons} aria-label="Show secret icons" onClick={() => setSecretIcons(!secretIcons)} />
         </SettingsRow>
         <SettingsRow label="Use keyboard shortcuts" control>
           <button className="account-switch" type="button" role="switch" aria-checked={shortcuts} aria-label="Use keyboard shortcuts" onClick={() => setKeyboardShortcuts(!shortcuts)} />

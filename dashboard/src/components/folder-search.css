@@ -1,0 +1,13 @@
+.folder-search .account-search { width: 100%; }
+
+.folder-search-results { overflow: auto; }
+.folder-search-list { display: flex; flex-direction: column; gap: 2px; }
+.folder-search-result { display: flex; align-items: flex-start; gap: 8px; padding: 5px 8px; border-radius: 6px; color: var(--color-muted); text-decoration: none; }
+.folder-search-result:hover,
+.folder-search-result[aria-selected='true'] { background: var(--color-soft); }
+.folder-search-result > svg { flex: none; margin-top: 1px; }
+.folder-search-result:focus-visible { outline: 2px solid var(--color-button); outline-offset: -2px; }
+.folder-search-text { display: flex; flex: 1; flex-direction: column; min-width: 0; font: var(--text-code-small--font-weight) var(--text-code-small)/var(--text-code-small--line-height) var(--font-mono); }
+.folder-search-name { overflow: hidden; color: var(--color-text); white-space: nowrap; text-overflow: ellipsis; }
+.folder-search-path { overflow: hidden; direction: rtl; text-align: left; white-space: nowrap; text-overflow: ellipsis; }
+.folder-search-empty { padding: 4px 8px 0; color: var(--color-muted); font: var(--text-body--font-weight) var(--text-body)/var(--text-body--line-height) var(--font-sans); }

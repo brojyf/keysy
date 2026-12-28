@@ -2,6 +2,7 @@ import { useId, type RefObject } from 'react'
 import { closeDialog } from '../lib/dialog-controls'
 import Button from './button'
 import Dialog from './dialog'
+import RequestID from './request-id'
 
 export default function ResendFailedDialog({ dialogRef, message, requestId, onClose, onRetry }: {
   dialogRef: RefObject<HTMLDialogElement | null>
@@ -30,12 +31,7 @@ export default function ResendFailedDialog({ dialogRef, message, requestId, onCl
     >
       <div className="save-failed-body">
         <p id={descriptionId}>{message}</p>
-        {requestId && (
-          <div className="save-failed-request-id">
-            <span>Request ID</span>
-            <code>{requestId}</code>
-          </div>
-        )}
+        {requestId && <RequestID requestId={requestId} />}
       </div>
     </Dialog>
   )

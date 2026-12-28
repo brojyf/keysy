@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router'
 import { Folder } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
-type FolderLinkProps = { to: string; name: string; current: boolean; hasSubfolders: boolean; onReselect?: () => void }
+type FolderLinkProps = { to: string; name: string; current?: 'page' | 'location'; hasSubfolders: boolean; onReselect?: (link: Element) => void }
 
 export default function FolderLink({ to, name, current, hasSubfolders, onReselect }: FolderLinkProps) {
   const label = useRef<HTMLSpanElement>(null)
@@ -28,11 +28,11 @@ export default function FolderLink({ to, name, current, hasSubfolders, onReselec
   }, [tooltip])
 
   return (
-    <Link className="folder-link" to={to} activeOptions={{ exact: true }} aria-current={current ? 'page' : undefined}
+    <Link className="folder-link" to={to} activeOptions={{ exact: true }} aria-current={current}
       onPointerEnter={show} onPointerLeave={hide} onFocus={show} onBlur={hide}
       onClick={(event) => {
         hide()
-        if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) onReselect?.()
+        if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) onReselect?.(event.currentTarget)
       }}>
       <Folder size={14} strokeWidth={hasSubfolders ? 1.5 : 1} absoluteStrokeWidth aria-hidden />
       <span ref={label} className="folder-name">{name}</span>

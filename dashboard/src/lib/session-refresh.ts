@@ -1,4 +1,4 @@
-import { SaveRequestError } from './save-request-error'
+import { RequestError } from './request-error'
 
 let pendingRefresh: Promise<Response> | null = null
 let logoutPending = false
@@ -41,6 +41,6 @@ export async function fetchWithSessionRefresh(url: string, authURL: string, init
   const refresh = await refreshSession(authURL)
   if (logoutPending || requestVersion !== sessionVersion) throw new Error('Session changed')
   if (refresh.status === 401) return response
-  if (!refresh.ok) throw new SaveRequestError(refresh)
+  if (!refresh.ok) throw new RequestError(refresh)
   return fetchWithTimeout(url, { ...init, credentials: 'include' })
 }

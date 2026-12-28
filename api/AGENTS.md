@@ -2,7 +2,7 @@
 
 `api` is Keysy's application API (Go, Gin, GORM). Keep the service small:
 configuration, middleware, profile lookup and update, session list/revoke,
-org list/create/delete, the org member and invitation lists, secret saves, and single secret value reads.
+org list/create/delete, the org member and invitation lists, secret saves and moves, and single secret value reads.
 `DELETE /v0/me` schedules account deletion and revokes all sessions unless the user owns an org.
 `POST /v0/me/cancel-deletion` clears a pending account deletion; it returns 204 even when none is pending, and 401 when the account was purged.
 `PATCH /v0/me` updates the display name or agent auto-apply preference.
@@ -46,14 +46,21 @@ Only owners and admins can save; developers get 403 SECRETS_FORBIDDEN until serv
 which serializes saves per org without blocking member changes (FOR KEY SHARE), then the caller's member row FOR KEY SHARE. It applies deletes,
 then renames, then values. A secret keeps its ID across renames and value changes. Each value gets a new DEK (AES-256-GCM, AAD = `org_id/secret_id`),
 and one `POST /v0/wrap` call to kms wraps all DEKs inside the transaction. `MaxChanges` must not exceed `MaxItems` in `kms/internal/deks`, because one save sends one wrap request. A rename alone does not call kms. Never log values, DEKs, or wrapped DEKs.
+A secret can have a note of at most 60 characters and an expiry date. Both are stored as plain text, and the date does not block reads.
+The list returns them in `details`, only for keys that have one. A change to only these records the key as `changed` and does not call kms.
+A save that changes secrets updates the folder timestamp in the same transaction.
+A folder stays after its last secret is deleted. It is listed with no keys, and it still counts as a subfolder of its parents.
 A save that changes something writes one `secrets_updated` audit event with the folder and the `added`, `changed`, `renamed`, and `deleted` key names, never values.
+`POST /v0/orgs/{orgId}/secrets/move` moves 1 to 1000 keys with `{"keys", "folder", "toFolder"}`, all or none. It takes the save locks and role check,
+changes only `secrets.folder_id` (no kms call), never creates a folder or overwrites a key, and applies the folder rule to the target.
+The source folder row stays, so the reverse move works. It updates both folder timestamps and writes one `secret_moved` audit event with `keys` and `to`.
 `GET /v0/orgs/{orgId}/secrets/value` returns one plaintext value to owners and admins using the folder and key query parameters.
 One SELECT reads the caller role and secret row without a transaction or locks. One `POST /v0/unwrap` item uses AAD `org_id/secret_id`.
 Developers get 403 SECRETS_FORBIDDEN; missing membership gets 404 ORG_NOT_FOUND and a missing secret gets 404 SECRET_NOT_FOUND.
 KMS failures return 503 SECRETS_UNAVAILABLE, forwarding Retry-After on 429. OPEN_FAILED or GCM open failure returns 500 and logs only the secret ID.
 Never log values, keys, folder paths, DEKs, or wrapped DEKs. Reads are not audited yet.
 `DATABASE_URL` needs SELECT and UPDATE on `public.profiles`, plus SELECT and
-INSERT on `public.orgs` and `public.members`, UPDATE and DELETE on `public.orgs` and `public.members`, SELECT on `public.invitations`, SELECT and INSERT on `public.folders`, SELECT, INSERT, UPDATE, and DELETE on `public.secrets`, SELECT and INSERT on `public.audit_events`, and
+INSERT on `public.orgs` and `public.members`, UPDATE and DELETE on `public.orgs` and `public.members`, SELECT on `public.invitations`, SELECT, INSERT, and UPDATE on `public.folders`, SELECT, INSERT, UPDATE, and DELETE on `public.secrets`, SELECT and INSERT on `public.audit_events`, and
 EXECUTE on `public.list_user_sessions(uuid)` and
 `public.revoke_user_session(uuid, uuid)` and `public.revoke_all_user_sessions(uuid)`.
 `api` needs only INSERT on `public.outbox`.
@@ -67,7 +74,7 @@ all repository content. Keep `../openapi/api.yaml` in sync with implemented rout
 Missing orgs and non-members receive 404. A failed audit query returns 500 INTERNAL_ERROR. Never log audit filters.
 Writers insert events in the business transaction. Each event has an actor email, action, nullable target, and a JSON object for details.
 `member_removed`, `member_role_changed`, `owner_transferred`, and `member_joined` use the member's email as the target.
-`secrets_updated` uses the folder path. For `member_joined` the actor is the inviter. `mapDetails` keeps a fixed set of keys per action.
+`secrets_updated` uses the folder path, and `secret_moved` uses the source folder path. For `member_joined` the actor is the inviter. `mapDetails` keeps a fixed set of keys per action.
 
 The outbox carries email payloads with `to` and a `template` object containing `id` and `variables`.
 `notify` reads the rows and sends them. Never log outbox payloads.

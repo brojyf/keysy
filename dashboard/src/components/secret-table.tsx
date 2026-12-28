@@ -1,19 +1,21 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useBlocker, useNavigate } from '@tanstack/react-router'
+import { useBlocker, useNavigate, useRouter } from '@tanstack/react-router'
 import { Check, Copy, KeyRound, Trash2, Undo2, X } from 'lucide-react'
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type Ref, type RefObject } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, type Ref, type RefObject, type SetStateAction } from 'react'
 import Button from './button'
 import { useCurrentUser } from './current-user'
 import Dialog from './dialog'
 import IconButton from './icon-button'
 import SaveBar from './save-bar'
 import SaveFailedDialog from './save-failed-dialog'
+import { Expiry, NoteInput, NoteToggle } from './secret-metadata'
 import { openDialog } from '../lib/dialog-controls'
 import { useKeyboardShortcuts, useShiftShortcut } from '../lib/keyboard-shortcuts'
 import { providerIcon } from '../lib/provider-icons'
-import { SaveRequestError } from '../lib/save-request-error'
-import { applyChanges, draftIssue, folderIssue, isChanged, toChanges, type SecretDraft } from '../lib/secret-drafts'
-import { readSecretValue, saveSecrets, secretFolderQueryOptions, type SecretFolder } from '../lib/secret-queries'
+import { useSecretIcons } from '../lib/secret-icons'
+import { RequestError } from '../lib/request-error'
+import { applyChanges, draftIssue, folderIssue, isChanged, toChanges, type SecretChange, type SecretDraft } from '../lib/secret-drafts'
+import { readSecretValue, saveSecrets, secretFolderQueryOptions, type SecretDetail, type SecretFolder } from '../lib/secret-queries'
 import { useSaveBar } from '../lib/use-save-bar'
 import { organizationPath } from '../lib/organization-route'
 
@@ -22,12 +24,14 @@ type Reading = { key: string; status: 'loading' | 'failed' }
 let nextDraft = 0
 const newDraft = (): SecretDraft => ({ id: `new-${nextDraft++}`, key: '', value: '' })
 
-export default function SecretTable({ folder, keys, header, pathFolders, empty, children }: { folder: string; keys: string[]; header: (action: ReactNode) => ReactNode; pathFolders?: SecretFolder[]; empty?: boolean; children?: ReactNode }) {
+export default function SecretTable({ folder, keys, details, header, pathFolders, empty, children }: { folder: string; keys: string[]; details?: Record<string, SecretDetail>; header: (action: ReactNode) => ReactNode; pathFolders?: SecretFolder[]; empty?: boolean; children?: ReactNode }) {
   const { user, organization, onSignedOut } = useCurrentUser()
   const organizationID = organization!.id
   const queryClient = useQueryClient()
   const navigate = useNavigate()
+  const router = useRouter({ warn: false })
   const allowNavigation = useRef(false)
+  const leftWhileSaving = useRef(false)
   const { queryKey } = secretFolderQueryOptions(user.id, organizationID, organization!.role, onSignedOut)
   const request = useRef<AbortController>(null)
   const formRef = useRef<HTMLFormElement>(null)
@@ -37,15 +41,35 @@ export default function SecretTable({ folder, keys, header, pathFolders, empty, 
   const shortcuts = useKeyboardShortcuts()
   useShiftShortcut('n', createRef, shortcuts)
   const [deleted, setDeleted] = useState<string[]>([])
+  const [notes, setNotes] = useState<Record<string, string>>({})
+  const [editingNote, setEditingNote] = useState<string | null>(null)
+  const [editingKey, setEditingKey] = useState<string | null>(null)
   const [reading, setReading] = useState<Reading | null>(null)
-  const [allDrafts, setDrafts] = useState(() => keys.length || pathFolders ? [] : [newDraft()])
+  const [allDrafts, setDrafts] = useState<SecretDraft[]>([])
   const [error, setError] = useState<{ kind: 'network' } | { kind: 'rejected'; message: string } | { kind: 'failed'; requestId: string | null } | null>(null)
   useEffect(() => () => request.current?.abort(), [])
+  useLayoutEffect(() => {
+    if (reading?.status !== 'loading') return
+    const controller = request.current
+    return () => controller?.abort()
+  }, [reading])
 
-  const drafts = allDrafts.filter(({ original }) => !original || keys.includes(original.key))
-  const newDrafts = drafts.filter(({ original }) => !original)
   const marked = deleted.filter((key) => keys.includes(key))
-  const count = drafts.filter(isChanged).length + marked.length
+  const remainingDrafts = allDrafts.filter(({ original }) => !original || keys.includes(original.key))
+  const noteKeys = Object.keys(notes)
+  const remainingNoteKeys = noteKeys.filter((key) => keys.includes(key))
+  if (marked.length !== deleted.length) setDeleted(marked)
+  if (remainingDrafts.length !== allDrafts.length) setDrafts(remainingDrafts)
+  if (remainingNoteKeys.length !== noteKeys.length) setNotes(Object.fromEntries(remainingNoteKeys.map((key) => [key, notes[key]])))
+  if (editingKey !== null && !keys.includes(editingKey)) setEditingKey(null)
+  if (editingNote !== null && !keys.includes(editingNote)) setEditingNote(null)
+  if (reading && !keys.includes(reading.key)) setReading(null)
+
+  const drafts = remainingDrafts.filter(({ original }) => !original || !marked.includes(original.key))
+  const newDrafts = drafts.filter(({ original }) => !original)
+  const savedNote = (key: string) => details?.[key]?.note ?? ''
+  const noted = remainingNoteKeys.filter((key) => !marked.includes(key) && notes[key] !== savedNote(key))
+  const count = new Set([...drafts.filter(isChanged).map(({ id, original }) => original?.key ?? id), ...noted, ...marked]).size
   function pathDetails(draft: SecretDraft) {
     const slash = draft.key.lastIndexOf('/')
     const relative = draft.key.slice(0, slash)
@@ -58,10 +82,51 @@ export default function SecretTable({ folder, keys, header, pathFolders, empty, 
   const saveBar = useSaveBar(count > 0)
   const { saving, saved, setSaveState } = saveBar
 
-  function changeDrafts(next: SecretDraft[]) {
+  function changeDrafts(next: SetStateAction<SecretDraft[]>) {
     setDrafts(next)
     setError(null)
     if (saved) setSaveState('idle')
+  }
+
+  function changeNote(key: string, note: string) {
+    setNotes((current) => ({ ...current, [key]: note }))
+    setError(null)
+    if (saved) setSaveState('idle')
+  }
+
+  function cancelNote(key: string) {
+    setNotes((current) => Object.fromEntries(Object.entries(current).filter(([item]) => item !== key)))
+    setEditingNote(null)
+  }
+
+  function discard() {
+    request.current?.abort()
+    setReading(null)
+    changeDrafts([])
+    setDeleted([])
+    setNotes({})
+    setEditingNote(null)
+    setEditingKey(null)
+  }
+
+  function folderChanges(): SecretChange[] {
+    const changes = toChanges(drafts)
+    for (const key of noted) {
+      const change = changes.find((item) => item.key === key)
+      if (change) change.note = notes[key]
+      else changes.push({ key, note: notes[key] })
+    }
+    return [...changes, ...marked.map((key) => ({ key, delete: true as const }))]
+  }
+
+  function rename(key: string, next: string) {
+    const draft: SecretDraft = { id: `edit-${key}`, key: next, value: '', original: { key, value: '' }, unread: true }
+    changeDrafts([...allDrafts.filter((item) => item.original?.key !== key), draft])
+  }
+
+  function closeRename(key: string, restore: boolean) {
+    setEditingKey((current) => current === key ? null : current)
+    setDrafts((current) => current.filter((draft) => !draft.unread || draft.original!.key !== key || (!restore && isChanged(draft))))
   }
 
   async function read(key: string, onValue: (value: string) => void) {
@@ -80,14 +145,24 @@ export default function SecretTable({ folder, keys, header, pathFolders, empty, 
     setDrafts((current) => current.filter((draft) => !draft.original || isChanged(draft)))
     void read(key, (value) => {
       setReading(null)
-      setDrafts((current) => [...current, { id: `edit-${key}`, key, value, original: { key, value } }])
+      setEditingKey(null)
+      setDrafts((current) => [...current.filter((draft) => draft.original?.key !== key), { id: `edit-${key}`, key: current.find((draft) => draft.original?.key === key)?.key ?? key, value, original: { key, value } }])
     })
   }
 
   function mark(key: string, remove: boolean) {
     request.current?.abort()
     setReading(null)
-    setDrafts((current) => current.filter((draft) => draft.original?.key !== key))
+    if (remove) {
+      setDrafts((current) => current.flatMap((draft): SecretDraft[] => {
+        const { original } = draft
+        if (original?.key !== key || draft.value !== original.value) return [draft]
+        if (draft.key === key) return []
+        return [{ ...draft, value: '', original: { key, value: '' }, unread: true }]
+      }))
+      setEditingKey((current) => current === key ? null : current)
+      setEditingNote((current) => current === key ? null : current)
+    }
     setDeleted((current) => remove ? [...current, key] : current.filter((item) => item !== key))
     setError(null)
     if (saved) setSaveState('idle')
@@ -97,8 +172,11 @@ export default function SecretTable({ folder, keys, header, pathFolders, empty, 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!count || invalid || saving || saved) return
+    const form = event.currentTarget
+    const location = router?.history.location
     const target = pathFolders ? pathDetails(drafts[0]).target : folder
-    const changes = pathFolders ? [{ key: pathDetails(drafts[0]).key, value: drafts[0].value }] : [...toChanges(drafts), ...marked.map((key) => ({ key, delete: true as const }))]
+    const changes = pathFolders ? toChanges([{ ...drafts[0], key: pathDetails(drafts[0]).key }]) : folderChanges()
+    leftWhileSaving.current = false
     request.current?.abort()
     setReading(null)
     setSaveState('saving')
@@ -108,46 +186,72 @@ export default function SecretTable({ folder, keys, header, pathFolders, empty, 
       if (result === 'signed-out') { onSignedOut(); return }
       if (result === 'saved') queryClient.setQueryData<SecretFolder[]>(queryKey, (folders) => folders && applyChanges(folders, target, changes))
       void queryClient.invalidateQueries({ queryKey })
-      if (result === 'saved') { setDrafts([]); setDeleted([]); if (pathFolders) { allowNavigation.current = true; void navigate({ to: organizationPath(organizationID, `/secrets/${target}`) }) } }
-      else setError({ kind: 'rejected', message: result.message })
+      if (result === 'saved') {
+        setDrafts([])
+        setDeleted([])
+        setNotes({})
+        setEditingNote(null)
+        setEditingKey(null)
+        if (pathFolders && !leftWhileSaving.current && formRef.current === form && router?.history.location === location) {
+          allowNavigation.current = true
+          void navigate({ to: organizationPath(organizationID, `/secrets/${target}`) })
+        }
+      } else setError({ kind: 'rejected', message: result.message })
       setSaveState(result === 'saved' ? 'saved' : 'idle')
     } catch (failure) {
       setSaveState('idle')
-      if (failure instanceof SaveRequestError) {
+      if (failure instanceof RequestError) {
         setError({ kind: 'failed', requestId: failure.requestId })
         if (saveFailedDialog.current) openDialog(saveFailedDialog.current)
       } else setError({ kind: 'network' })
     }
   }
 
+  const noteCell = (key: string) => {
+    const isDeleted = marked.includes(key)
+    const value = isDeleted ? savedNote(key) : notes[key] ?? savedNote(key)
+    return editingNote === key && !isDeleted
+      ? <NoteInput name={key} value={value} disabled={saving} autoFocus onChange={(note) => changeNote(key, note)} onBlur={() => setEditingNote((current) => current === key ? null : current)} onCancel={() => cancelNote(key)} />
+      : <NoteToggle name={key} value={value} disabled={saving || isDeleted} onClick={() => setEditingNote(key)} />
+  }
+
   const row = (draft: SecretDraft) => (
     <DraftRow key={draft.id} draft={draft} issue={pathFolders ? pathDetails(draft).issue : draftIssue(draft, drafts, keys)} hint={pathFolders && !pathDetails(draft).issue && isChanged(draft) && !pathFolders.some((item) => item.folder === pathDetails(draft).target) ? `Creates folder ${pathDetails(draft).target}` : undefined} pathMode={!!pathFolders} disabled={saving} keyRef={draft === drafts[0] ? firstKeyRef : undefined}
       onChange={(change) => changeDrafts(allDrafts.map((item) => item.id === draft.id ? { ...item, ...change } : item))}
-      onRemove={() => changeDrafts(allDrafts.filter(({ id }) => id !== draft.id))} onDelete={() => mark(draft.original!.key, true)} folder={folder} />
+      onRemove={() => changeDrafts((current) => current.filter(({ id }) => id !== draft.id))} onDelete={() => mark(draft.original!.key, true)} folder={folder}
+      noteCell={draft.original ? noteCell(draft.original.key) : <NoteInput name={draft.key || 'new secret'} value={draft.note ?? ''} disabled={saving} onChange={(note) => changeDrafts(allDrafts.map((item) => item.id === draft.id ? { ...item, note } : item))} />}
+      expiresOn={draft.original ? details?.[draft.original.key]?.expiresOn : undefined} />
   )
 
   const create = <Button ref={createRef} variant="primary" disabled={saving} aria-label="Create secret" aria-keyshortcuts={shortcuts ? 'Shift+N' : undefined} data-tooltip={shortcuts && !saving ? 'Create secret  ⇧N' : undefined} onClick={() => { if (pathFolders && drafts.length) firstKeyRef.current?.focus(); else changeDrafts([newDraft(), ...allDrafts]) }}>Create secret</Button>
   return (
     <>
       {header(empty && !drafts.length ? null : create)}
-      <form ref={formRef} className="secret-form" onSubmit={(event) => void save(event)}>
+      <form ref={formRef} className="secret-form" onSubmit={(event) => void save(event)} onKeyDown={(event) => {
+        // https://bugs.webkit.org/show_bug.cgi?id=165004
+        if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing || event.keyCode === 229 || !(event.target as Element).matches('.secret-input')) return
+        event.preventDefault()
+        event.currentTarget.requestSubmit()
+      }}>
         {error?.kind === 'rejected' && <p className="secret-error" role="alert">{error.message}</p>}
         {(!pathFolders || drafts.length > 0) && <div className="account-table secret-table">
           <table>
-            <thead><tr><th>Key</th><th>Value</th><th /></tr></thead>
+            <thead><tr><th>Secret</th><th>Value</th><th>Note</th><th>Expires</th><th /></tr></thead>
             <tbody>
               {newDrafts.map(row)}
               {keys.map((key) => {
                 const draft = drafts.find(({ original }) => original?.key === key)
-                if (draft) return row(draft)
+                if (draft && !draft.unread) return row(draft)
                 const isDeleted = marked.includes(key)
-                const icon = providerIcon(key)
+                const name = draft?.key ?? key
+                const issue = draft ? draftIssue(draft, drafts, keys) : null
                 return (
                   <tr key={key} className={isDeleted ? "secret-deleted" : undefined}>
-                    <td className="secret-key">{icon
-                      ? <svg className="secret-key-icon" width={16} height={16} viewBox={icon.viewBox} fill={icon.color} aria-hidden><path d={icon.path} /></svg>
-                      : <KeyRound className="secret-key-icon secret-key-icon-fallback" size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden />}{key}</td>
+                    <td className="secret-key"><KeyIcon name={name} />
+                      <KeyCell original={key} name={name} issue={issue} editing={editingKey === key} disabled={saving || isDeleted} onEdit={() => setEditingKey(key)} onChange={(next) => rename(key, next)} onClose={(restore) => closeRename(key, restore)} /></td>
                     <td><SecretValue name={key} folder={folder} reading={reading?.key === key ? reading : null} deleted={isDeleted} disabled={saving} onEdit={() => edit(key)} /></td>
+                    <td className="secret-note">{noteCell(key)}</td>
+                    <td className="secret-expiry"><Expiry expiresOn={details?.[key]?.expiresOn} /></td>
                     <td className={isDeleted ? "account-table-actions" : "account-table-actions secret-delete"}>
                       <IconButton shape="square" aria-label={`${isDeleted ? 'Undo delete' : 'Delete'} ${key}`} disabled={saving} onClick={() => mark(key, !isDeleted)}>
                         {isDeleted ? <Undo2 size={14} aria-hidden /> : <Trash2 size={14} aria-hidden />}
@@ -156,36 +260,39 @@ export default function SecretTable({ folder, keys, header, pathFolders, empty, 
                   </tr>
                 )
               })}
-              {!keys.length && !newDrafts.length && <tr><td className="account-table-empty" colSpan={3}>No secrets in this folder</td></tr>}
+              {!keys.length && !newDrafts.length && <tr><td className="account-table-empty" colSpan={5}>No secrets in this folder yet</td></tr>}
             </tbody>
           </table>
         </div>}
         {empty && !drafts.length && <div className="secrets-empty"><h2>No secrets yet</h2>{create}</div>}
         {children}
-        {saveBar.mounted && <SaveBar saveBar={saveBar} count={count} networkError={error?.kind === 'network'} saveDisabled={invalid} onDiscard={() => { changeDrafts([]); setDeleted([]) }} />}
+        {saveBar.mounted && <SaveBar saveBar={saveBar} count={count} networkError={error?.kind === 'network'} saveDisabled={invalid} onDiscard={discard} />}
       </form>
       <SaveFailedDialog dialogRef={saveFailedDialog} formRef={formRef} nameInputRef={firstKeyRef} requestId={error?.kind === 'failed' ? error.requestId : null} />
-      <UnsavedChangesDialog unsaved={count > 0} allowNavigation={allowNavigation} />
+      <UnsavedChangesDialog unsaved={count > 0} saving={saving} allowNavigation={allowNavigation} onLeaveWhileSaving={() => { leftWhileSaving.current = true }} />
     </>
   )
 }
 
-function DraftRow({ draft, issue, hint, pathMode, disabled, keyRef, onChange, onRemove, onDelete, folder }: { draft: SecretDraft; issue: string | null; hint?: string; pathMode: boolean; disabled: boolean; keyRef?: Ref<HTMLInputElement>; onChange: (change: Partial<SecretDraft>) => void; onRemove: () => void; onDelete: () => void; folder: string }) {
+function DraftRow({ draft, issue, hint, pathMode, disabled, keyRef, onChange, onRemove, onDelete, folder, noteCell, expiresOn }: { noteCell: ReactNode; expiresOn?: string; draft: SecretDraft; issue: string | null; hint?: string; pathMode: boolean; disabled: boolean; keyRef?: Ref<HTMLInputElement>; onChange: (change: Partial<SecretDraft>) => void; onRemove: () => void; onDelete: () => void; folder: string }) {
   const issueId = useId()
   const { key, value, original } = draft
   const name = original?.key ?? (key || 'new secret')
   return (
     <tr className="secret-draft" onBlur={(event) => { const row = event.currentTarget; queueMicrotask(() => { if (original && !isChanged(draft) && !row.contains(document.activeElement)) onRemove() }) }} onKeyDown={(event) => { if (event.key === 'Escape' && original) { event.preventDefault(); onRemove() } }} onMouseDown={(event) => { if ((event.target as HTMLElement).closest('button')) event.preventDefault() }}>
-      <td>
-        <input ref={keyRef} className="secret-input" aria-label={`Key of ${name}`} placeholder={pathMode ? "folder/KEY_NAME" : "KEY_NAME"} autoComplete="off" autoCapitalize="characters" spellCheck={false}
+      <td className={original ? 'secret-key' : undefined}>
+        {original && <KeyIcon name={key} />}
+        <div className={original ? 'secret-key-name' : undefined}><input ref={keyRef} className="secret-field secret-field-code secret-input" aria-label={`Key of ${name}`} placeholder={pathMode ? "folder/KEY_NAME" : "KEY_NAME"} autoComplete="off" autoCapitalize="characters" spellCheck={false}
           autoFocus={!original} value={key} disabled={disabled} aria-invalid={issue ? true : undefined} aria-describedby={issueId} onInput={(event) => onChange({ key: event.currentTarget.value })} />
-        <p id={issueId} className={issue ? "secret-error" : "secret-hint"} role="status">{issue || hint}</p>
+        <p id={issueId} className={issue ? "secret-error" : "secret-hint"} role="status">{issue || hint}</p></div>
       </td>
       <td>
-        <div className="secret-value"><textarea className="secret-input" aria-label={`Value of ${name}`} placeholder="Value" rows={1} autoComplete="off" autoCapitalize="none" spellCheck={false}
+        <div className="secret-value"><textarea className="secret-field secret-field-code secret-input" aria-label={`Value of ${name}`} placeholder="Value" rows={1} autoComplete="off" autoCapitalize="none" spellCheck={false}
           autoFocus={!!original} value={value} disabled={disabled}
           onInput={(event) => onChange({ value: original?.value.includes('\r\n') ? event.currentTarget.value.replaceAll('\n', '\r\n') : event.currentTarget.value })} />{original && <CopyValue name={original.key} folder={folder} value={value} />}</div>
       </td>
+      <td className="secret-note">{noteCell}</td>
+      <td className="secret-expiry"><Expiry expiresOn={expiresOn} /></td>
       <td className={original ? "account-table-actions secret-delete" : "account-table-actions"}>
         <IconButton shape="square" aria-label={original ? `Delete ${name}` : `Remove ${name}`} disabled={disabled} onClick={original ? onDelete : onRemove}>{original ? <Trash2 size={14} aria-hidden /> : <X size={14} strokeWidth={2} absoluteStrokeWidth aria-hidden />}</IconButton>
       </td>
@@ -193,20 +300,51 @@ function DraftRow({ draft, issue, hint, pathMode, disabled, keyRef, onChange, on
   )
 }
 
-function UnsavedChangesDialog({ unsaved, allowNavigation }: { unsaved: boolean; allowNavigation: RefObject<boolean> }) {
+function KeyIcon({ name }: { name: string }) {
+  const shown = useSecretIcons()
+  const icon = providerIcon(name)
+  if (!shown) return null
+  return icon
+    ? <svg className="secret-key-icon" width={16} height={16} viewBox={icon.viewBox} fill={icon.color} aria-hidden><path d={icon.path} /></svg>
+    : <KeyRound className="secret-key-icon secret-key-icon-fallback" size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden />
+}
+
+function KeyCell({ original, name, issue, editing, disabled, onEdit, onChange, onClose }: { original: string; name: string; issue: string | null; editing: boolean; disabled: boolean; onEdit: () => void; onChange: (name: string) => void; onClose: (restore: boolean) => void }) {
+  const issueId = useId()
+  return (
+    <div className="secret-key-name">
+      {editing
+        ? <input className="secret-field secret-field-code secret-input" aria-label={`Key of ${original}`} autoComplete="off" autoCapitalize="characters" spellCheck={false} autoFocus value={name} disabled={disabled}
+          aria-invalid={issue ? true : undefined} aria-describedby={issue ? issueId : undefined} onInput={(event) => onChange(event.currentTarget.value)} onBlur={() => onClose(false)}
+          onKeyDown={(event) => { if (event.key === 'Escape') { event.preventDefault(); onClose(true) } }} />
+        : <button className="secret-field secret-field-code secret-toggle" type="button" title={name} aria-label={`Rename ${original}`} disabled={disabled} onClick={onEdit}>{name}</button>}
+      {issue && <p id={issueId} className="secret-error" role="status">{issue}</p>}
+    </div>
+  )
+}
+
+function UnsavedChangesDialog({ unsaved, saving, allowNavigation, onLeaveWhileSaving }: { unsaved: boolean; saving: boolean; allowNavigation: RefObject<boolean>; onLeaveWhileSaving: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const descriptionId = useId()
   const blocker = useBlocker({
-    shouldBlockFn: ({ current, next }) => !allowNavigation.current && unsaved && next.pathname !== current.pathname && next.pathname !== '/signin',
+    shouldBlockFn: ({ current, next }) => !allowNavigation.current && (unsaved || saving) && next.pathname !== current.pathname && next.pathname !== '/signin',
     enableBeforeUnload: () => unsaved,
     withResolver: true,
   })
   const blocked = blocker.status === 'blocked'
-  useEffect(() => { if (blocked && dialog.current && !dialog.current.open) openDialog(dialog.current) }, [blocked])
+  useEffect(() => {
+    if (!dialog.current) return
+    if (blocked && (unsaved || saving)) {
+      if (!dialog.current.open) openDialog(dialog.current)
+    } else if (dialog.current.open) dialog.current.close()
+  }, [blocked, unsaved, saving])
   return (
-    <Dialog ref={dialog} title="Discard unsaved changes?" describedBy={descriptionId} cancelLabel="Keep editing" onClose={() => blocker.reset?.()}
-      action={<Button variant="danger" onClick={() => blocker.proceed?.()}>Discard</Button>}>
-      <p id={descriptionId}>If you leave this folder, your changes will be lost.</p>
+    <Dialog ref={dialog} title={saving ? 'Leave while saving?' : 'Discard unsaved changes?'} describedBy={descriptionId} cancelLabel={saving ? 'Stay' : 'Keep editing'} onClose={() => blocker.reset?.()}
+      action={<Button variant="danger" onClick={() => {
+        if (saving) onLeaveWhileSaving()
+        blocker.proceed?.()
+      }}>{saving ? 'Leave' : 'Discard'}</Button>}>
+      <p id={descriptionId}>{saving ? 'Your changes are being saved. Leaving will not cancel the request.' : 'If you leave this folder, your changes will be lost.'}</p>
     </Dialog>
   )
 }
@@ -214,7 +352,7 @@ function UnsavedChangesDialog({ unsaved, allowNavigation }: { unsaved: boolean; 
 function SecretValue({ name, folder, reading, deleted, disabled, onEdit }: { name: string; folder: string; reading: Reading | null; deleted: boolean; disabled: boolean; onEdit: () => void }) {
   return (
     <div className="secret-value">
-      <button className="secret-value-toggle" type="button" aria-label={`Edit ${name}`} disabled={deleted || disabled} aria-busy={reading?.status === 'loading' || undefined} onClick={onEdit}><span aria-hidden>••••••••••••</span></button>
+      <button className="secret-field secret-field-code secret-toggle" type="button" aria-label={`Edit ${name}`} disabled={deleted || disabled} aria-busy={reading?.status === 'loading' || undefined} onClick={onEdit}><span aria-hidden>••••••••••••</span></button>
       {!deleted && <CopyValue name={name} folder={folder} value={undefined} />}
       {reading?.status === 'failed' && <span className="secret-value-error" role="alert">Could not show the value. Try again.</span>}
     </div>

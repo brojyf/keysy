@@ -1,12 +1,12 @@
 import { Search, X } from 'lucide-react'
-import { useRef } from 'react'
+import { useRef, type ComponentProps } from 'react'
 
-export function TableSearch({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+export function TableSearch({ label, value, onChange, inputProps }: { label: string; value: string; onChange: (value: string) => void; inputProps?: ComponentProps<'input'> }) {
   const input = useRef<HTMLInputElement>(null)
   return (
     <div className="account-search">
       <Search size={14} strokeWidth={1.17} absoluteStrokeWidth aria-hidden />
-      <input ref={input} value={value} placeholder={label} aria-label={label} onInput={(event) => onChange(event.currentTarget.value)} />
+      <input {...inputProps} ref={input} value={value} placeholder={label} aria-label={label} onInput={(event) => onChange(event.currentTarget.value)} />
       {value && (
         <button type="button" aria-label="Clear search" onClick={() => { onChange(''); input.current?.focus() }}>
           <X size={14} strokeWidth={2} absoluteStrokeWidth aria-hidden />

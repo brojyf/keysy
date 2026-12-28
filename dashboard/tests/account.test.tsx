@@ -22,6 +22,7 @@ let root: Root
 let container: HTMLDivElement
 const organizations = [{ id: 'org-1', name: 'platform', role: 'developer' as const, memberCount: 12 }, { id: 'org-2', name: 'marketing-site', role: 'admin' as const, memberCount: 4 }, { id: 'org-3', name: 'z-owner', role: 'owner' as const, memberCount: 1 }]
 const user = { id: 'user-id', email: 'member@example.com', displayName: 'Test Member', agentAutoApply: false, memberships: [] }
+const { testLoadFailed } = await import('./load-failed-cases')
 const originalFetch = globalThis.fetch
 const originalAPIURL = process.env.VITE_API_URL
 const originalAuthURL = process.env.VITE_AUTH_URL
@@ -104,18 +105,30 @@ for (const width of [320, 375, 700]) test(`account uses stacked navigation and c
   expect(newOrganization.classList.contains('button-primary')).toBe(true)
 })
 
+test('the secret icon switch is on by default and stays off in this browser', async () => {
+  Object.assign(globalThis, { localStorage: browser.localStorage })
+  await renderAccount('/account', <GeneralPage />)
+  const toggle = () => container.querySelector<HTMLButtonElement>('[aria-label="Show secret icons"]')!
+  expect(toggle().getAttribute('aria-checked')).toBe('true')
+  await act(() => toggle().click())
+  expect(toggle().getAttribute('aria-checked')).toBe('false')
+  expect(browser.localStorage.getItem('keysy-secret-icons')).toBe('off')
+  await act(() => toggle().click())
+  expect(browser.localStorage.getItem('keysy-secret-icons')).toBeNull()
+})
+
 test('General shows the session profile', async () => {
   await renderAccount('/account', <GeneralPage />)
   expect(container.querySelector('h1')?.textContent).toBe('General')
   expect(text('.account-sections h2')).toEqual(['Profile', 'Preferences', 'Danger zone'])
-  expect(text('dt')).toEqual(['Name', 'Email', 'Sign-in method', 'Theme', 'Use keyboard shortcuts', 'Apply agent changes automatically', 'Sign out of this device', 'Delete account'])
+  expect(text('dt')).toEqual(['Name', 'Email', 'Sign-in method', 'Theme', 'Show secret icons', 'Use keyboard shortcuts', 'Apply agent changes automatically', 'Sign out of this device', 'Delete account'])
   expect(text('dd').slice(0, 3)).toEqual(['', 'member@example.com', 'Google'])
   expect(input().value).toBe('Test Member')
   expect(container.querySelector('.account-save-bar [role="status"]')).toBeNull()
   const controls = [...container.querySelectorAll<HTMLButtonElement>('.account-sections button')]
   expect(controls.length).toBeGreaterThan(0)
-  expect(controls.filter((button) => !button.disabled).map((button) => button.getAttribute('aria-label') ?? button.textContent)).toEqual(['System', 'Light', 'Dark', 'Use keyboard shortcuts', 'Apply agent changes automatically', 'Sign out', 'Delete'])
-  expect([...container.querySelectorAll('[role="switch"]')].map((toggle) => toggle.getAttribute('aria-checked'))).toEqual(['true', 'false'])
+  expect(controls.filter((button) => !button.disabled).map((button) => button.getAttribute('aria-label') ?? button.textContent)).toEqual(['System', 'Light', 'Dark', 'Show secret icons', 'Use keyboard shortcuts', 'Apply agent changes automatically', 'Sign out', 'Delete'])
+  expect([...container.querySelectorAll('[role="switch"]')].map((toggle) => toggle.getAttribute('aria-checked'))).toEqual(['true', 'true', 'false'])
   expect(container.querySelector('[aria-pressed="true"]')?.getAttribute('aria-label')).toBe('System')
 })
 
@@ -343,11 +356,20 @@ test('Sessions search matches the client or the device', async () => {
   expect(tableRows()).toEqual([['No sessions match “acme”']])
 })
 
-test('Sessions shows a load failure in the table', async () => {
+testLoadFailed('Sessions', {
+  heading: 'Could not load sessions',
+  container: () => container,
+  load: async (respond) => { request.mockImplementation(respond); await renderSessions() },
+  recover: () => sessionsAPI(),
+  expectContent: () => expect(tableRows()).toHaveLength(3),
+})
+
+test('a sessions load failure keeps the page and drops the table', async () => {
   request.mockImplementation(() => Promise.resolve(new Response(null, { status: 500 })))
   await renderSessions()
-  expect(tableRows()).toEqual([['Could not load sessions. Refresh the page to try again.']])
-  expect(container.querySelector('tbody td')?.getAttribute('role')).toBe('alert')
+  expect(container.querySelector('h1')?.textContent).toBe('Sessions')
+  expect(container.querySelector('.account-sidebar')).not.toBeNull()
+  expect(container.querySelector('table, input')).toBeNull()
 })
 
 test('an expired session on the sessions list signs out', async () => {
@@ -929,5 +951,5 @@ test('blocked localStorage keeps the keyboard shortcuts switch working', async (
 test('a user with no organization sees no agent row', async () => {
   await renderAccount('/account', <GeneralPage />, user, [])
   expect(text('.account-sections h2')).toEqual(['Profile', 'Preferences', 'Danger zone'])
-  expect(text('.account-sections section:nth-of-type(2) dt')).toEqual(['Theme', 'Use keyboard shortcuts'])
+  expect(text('.account-sections section:nth-of-type(2) dt')).toEqual(['Theme', 'Show secret icons', 'Use keyboard shortcuts'])
 })

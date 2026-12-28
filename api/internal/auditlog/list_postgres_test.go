@@ -83,6 +83,27 @@ func TestListEventsFiltersPostgres(t *testing.T) {
 	}
 }
 
+func TestListEventsFindsMovesByDestinationPostgres(t *testing.T) {
+	db := pgtest.Open(t)
+	if err := db.Exec("INSERT INTO public.orgs (id, name) VALUES (?, 'Org')", testOrg).Error; err != nil {
+		t.Fatal(err)
+	}
+	const id = "30000000-0000-0000-0000-000000000001"
+	if err := db.Exec(`INSERT INTO public.audit_events (id, org_id, action, actor_email, target, details)
+		VALUES (?, ?, 'secret_moved', 'actor@example.com', 'source', '{"keys":["DECOY"],"to":"production/work_er"}')`, id, testOrg).Error; err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		query string
+		total int
+	}{{"WORK_ER", 1}, {"source", 1}, {"work%", 0}, {"prod_ction", 0}, {"DECOY", 0}} {
+		result, err := (Store{DB: db}).ListEvents(context.Background(), uuid.MustParse(testOrg), filters{Query: tc.query, Action: "secret_moved"})
+		if err != nil || result.Total != tc.total || len(result.Events) != tc.total {
+			t.Fatalf("q=%s: page=%+v err=%v", tc.query, result, err)
+		}
+	}
+}
+
 func TestListEventsPagingPostgres(t *testing.T) {
 	db := pgtest.Open(t)
 	if err := db.Exec("INSERT INTO public.orgs (id, name) VALUES (?, 'Org')", testOrg).Error; err != nil {

@@ -1,0 +1,16 @@
+.load-failed {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: calc(84vh - 230px);
+  max-width: var(--load-failed-width, var(--content-width));
+  text-align: center;
+}
+
+.load-failed h2 {
+  margin: 0;
+  color: var(--color-text);
+  font: var(--text-heading--font-weight) var(--text-heading)/var(--text-heading--line-height) var(--font-sans);
+}

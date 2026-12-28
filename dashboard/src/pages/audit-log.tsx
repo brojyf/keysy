@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { useSearch } from '@tanstack/react-router'
-import { ChevronDown, ChevronUp, ChevronLeft, ChevronRight, RefreshCw, ScrollText } from 'lucide-react'
+import { ChevronDown, ChevronUp, ChevronLeft, ChevronRight, ScrollText } from 'lucide-react'
 import { useState } from 'react'
 import AuditLogSearch from '../components/audit-log-search'
 import { useCurrentUser } from '../components/current-user'
 import IconButton from '../components/icon-button'
+import LoadFailed from '../components/load-failed'
 import { AuditLogTableSkeleton } from '../components/loading-skeleton'
 import { actionLabel, eventDetails, formatEventTime, formatEventTimestamp, secretChanges } from '../lib/audit-log-format'
 import { auditLogQueryOptions, type AuditEvent } from '../lib/audit-log-queries'
@@ -54,7 +55,7 @@ function AuditLogContent({ initialQ }: { initialQ: string }) {
             <p role="status" className="visually-hidden">Loading audit log...</p>
             <AuditLogTableSkeleton />
           </>
-        ) : (
+        ) : query.isError ? <LoadFailed things="the audit log" query={query} /> : (
           <div className="account-table audit-log-table">
             <table>
               <colgroup>
@@ -67,14 +68,6 @@ function AuditLogContent({ initialQ }: { initialQ: string }) {
               <thead><tr><th scope="col">Time</th><th scope="col">Actor</th><th scope="col">Action</th><th scope="col">Target</th><th scope="col">Details</th></tr></thead>
               <tbody>
                 {result?.events.map((event) => <AuditLogRow key={`${params}:${page}:${event.id}`} event={event} now={new Date()} />)}
-                {query.isError && (
-                  <tr><td className="account-table-empty" colSpan={5} role="alert">
-                    <span className="audit-log-error">
-                      Could not load the audit log.
-                      <IconButton shape="square" aria-label="Retry" disabled={query.isFetching} onClick={() => void query.refetch()}><RefreshCw size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden /></IconButton>
-                    </span>
-                  </td></tr>
-                )}
                 {query.isSuccess && result?.events.length === 0 && <tr><td className="account-table-empty" colSpan={5}>{search.filters.length || search.q ? 'No records match your search.' : 'No records yet.'}</td></tr>}
               </tbody>
             </table>

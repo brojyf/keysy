@@ -7,6 +7,7 @@ import Button from './button'
 import ChangeMemberRoleDialog from './change-member-role-dialog'
 import { useCurrentUser } from './current-user'
 import InviteMemberDialog from './invite-member-dialog'
+import LoadFailed from './load-failed'
 import MoreMenu from './more-menu'
 import { MemberTableSkeleton } from './loading-skeleton'
 import { usePeopleNav } from './people-nav'
@@ -40,7 +41,7 @@ export default function MemberList() {
   const hasActions = viewerRole === 'owner' || viewerRole === 'admin'
   const columnCount = hasActions ? 4 : 3
   const search = query.trim().toLowerCase()
-  const members = (memberQuery.isError ? [] : memberQuery.data ?? [])
+  const members = (memberQuery.data ?? [])
     .filter(({ name, email }) => `${name} ${email}`.toLowerCase().includes(search))
     .sort((a, b) => (direction === 'ascending' ? 1 : -1) * a.name.localeCompare(b.name))
 
@@ -71,11 +72,13 @@ export default function MemberList() {
 
   return (
     <SettingsLayout title="People" className="member-page" Icon={Users} heading="Members" nav={nav}>
-      <div className="account-toolbar">
-        <TableSearch label="Search members" value={query} onChange={setQuery} />
-        {hasActions && <Button variant="primary" onClick={openInviteDialog}>Invite member</Button>}
-      </div>
-      {memberQuery.isPending ? (
+      {!memberQuery.isError && (
+        <div className="account-toolbar">
+          <TableSearch label="Search members" value={query} onChange={setQuery} />
+          {hasActions && <Button variant="primary" onClick={openInviteDialog}>Invite member</Button>}
+        </div>
+      )}
+      {memberQuery.isError ? <LoadFailed things="members" query={memberQuery} /> : memberQuery.isPending ? (
         <>
           <p role="status" className="visually-hidden">Loading members...</p>
           <MemberTableSkeleton />
@@ -115,7 +118,6 @@ export default function MemberList() {
                   )}
                 </tr>
               ))}
-              {memberQuery.isError && <tr><td className="account-table-empty" colSpan={columnCount} role="alert">Could not load members. Refresh the page to try again.</td></tr>}
               {memberQuery.isSuccess && members.length === 0 && <tr><td className="account-table-empty" colSpan={columnCount}>{`No members match “${query.trim()}”`}</td></tr>}
             </tbody>
           </table>
