@@ -1,5 +1,12 @@
 .folder-tree-scroll {
   --folder-motion: cubic-bezier(0.2, 0, 0.38, 0.9);
+  --folder-guides: repeating-linear-gradient(to right, var(--color-line) 0 1px, transparent 1px 12px);
+  --folder-row-height: 26px;
+  --folder-row-step: calc(var(--folder-row-height) + 2px);
+}
+
+.folder-tree li {
+  --pin-top: calc(var(--pinned-levels) * var(--folder-row-step));
 }
 
 .folder-tree {
@@ -56,11 +63,51 @@
   pointer-events: none;
 }
 
+.folder-pin {
+  position: sticky;
+  top: var(--pin-top);
+  z-index: calc(20 - var(--depth) * 2);
+  background: var(--color-bg);
+  box-shadow: 0 -2px 0 var(--color-bg);
+}
+
+.folder-pin::after {
+  content: '';
+  position: absolute;
+  top: -2px;
+  bottom: 0;
+  left: 14.5px;
+  width: calc(var(--depth) * 12px);
+  background: var(--folder-guides);
+  pointer-events: none;
+}
+
+.folder-pin-edge {
+  display: block;
+  position: sticky;
+  top: calc(var(--pin-top) + var(--folder-row-height));
+  z-index: 1;
+  height: 2px;
+  margin-bottom: -2px;
+  border-bottom: 1px solid var(--color-line);
+  background: var(--color-bg);
+}
+
+.folder-pin-cover {
+  display: block;
+  position: relative;
+  z-index: 2;
+  height: 2px;
+  margin-bottom: -2px;
+  background: var(--folder-guides) 14.5px 0 / calc((var(--depth) + 1) * 12px) 100% no-repeat, var(--color-bg);
+  pointer-events: none;
+}
+
 .folder-row {
   display: flex;
   align-items: center;
   gap: 6px;
-  height: 26px;
+  height: var(--folder-row-height);
   padding-right: 8px;
   border-radius: 6px;
   color: var(--color-muted);
@@ -77,7 +124,7 @@
   place-items: center;
   flex: none;
   width: 14px;
-  height: 26px;
+  height: var(--folder-row-height);
   padding: 0;
   border: none;
   background: none;
@@ -108,6 +155,11 @@
   text-decoration: none;
 }
 
+.folder-toggle,
+.folder-link {
+  scroll-margin-top: var(--pin-top);
+}
+
 .folder-link svg {
   flex: none;
 }
@@ -123,13 +175,13 @@
   text-overflow: ellipsis;
 }
 
-.folder-link[aria-current='page'] .folder-name {
+.folder-row-current .folder-name {
   font: var(--text-label--font-weight) var(--text-label)/var(--text-label--line-height) var(--font-sans);
 }
 
 .folder-tooltip {
   position: fixed;
-  z-index: 10;
+  z-index: 30;
   translate: 0 -50%;
   padding: 5px 8px;
   border-radius: 6px;

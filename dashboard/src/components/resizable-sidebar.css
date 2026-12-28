@@ -1,5 +1,8 @@
 .resizable-sidebar {
-  position: relative;
+  position: sticky;
+  z-index: 1;
+  top: 52px;
+  height: calc(100svh - 52px);
 }
 
 .sidebar-resizer {
@@ -32,6 +35,12 @@
 }
 
 @media (max-width: 700px) {
+  .resizable-sidebar {
+    position: relative;
+    top: 0;
+    height: auto;
+  }
+
   .sidebar-resizer {
     display: none;
   }
