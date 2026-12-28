@@ -128,33 +128,18 @@ func TestStoreMovePostgres(t *testing.T) {
 		})
 	}
 
-	t.Run("the last secret moves to a subfolder and back", func(t *testing.T) {
-		reset(t)
-		emptyFolder(t, "a/b")
-		seed(t, "a", "A")
-		settle(t)
-		if err := move(adminID, orgID, "a", "a/b", "A"); err != nil {
-			t.Fatal(err)
-		}
-		if got := keys(t); got != "a/b/A" {
-			t.Fatalf("keys = %s", got)
-		}
-		if err := move(adminID, orgID, "a/b", "a", "A"); err != nil {
-			t.Fatal(err)
-		}
-		if got := keys(t); got != "a/A" {
-			t.Fatalf("keys = %s", got)
-		}
-	})
-
 	t.Run("failures write nothing", func(t *testing.T) {
 		reset(t)
-		emptyFolder(t, "a/b")
 		emptyFolder(t, "parent")
+		emptyFolder(t, "hollow")
+		emptyFolder(t, "hollow/child")
 		emptyFolder(t, "empty")
 		seed(t, "a", "A", "B")
 		seed(t, "parent/child", "P", "Q")
 		seed(t, "clash", "A", "B")
+		if err := db.Exec("INSERT INTO public.folders (org_id, path) VALUES (?, 'a/b')", orgID).Error; err != nil {
+			t.Fatal(err)
+		}
 		settle(t)
 		before := rows(t)
 		for _, tc := range []struct {
@@ -168,6 +153,7 @@ func TestStoreMovePostgres(t *testing.T) {
 			{"key clash", adminID, orgID, "a", "clash", []string{"B", "A"}, ErrSecretKeyExists},
 			{"parent keeps secrets", adminID, orgID, "a", "a/b", []string{"A"}, ErrParentHasSecrets},
 			{"target holds folders", adminID, orgID, "parent/child", "parent", []string{"P"}, ErrFolderHasChildren},
+			{"target holds an empty folder", adminID, orgID, "a", "hollow", []string{"A"}, ErrFolderHasChildren},
 			{"developer", devID, orgID, "a", "empty", []string{"A"}, ErrForbidden},
 			{"non-member", otherID, orgID, "a", "empty", []string{"A"}, ErrOrgNotFound},
 			{"deleted profile", deletedID, orgID, "a", "empty", []string{"A"}, ErrOrgNotFound},

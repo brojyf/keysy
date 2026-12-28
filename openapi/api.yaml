@@ -1239,7 +1239,7 @@ paths:
       description: |
         Moves keys from one folder to another in one transaction, all keys or none. Only the Owner and Admins can move.
         A moved secret keeps its ID and value. The target folder must exist, and a key that it already has is never overwritten.
-        A folder holds secrets or folders that hold secrets, not both; the rule applies to the result of the move, so the last secret can move from a folder to its subfolder.
+        A folder holds secrets or folders, not both.
         A folder that loses its last secret is kept, so the reverse request undoes the move.
         A move queues a secret_moved audit event with the source folder as its target, and the key names and the target folder in its details, never values.
       requestBody:
@@ -1332,7 +1332,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '409':
-          description: SECRET_NOT_FOUND when a key is not in the source folder; FOLDER_NOT_FOUND when the target folder does not exist; SECRET_KEY_EXISTS when the target folder has one of the keys, which the message names; FOLDER_HAS_SUBFOLDERS when the target folder holds folders with secrets; PARENT_HAS_SECRETS when a parent of the target folder holds secrets. Nothing is moved.
+          description: SECRET_NOT_FOUND when a key is not in the source folder; FOLDER_NOT_FOUND when the target folder does not exist; SECRET_KEY_EXISTS when the target folder has one of the keys, which the message names; FOLDER_HAS_SUBFOLDERS when the target folder holds folders, with or without secrets; PARENT_HAS_SECRETS when a parent of the target folder holds secrets. Nothing is moved.
           headers:
             X-Request-ID:
               $ref: '#/components/headers/RequestID'

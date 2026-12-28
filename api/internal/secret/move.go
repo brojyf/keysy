@@ -90,7 +90,7 @@ func Move(secrets Mover) gin.HandlerFunc {
 		case errors.As(err, &clash):
 			middleware.Error(c, http.StatusConflict, "SECRET_KEY_EXISTS", "The target folder already has these keys: "+strings.Join(clash.keys, ", ")+".")
 		case errors.Is(err, ErrFolderHasChildren):
-			middleware.Error(c, http.StatusConflict, "FOLDER_HAS_SUBFOLDERS", "This folder holds folders. It can't hold secrets.")
+			middleware.Error(c, http.StatusConflict, "FOLDER_HAS_SUBFOLDERS", "The target folder holds folders. It can't hold secrets.")
 		case errors.Is(err, ErrParentHasSecrets):
 			middleware.Error(c, http.StatusConflict, "PARENT_HAS_SECRETS", "A parent folder holds secrets. It can't hold folders.")
 		default:

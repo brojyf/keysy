@@ -52,7 +52,7 @@ A save that changes secrets updates the folder timestamp in the same transaction
 A folder stays after its last secret is deleted. It is listed with no keys, and it still counts as a subfolder of its parents.
 A save that changes something writes one `secrets_updated` audit event with the folder and the `added`, `changed`, `renamed`, and `deleted` key names, never values.
 `POST /v0/orgs/{orgId}/secrets/move` moves 1 to 1000 keys with `{"keys", "folder", "toFolder"}`, all or none. It takes the save locks and role check,
-changes only `secrets.folder_id` (no kms call), never creates a folder or overwrites a key, and applies the folder rule to the target after the update.
+changes only `secrets.folder_id` (no kms call), never creates a folder or overwrites a key, and applies the folder rule to the target.
 The source folder row stays, so the reverse move works. It updates both folder timestamps and writes one `secret_moved` audit event with `keys` and `to`.
 `GET /v0/orgs/{orgId}/secrets/value` returns one plaintext value to owners and admins using the folder and key query parameters.
 One SELECT reads the caller role and secret row without a transaction or locks. One `POST /v0/unwrap` item uses AAD `org_id/secret_id`.
