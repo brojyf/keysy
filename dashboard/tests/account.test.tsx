@@ -105,17 +105,29 @@ for (const width of [320, 375, 700]) test(`account uses stacked navigation and c
   expect(newOrganization.classList.contains('button-primary')).toBe(true)
 })
 
+test('the secret icon switch is on by default and stays off in this browser', async () => {
+  Object.assign(globalThis, { localStorage: browser.localStorage })
+  await renderAccount('/account', <GeneralPage />)
+  const toggle = () => container.querySelector<HTMLButtonElement>('[aria-label="Show secret icons"]')!
+  expect(toggle().getAttribute('aria-checked')).toBe('true')
+  await act(() => toggle().click())
+  expect(toggle().getAttribute('aria-checked')).toBe('false')
+  expect(browser.localStorage.getItem('keysy-secret-icons')).toBe('off')
+  await act(() => toggle().click())
+  expect(browser.localStorage.getItem('keysy-secret-icons')).toBeNull()
+})
+
 test('General shows the session profile', async () => {
   await renderAccount('/account', <GeneralPage />)
   expect(container.querySelector('h1')?.textContent).toBe('General')
   expect(text('.account-sections h2')).toEqual(['Profile', 'Agent', 'Appearance', 'Danger zone'])
-  expect(text('dt')).toEqual(['Name', 'Email', 'Sign-in method', 'Apply changes automatically', 'Theme', 'Sign out of this device', 'Delete account'])
+  expect(text('dt')).toEqual(['Name', 'Email', 'Sign-in method', 'Apply changes automatically', 'Theme', 'Show secret icons', 'Sign out of this device', 'Delete account'])
   expect(text('dd').slice(0, 3)).toEqual(['', 'member@example.com', 'Google'])
   expect(input().value).toBe('Test Member')
   expect(container.querySelector('.account-save-bar [role="status"]')).toBeNull()
   const controls = [...container.querySelectorAll<HTMLButtonElement>('.account-sections button')]
   expect(controls.length).toBeGreaterThan(0)
-  expect(controls.filter((button) => !button.disabled).map((button) => button.getAttribute('aria-label') ?? button.textContent)).toEqual(['Apply changes automatically', 'System', 'Light', 'Dark', 'Sign out', 'Delete'])
+  expect(controls.filter((button) => !button.disabled).map((button) => button.getAttribute('aria-label') ?? button.textContent)).toEqual(['Apply changes automatically', 'System', 'Light', 'Dark', 'Show secret icons', 'Sign out', 'Delete'])
   expect(container.querySelector('[role="switch"]')?.getAttribute('aria-checked')).toBe('false')
   expect(container.querySelector('[aria-pressed="true"]')?.getAttribute('aria-label')).toBe('System')
 })

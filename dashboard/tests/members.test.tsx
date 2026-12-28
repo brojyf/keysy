@@ -663,7 +663,7 @@ test('an invalid member list is a server failure', async () => {
   request.mockImplementation(() => Promise.resolve(Response.json([{}], { headers: { 'X-Request-ID': 'req-invalid' } })))
   await renderMembers()
   expect(container.querySelector('[role="alert"] h2')?.textContent).toBe('Could not load members')
-  expect(container.querySelector('[role="alert"] code')?.textContent).toBe('req-invalid')
+  expect(container.querySelector('.load-failed code')?.textContent).toBe('req-invalid')
 })
 
 for (const [name, refresh, heading, requestID] of [
@@ -673,7 +673,7 @@ for (const [name, refresh, heading, requestID] of [
   request.mockImplementation((url: string) => url.endsWith('/v0/auth/refresh') ? refresh() : Promise.resolve(new Response(null, { status: 401 })))
   await renderMembers()
   expect(container.querySelector('[role="alert"] h2')?.textContent).toBe(heading)
-  expect(container.querySelector('[role="alert"] code')?.textContent).toBe(requestID)
+  expect(container.querySelector('.load-failed code')?.textContent).toBe(requestID)
 })
 
 test('a failed refetch keeps the invite dialog open', async () => {

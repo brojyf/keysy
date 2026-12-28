@@ -5,9 +5,10 @@ import { TableSearch } from './account-table-controls'
 import Button from './button'
 import { useCurrentUser } from './current-user'
 import Dialog from './dialog'
+import RequestID from './request-id'
 import { closeDialog, openDialog } from '../lib/dialog-controls'
 import { completePath, moveTargets } from '../lib/folder-tree'
-import { MovedSecretContext } from '../lib/moved-secret'
+import { MovedSecretContext, movedSecretLabel } from '../lib/moved-secret'
 import { RequestError } from '../lib/request-error'
 import { secretFolderQueryOptions } from '../lib/secret-queries'
 import { useMoveSecret } from '../lib/use-move-secret'
@@ -112,7 +113,7 @@ export default function MoveSecretDialog({ secretKeys, folder, onClose, onMoved 
   }
 
   return (
-    <Dialog ref={dialog} title={`Move ${secretKeys.length > 1 ? `${secretKeys.length} secrets` : secretKeys[0]}`} closable={!pending} onClose={onClose}
+    <Dialog ref={dialog} title={`Move ${movedSecretLabel(secretKeys)}`} closable={!pending} onClose={onClose}
       action={<Button variant="primary" disabled={!movable} onClick={() => void move()}>Move</Button>}>
       <div className="move-search">
         <TableSearch label="Search folders or type a path" value={query} onChange={search} onClear={() => { if (query.includes('/')) slide(-1) }} inputProps={{
@@ -136,8 +137,8 @@ export default function MoveSecretDialog({ secretKeys, folder, onClose, onMoved 
         {!targets.length && <p className="move-targets-empty" role="status">No folders match “{query.trim()}”</p>}
       </div>
       <div className="move-message" role="alert">
-        {clash ? <p className="dialog-error">{picked} already has {clashing.join(', ')}.</p> : error && <p className="dialog-error">{error.message}</p>}
-        {!clash && error?.requestId && <div className="save-failed-request-id"><span>Request ID</span><code>{error.requestId}</code></div>}
+        {clash ? <p className="dialog-error">{picked} already has {clashing.slice(0, 3).join(', ')}{clashing.length > 3 && `, and ${clashing.length - 3} more`}.</p> : error && <p className="dialog-error">{error.message}</p>}
+        {!clash && error?.requestId && <RequestID requestId={error.requestId} />}
       </div>
     </Dialog>
   )

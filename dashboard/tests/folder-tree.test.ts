@@ -89,6 +89,16 @@ test('only folders that hold secrets can be chosen, and the current one is marke
   assert.equal(moveTargets(secretFolders, 'production/api', '')[0].hasSubfolders, true)
 })
 
+test('an empty folder that has subfolders cannot be chosen', () => {
+  const folders = ['production', 'production/api', 'staging']
+  assert.deepEqual(moveTargets(folders, 'staging', ''), [
+    { path: 'production', hasSubfolders: true, current: false },
+    { path: 'staging', hasSubfolders: false, current: true },
+  ])
+  assert.deepEqual(moveTargets(folders, 'staging', 'production/').map(({ path }) => path), ['production/api'])
+  assert.equal(completePath(folders, 'staging', 'production'), '')
+})
+
 test('a complete valid path selects that folder, but not the current one', () => {
   assert.equal(completePath(secretFolders, 'production/api', 'Production/Web/'), 'production/web')
   assert.equal(completePath(secretFolders, 'production/api', 'production'), '')

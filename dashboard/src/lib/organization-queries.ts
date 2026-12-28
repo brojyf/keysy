@@ -1,6 +1,6 @@
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiFetch } from './api-client'
-import { RequestError } from './request-error'
+import { parseResponse } from './request-error'
 import { parseCreatedOrganization, parseOrganizations, type Organization } from './organization'
 
 export function organizationQueryOptions(userID: string, sessionSignal: AbortSignal | undefined, onSignedOut: () => void) {
@@ -67,8 +67,7 @@ export function useOrganizationMutations(userID: string, sessionSignal: AbortSig
       })
       sessionSignal?.throwIfAborted()
       if (response.status === 401) { onSignedOut(); return null }
-      if (response.status !== 200) throw new RequestError(response)
-      return response.json().then(parseCreatedOrganization).catch(() => { throw new RequestError(response) })
+      return parseResponse(response, parseCreatedOrganization)
     },
     onSuccess: (renamed) => {
       if (!active() || !renamed) return

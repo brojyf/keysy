@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useCurrentUser } from './current-user'
 import { MovedSecretContext, movedSecretText, type MovedSecret } from '../lib/moved-secret'
+import { RequestError } from '../lib/request-error'
 import { useMoveSecret } from '../lib/use-move-secret'
 
 const visibleMs = 10_000
@@ -15,10 +16,15 @@ export default function MovedSecretProvider({ children }: { children: ReactNode 
   if (move && move.organizationID !== organizationID) setMove(null)
 
   useEffect(() => {
-    if (!move || move.status === 'undoing' || hovered || focused) return
+    if (!move || move.status === 'undoing' || move.status === 'failed' || hovered || focused) return
     const timer = setTimeout(() => setMove(null), visibleMs)
     return () => clearTimeout(timer)
   }, [move, hovered, focused])
+
+  const moveID = move?.id
+  useEffect(() => {
+    if (moveID) document.querySelector<HTMLButtonElement>('.secret-moved-bar button')?.focus()
+  }, [moveID])
 
   function show(keys: string[], from: string, to: string) {
     setFocused(false)
@@ -28,16 +34,26 @@ export default function MovedSecretProvider({ children }: { children: ReactNode 
   async function undo() {
     if (move?.status !== 'moved') return
     setMove({ ...move, status: 'undoing' })
-    const result = await moveSecret(move.keys, move.to, move.from).catch(() => 'failed' as const)
-    setMove((latest) => latest?.id === move.id ? { ...move, status: result === 'moved' ? 'undone' : 'failed' } : latest)
+    let next: MovedSecret | null
+    try {
+      const result = await moveSecret(move.keys, move.to, move.from)
+      if (result === 'signed-out') next = null
+      else if (result === 'moved') next = { ...move, status: 'undone' }
+      else next = { ...move, status: 'failed', message: `Could not undo the move. ${result.message}` }
+    } catch (failure) {
+      next = failure instanceof RequestError
+        ? { ...move, status: 'failed', message: 'Could not undo the move', requestId: failure.requestId }
+        : { ...move, status: 'failed', message: "Couldn't reach Keysy" }
+    }
+    setMove((latest) => latest?.id === move.id ? next : latest)
     setFocused(false)
-    if (result === 'moved') window.requestAnimationFrame(() => {
+    if (next?.status === 'undone') window.requestAnimationFrame(() => {
       if (document.activeElement === document.body) document.querySelector<HTMLButtonElement>(`button[aria-label="More actions for ${move.keys[0]}"]`)?.focus()
     })
   }
 
   return (
-    <MovedSecretContext.Provider value={{ move, show, undo: () => void undo(), setHovered, setFocused }}>
+    <MovedSecretContext.Provider value={{ move, show, undo: () => void undo(), close: () => setMove(null), setHovered, setFocused }}>
       {children}
       <span className="visually-hidden moved-secret-announcement" role="status">{move && move.status !== 'undoing' ? movedSecretText(move) : ''}</span>
     </MovedSecretContext.Provider>

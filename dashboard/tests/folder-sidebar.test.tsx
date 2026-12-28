@@ -293,23 +293,146 @@ test('a current folder inside a merged row opens and marks that row, but the row
   expect(container.querySelector('button[aria-label$=" us-east/k8s"]')!.getAttribute('aria-expanded')).toBe('true')
 })
 
-const pinned = () => [...container.querySelectorAll<HTMLElement>('.folder-pin')].map((pin) => [pin.querySelector('.folder-name')!.textContent, pin.style.top, (pin.nextElementSibling as HTMLElement).style.top])
+const pinned = () => [...container.querySelectorAll<HTMLElement>('.folder-pin')].map((pin) => [pin.querySelector('.folder-name')!.textContent, pin.closest('li')!.style.getPropertyValue('--pinned-levels')])
 
 test('only open folders are pinned, at an offset for their visible depth', async () => {
   request.mockImplementation(() => Promise.resolve(Response.json(deepFolders)))
   await renderSidebar('')
   expect(pinned()).toEqual([])
   await renderSidebar('infra/us-east/k8s/auth')
-  expect(pinned()).toEqual([['infra', '0px', '26px'], ['us-east/k8s', '28px', '54px'], ['auth', '56px', '82px']])
+  expect(pinned()).toEqual([['infra', '0'], ['us-east/k8s', '1'], ['auth', '2']])
   await toggle('us-east/k8s')
   expect(pinned().map(([name]) => name)).toEqual(['infra', 'auth'])
+})
+
+test('closing a pinned folder keeps its row in place', async () => {
+  await renderSidebar('production')
+  const nav = container.querySelector<HTMLElement>('nav')!
+  const row = link('production')
+  const button = container.querySelector<HTMLElement>('button[aria-label$=" production"]')!
+  const at = (element: Element, top: number) => { element.getBoundingClientRect = () => ({ top }) as DOMRect }
+  at(row.closest('li')!, -200)
+  at(row, 80)
+  at(button, 80)
+  for (const control of [button, row]) {
+    nav.scrollTop = 300
+    await fire(control, 'click')
+    expect(nav.scrollTop).toBe(20)
+    await fire(control, 'click')
+  }
+})
+
+test('the line under a pinned row is covered from outside the fading subfolders', async () => {
+  await renderSidebar('production')
+  const cover = container.querySelector('.folder-pin-edge')!.nextElementSibling!
+  expect(cover.className).toBe('folder-pin-cover')
+  expect(cover.nextElementSibling!.classList.contains('folder-children')).toBe(true)
+})
+
+test('an open merged row stays open when a new folder splits it', async () => {
+  request.mockImplementation(() => Promise.resolve(Response.json(deepFolders)))
+  await renderSidebar('')
+  await toggle('infra')
+  await toggle('us-east/k8s')
+  const split = [...deepFolders, { folder: 'infra/us-east/db', keys: ['API_KEY'], updatedAt: '2025-01-01T00:00:00Z' }]
+  request.mockImplementation(() => Promise.resolve(Response.json(split)))
+  await act(async () => { await client.invalidateQueries() })
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
+  expect(rows().map(([, state, name]) => [state, name])).toEqual([['true', 'infra'], ['true', 'us-east'], ['leaf', 'db'], ['true', 'k8s'], ['leaf', 'api'], ['false', 'auth']])
+})
+
+async function splitMergedRow() {
+  const split = [...deepFolders, { folder: 'infra/us-east/db', keys: ['API_KEY'], updatedAt: '2025-01-01T00:00:00Z' }]
+  request.mockImplementation(() => Promise.resolve(Response.json(split)))
+  await act(async () => { await client.invalidateQueries() })
+  await act(async () => { await settle() })
+}
+
+test('a merged row opened by the URL stays open when a new folder splits it', async () => {
+  request.mockImplementation(() => Promise.resolve(Response.json(deepFolders)))
+  await renderSidebar('infra/us-east')
+  await splitMergedRow()
+  expect(rows().map(([, state, name]) => [state, name])).toEqual([['true', 'infra'], ['true', 'us-east'], ['leaf', 'db'], ['true', 'k8s'], ['leaf', 'api'], ['false', 'auth']])
+})
+
+test('a closed merged row stays closed when a new folder splits it', async () => {
+  request.mockImplementation(() => Promise.resolve(Response.json(deepFolders)))
+  await renderSidebar('infra/us-east')
+  await toggle('us-east/k8s')
+  await splitMergedRow()
+  expect(rows().map(([, state, name]) => [state, name])).toEqual([['true', 'infra'], ['false', 'us-east']])
+  await toggle('us-east')
+  expect(rows().map(([, state, name]) => [state, name])).toEqual([['true', 'infra'], ['true', 'us-east'], ['leaf', 'db'], ['false', 'k8s']])
+})
+
+for (const [state, closed] of [['closed', true], ['open', false]] as const) {
+  test(`a folder that was ${state} stays ${state} when it merges with its parent`, async () => {
+    request.mockImplementation(() => Promise.resolve(Response.json(deepFolders)))
+    await renderSidebar('')
+    await splitMergedRow()
+    await toggle('infra')
+    await toggle('us-east')
+    await toggle('k8s')
+    if (closed) await toggle('k8s')
+    request.mockImplementation(() => Promise.resolve(Response.json(deepFolders)))
+    await act(async () => { await client.invalidateQueries() })
+    await act(async () => { await settle() })
+    expect(rows().map(([, open, name]) => [open, name])).toEqual([
+      ['true', 'infra'], [String(!closed), 'us-east/k8s'], ...(closed ? [] : [['leaf', 'api'], ['false', 'auth']]),
+    ])
+  })
+}
+
+test('a parent stays open and its closed subfolder stays closed after they merge and split again', async () => {
+  request.mockImplementation(() => Promise.resolve(Response.json(deepFolders)))
+  await renderSidebar('')
+  await splitMergedRow()
+  await toggle('infra')
+  await toggle('us-east')
+  request.mockImplementation(() => Promise.resolve(Response.json(deepFolders)))
+  await act(async () => { await client.invalidateQueries() })
+  await act(async () => { await settle() })
+  expect(rows().map(([, state, name]) => [state, name])).toEqual([['true', 'infra'], ['false', 'us-east/k8s']])
+  await splitMergedRow()
+  expect(rows().map(([, state, name]) => [state, name])).toEqual([['true', 'infra'], ['true', 'us-east'], ['leaf', 'db'], ['false', 'k8s']])
+})
+
+test('a current folder inside a merged row opens that row when the folders are already loaded', async () => {
+  request.mockImplementation(() => Promise.resolve(Response.json(deepFolders)))
+  const opened = [['true', 'infra'], ['true', 'us-east/k8s'], ['leaf', 'api'], ['false', 'auth']]
+  await renderSidebar('')
+  await renderSidebar('infra/us-east')
+  expect(rows().map(([, state, name]) => [state, name])).toEqual(opened)
+  await act(() => root.render(null))
+  await renderSidebar('infra/us-east')
+  expect(rows().map(([, state, name]) => [state, name])).toEqual(opened)
+})
+
+test('pinned levels leave room for one ordinary row in a short sidebar', async () => {
+  let resize!: (height: number) => void
+  const disconnect = mock(() => {})
+  Object.assign(browser, { ResizeObserver: class {
+    constructor(callback: (entries: unknown[]) => void) { resize = (height) => callback([{ contentRect: { height } }]) }
+    observe() {}
+    disconnect = disconnect
+  } })
+  const folders = ['a/b/c/d/e/f/g', 'a/x', 'a/b/x', 'a/b/c/x', 'a/b/c/d/x', 'a/b/c/d/e/x', 'a/b/c/d/e/f/x']
+  request.mockImplementation(() => Promise.resolve(Response.json(folders.map((folder) => ({ folder, keys: ['API_KEY'], updatedAt: '2025-01-01T00:00:00Z' })))))
+  await renderSidebar('a/b/c/d/e/f')
+  for (const [height, levels] of [[130, 3], [109, 2], [110, 3], [20, 0], [600, 5]]) {
+    await act(() => resize(height))
+    expect(pinned()).toHaveLength(levels)
+    expect(link('g').closest('li')!.style.getPropertyValue('--pinned-levels')).toBe(String(levels))
+  }
+  await act(() => root.render(null))
+  expect(disconnect).toHaveBeenCalledTimes(1)
 })
 
 test('at most five levels are pinned', async () => {
   const folders = ['a/b/c/d/e/f/g', 'a/x', 'a/b/x', 'a/b/c/x', 'a/b/c/d/x', 'a/b/c/d/e/x', 'a/b/c/d/e/f/x']
   request.mockImplementation(() => Promise.resolve(Response.json(folders.map((folder) => ({ folder, keys: ['API_KEY'], updatedAt: '2025-01-01T00:00:00Z' })))))
   await renderSidebar('a/b/c/d/e/f')
-  expect(pinned().map(([name, top]) => [name, top])).toEqual([['a', '0px'], ['b', '28px'], ['c', '56px'], ['d', '84px'], ['e', '112px']])
+  expect(pinned()).toEqual([['a', '0'], ['b', '1'], ['c', '2'], ['d', '3'], ['e', '4']])
   expect(link('g').closest('li')!.style.getPropertyValue('--depth')).toBe('6')
 })
 
@@ -318,6 +441,18 @@ async function search(value: string) {
   await act(() => { searchInput().value = value; searchInput().dispatchEvent(new browser.Event('input', { bubbles: true }) as never) })
 }
 const results = () => [...container.querySelectorAll<HTMLAnchorElement>('.folder-search-result')]
+
+test('search results stay out of the Tab order, so the box keeps the only focus', async () => {
+  await renderSidebar('')
+  await search('database')
+  expect(results().map((item) => item.getAttribute('tabindex'))).toEqual(['-1', '-1'])
+})
+
+test('each search result is one element: the link is the option', async () => {
+  await renderSidebar('')
+  await search('database')
+  expect([...container.querySelectorAll('[role="option"]')].map((option) => option.tagName)).toEqual(['A', 'A'])
+})
 
 test('search matches keys, folder names, paths, and parent-only folders without another request', async () => {
   await renderSidebar('')
@@ -350,6 +485,22 @@ test('clear and Escape restore the tree and retain expanded folders', async () =
   await fire(searchInput(), 'keydown', { key: 'Escape' })
   expect(rows().some(([, state, name]) => state === 'true' && name === 'staging')).toBe(true)
   expect(document.activeElement).toBe(searchInput())
+})
+
+test('leaving a search restores the tree scroll position, but not in another organization', async () => {
+  await renderSidebar('')
+  const nav = () => container.querySelector<HTMLElement>('nav')!
+  nav().scrollTop = 500
+  nav().scrollLeft = 30
+  await search('database')
+  await act(() => { container.querySelector<HTMLButtonElement>('button[aria-label="Clear search"]')!.click() })
+  expect([nav().scrollTop, nav().scrollLeft]).toEqual([500, 30])
+  await search('database')
+  await fire(searchInput(), 'keydown', { key: 'Escape' })
+  expect([nav().scrollTop, nav().scrollLeft]).toEqual([500, 30])
+  request.mockImplementation(() => Promise.resolve(Response.json(apiFolders)))
+  await renderSidebar('', { organizationID: 'org-2' })
+  expect([nav().scrollTop, nav().scrollLeft]).toEqual([0, 0])
 })
 
 test('arrows select results, Enter opens the active link, and a changed query resets selection', async () => {
