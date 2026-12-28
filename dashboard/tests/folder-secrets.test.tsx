@@ -292,6 +292,68 @@ test('delete and undo stage changes, and save combines them with drafts', async 
   expect(saves()).toEqual([{ folder: 'production/api', changes: [{ key: 'NEW_KEY', value: '' }, { key: 'PEM', delete: true }] }])
 })
 
+test('undo restores an edited key, value, and note without reading again', async () => {
+  noted()
+  await renderFolder('production/api')
+  await edit('DATABASE_URL')
+  await input('Key of DATABASE_URL', 'DB_URL')
+  await input('Value of DATABASE_URL', 'new value')
+  await click('Edit note of DATABASE_URL')
+  await input('Note of DATABASE_URL', 'New note')
+  await click('Delete DATABASE_URL')
+  expect(container.querySelector('[aria-label="Value of DATABASE_URL"]')).toBeNull()
+  expect(button('Rename DATABASE_URL')?.textContent).toBe('DATABASE_URL')
+  expect(button('Rename DATABASE_URL')?.disabled).toBe(true)
+  expect(button('Edit DATABASE_URL')?.textContent).toBe('••••••••••••')
+  expect(button('Edit DATABASE_URL')?.disabled).toBe(true)
+  expect(button('Edit note of DATABASE_URL')?.textContent).toBe('Primary')
+  expect(button('Edit note of DATABASE_URL')?.disabled).toBe(true)
+  expect(container.querySelector('.account-save-count')?.textContent).toBe('1 unsaved change')
+
+  await click('Undo delete DATABASE_URL')
+  expect(container.querySelector<HTMLInputElement>('[aria-label="Key of DATABASE_URL"]')?.value).toBe('DB_URL')
+  expect(container.querySelector<HTMLTextAreaElement>('[aria-label="Value of DATABASE_URL"]')?.value).toBe('new value')
+  expect(button('Edit note of DATABASE_URL')?.textContent).toBe('New note')
+  expect(valueRequests()).toHaveLength(1)
+  await submit()
+  expect(saves()).toEqual([{ folder: 'production/api', changes: [{ key: 'DATABASE_URL', newKey: 'DB_URL', value: 'new value', note: 'New note' }] }])
+})
+
+test('undo restores an invalid unread rename and saving it while marked sends only the delete', async () => {
+  serveFolders()
+  await renderFolder('production/api')
+  await click('Rename PEM')
+  await input('Key of PEM', 'EMPTY')
+  expect(textButton('Save')?.disabled).toBe(true)
+  await click('Delete PEM')
+  expect(container.querySelector('.account-save-count')?.textContent).toBe('1 unsaved change')
+  expect(textButton('Save')?.disabled).toBe(false)
+
+  await click('Undo delete PEM')
+  expect(button('Rename PEM')?.textContent).toBe('EMPTY')
+  expect(textButton('Save')?.disabled).toBe(true)
+  await click('Delete PEM')
+  await submit()
+  expect(saves()).toEqual([{ folder: 'production/api', changes: [{ key: 'PEM', delete: true }] }])
+  expect(valueRequests()).toEqual([])
+})
+
+test('a marked rename frees its draft name and undo keeps the unchanged value masked', async () => {
+  await renderFolder('production/api')
+  await edit('PEM')
+  await input('Key of PEM', 'NEW_KEY')
+  await click('Delete PEM')
+  await press('Create secret')
+  await input('Key of new secret', 'NEW_KEY')
+  expect(textButton('Save')?.disabled).toBe(false)
+
+  await click('Undo delete PEM')
+  expect(button('Rename PEM')?.textContent).toBe('NEW_KEY')
+  expect(button('Edit PEM')?.textContent).toBe('••••••••••••')
+  expect(textButton('Save')?.disabled).toBe(true)
+  expect(valueRequests()).toHaveLength(1)
+})
+
 test('discard and failed saves retain the correct delete state', async () => {
   respondToSave(() => Promise.reject(new Error('offline')))
   await renderFolder('production/api')
@@ -300,6 +362,28 @@ test('discard and failed saves retain the correct delete state', async () => {
   expect(button('Undo delete PEM')).not.toBeNull()
   await press('Discard')
   expect(button('Delete PEM')).not.toBeNull()
+})
+
+test('discard aborts a pending edit read and ignores a late value', async () => {
+  const response = Promise.withResolvers<Response>()
+  respondToValue(() => response.promise)
+  await renderFolder('production/api')
+  await click('Delete PEM')
+  await edit('DATABASE_URL')
+  expect(button('Edit DATABASE_URL')?.getAttribute('aria-busy')).toBe('true')
+  const signal = request.mock.calls.find(([url]) => url.includes('/secrets/value'))![1].signal as AbortSignal
+
+  await press('Discard')
+  const busyAfterDiscard = button('Edit DATABASE_URL')?.getAttribute('aria-busy')
+  const abortedAfterDiscard = signal.aborted
+  const focused = button('Edit EMPTY')!
+  await act(() => focused.focus())
+  expect(document.activeElement).toBe(focused)
+  await act(async () => { response.resolve(Response.json({ value: 'late value' })); await settle() })
+
+  expect({ busyAfterDiscard, abortedAfterDiscard, editor: container.querySelector('[aria-label="Value of DATABASE_URL"]')?.tagName, keptFocus: document.activeElement === focused }).toEqual({
+    busyAfterDiscard: null, abortedAfterDiscard: true, editor: undefined, keptFocus: true,
+  })
 })
 
 test('root lists direct folders in name order', async () => {
@@ -530,4 +614,214 @@ test('folder timestamps are required and parseable', () => {
     expect(() => parseSecretFolders([{ folder: 'api', keys: ['A'], updatedAt }])).toThrow()
   }
   expect(parseSecretFolders([{ folder: 'api', keys: ['A'], updatedAt: '2025-01-01T00:00:00Z' }])[0].updatedAt).toBe('2025-01-01T00:00:00Z')
+})
+
+const noted = () => {
+  const original = request.getMockImplementation()!
+  request.mockImplementation((url: string, init?: RequestInit) => {
+    if (init?.method === 'PATCH') return Promise.resolve(new Response(null, { status: 204 }))
+    if (new URL(url).pathname === '/v0/orgs/org-1/secrets') return Promise.resolve(Response.json([{ ...apiFolders[0], details: { DATABASE_URL: { note: 'Primary', expiresOn: '2000-01-01' } } }, apiFolders[1]]))
+    return original(url)
+  })
+}
+
+test('a row shows its note and expiry', async () => {
+  noted()
+  await renderFolder('production/api')
+  expect(button('Edit note of DATABASE_URL')!.textContent).toBe('Primary')
+  expect(button('Edit note of PEM')!.textContent).toBe('—')
+  expect(container.querySelector('.secret-expiry-urgent')!.textContent).toBe('Expired')
+})
+
+test('read, edit, and deleted cells share one field box', async () => {
+  noted()
+  await renderFolder('production/api')
+  const row = () => [...container.querySelectorAll('tbody tr')].find((item) => item.querySelector('[aria-label$="PEM"]'))!
+  const cells = () => [...row().querySelectorAll('td')]
+  const layout = () => cells().slice(0, 4).map((cell) => cell.querySelectorAll('.secret-field').length)
+  const valueCell = () => [...cells()[1].querySelector('.secret-value')!.children].slice(0, 2).map((item) => item.classList.contains('secret-field') ? 'field' : item.getAttribute('aria-label'))
+  const expectSameLayout = (copy: string[] = ['Copy PEM']) => {
+    expect(layout()).toEqual([1, 1, 1, 1])
+    expect(valueCell()).toEqual(['field', ...copy])
+  }
+  expectSameLayout()
+  await click('Rename PEM')
+  expectSameLayout()
+  await click('Edit note of PEM')
+  expectSameLayout()
+  await click('Edit PEM')
+  expect(container.querySelector('[aria-label="Value of PEM"]')).not.toBeNull()
+  expectSameLayout()
+  await click('Delete PEM')
+  expectSameLayout([])
+})
+
+test('saving a note sends only the note and reads no value', async () => {
+  noted()
+  await renderFolder('production/api')
+  await click('Edit note of PEM')
+  await input('Note of PEM', 'Signing key')
+  expect(container.textContent).toContain('1 unsaved change')
+  await submit()
+  expect(saves()).toEqual([{ folder: 'production/api', changes: [{ key: 'PEM', note: 'Signing key' }] }])
+  expect(valueRequests()).toEqual([])
+})
+
+test('a note and a rename of one key are one change, and Escape restores the note', async () => {
+  noted()
+  await renderFolder('production/api')
+  await click('Edit note of DATABASE_URL')
+  await input('Note of DATABASE_URL', '')
+  await edit('DATABASE_URL')
+  await input('Key of DATABASE_URL', 'DB_URL')
+  expect(container.textContent).toContain('1 unsaved change')
+  await submit()
+  expect(saves()).toEqual([{ folder: 'production/api', changes: [{ key: 'DATABASE_URL', newKey: 'DB_URL', note: '' }] }])
+})
+
+test('a new secret can have a note', async () => {
+  noted()
+  await renderFolder('production/api')
+  await press('Create secret')
+  await input('Key of new secret', 'TOKEN')
+  await input('Note of TOKEN', 'CI only')
+  await submit()
+  expect(saves()).toEqual([{ folder: 'production/api', changes: [{ key: 'TOKEN', value: '', note: 'CI only' }] }])
+})
+
+const keyInput = () => container.querySelector<HTMLInputElement>('input[aria-label^="Key of"]')
+
+test('the key column is headed Secret', async () => {
+  noted()
+  await renderFolder('production/api')
+  expect(container.querySelector('thead th')!.textContent).toBe('Secret')
+})
+
+test('renaming by clicking a key reads no value', async () => {
+  noted()
+  await renderFolder('production/api')
+  await click('Rename PEM')
+  await input('Key of PEM', 'PEM_KEY')
+  expect(container.textContent).toContain('1 unsaved change')
+  await submit()
+  expect(saves()).toEqual([{ folder: 'production/api', changes: [{ key: 'PEM', newKey: 'PEM_KEY' }] }])
+  expect(valueRequests()).toEqual([])
+})
+
+test('a rename stays discarded when a missing key returns after a refetch', async () => {
+  let keys = apiFolders[0].keys
+  request.mockImplementation(() => Promise.resolve(Response.json([{ ...apiFolders[0], keys }])))
+  respondToSave(() => {
+    keys = keys.filter((key) => key !== 'PEM')
+    return Promise.resolve(Response.json({ error: { code: 'SECRET_NOT_FOUND' } }, { status: 409 }))
+  })
+  await renderFolder('production/api')
+  await click('Rename PEM')
+  await input('Key of PEM', 'PEM_KEY')
+  await submit()
+  expect(container.querySelector('p.secret-error[role="alert"]')?.textContent).toBe('A key that you renamed no longer exists.')
+  expect(button('Edit PEM')).toBeNull()
+
+  keys = apiFolders[0].keys
+  await act(async () => { await client.invalidateQueries({ queryKey: ['secret-folders'] }); await settle() })
+  expect(button('Edit PEM')).not.toBeNull()
+  await click('Rename EMPTY')
+  await input('Key of EMPTY', 'OTHER')
+  respondToSave(() => Promise.resolve(new Response(null, { status: 204 })))
+  await submit()
+  expect(saves()).toEqual([
+    { folder: 'production/api', changes: [{ key: 'PEM', newKey: 'PEM_KEY' }] },
+    { folder: 'production/api', changes: [{ key: 'EMPTY', newKey: 'OTHER' }] },
+  ])
+})
+
+test('a refetch clears the missing key and its pending read but keeps unrelated drafts', async () => {
+  let keys = apiFolders[0].keys
+  let failRefresh = false
+  request.mockImplementation(() => Promise.resolve(failRefresh
+    ? new Response(null, { status: 503 })
+    : Response.json([{ ...apiFolders[0], keys }])))
+  const response = Promise.withResolvers<Response>()
+  respondToValue(() => response.promise)
+  respondToSave(() => Promise.resolve(new Response(null, { status: 204 })))
+  const refresh = () => act(async () => { await client.invalidateQueries({ queryKey: ['secret-folders'] }); await settle() })
+
+  await renderFolder('production/api')
+  await click('Rename EMPTY')
+  await input('Key of EMPTY', 'OTHER')
+  await press('Create secret')
+  await input('Key of new secret', 'NEW_KEY')
+  await click('Edit note of PEM')
+  await input('Note of PEM', 'Old note')
+  await edit('PEM')
+
+  failRefresh = true
+  await refresh()
+  expect(button('Edit PEM')?.getAttribute('aria-busy')).toBe('true')
+  expect(container.querySelector('.account-save-count')?.textContent).toBe('3 unsaved changes')
+
+  failRefresh = false
+  keys = keys.filter((key) => key !== 'PEM')
+  await refresh()
+  expect(button('Edit PEM')).toBeNull()
+  keys = apiFolders[0].keys
+  await refresh()
+  await act(async () => { response.resolve(Response.json({ value: 'late value' })); await settle() })
+
+  expect(button('Edit PEM')?.getAttribute('aria-busy')).toBeNull()
+  expect(container.querySelector('[aria-label="Value of PEM"]')).toBeNull()
+  await submit()
+  expect(saves()).toEqual([{ folder: 'production/api', changes: [{ key: 'NEW_KEY', value: '' }, { key: 'EMPTY', newKey: 'OTHER' }] }])
+})
+
+test('a duplicate renamed key cannot be saved, and Escape restores the key', async () => {
+  noted()
+  await renderFolder('production/api')
+  await click('Rename PEM')
+  await input('Key of PEM', 'EMPTY')
+  expect(container.textContent).toContain('This key already exists.')
+  await submit()
+  expect(saves()).toEqual([])
+  await act(() => { keyInput()!.dispatchEvent(new browser.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }) as never) })
+  expect(keyInput()).toBeNull()
+  expect(button('Rename PEM')!.textContent).toBe('PEM')
+  expect(container.querySelector('.account-save-count')?.textContent).not.toBe('1 unsaved change')
+})
+
+test('opening the value of a renamed secret keeps the new key', async () => {
+  noted()
+  await renderFolder('production/api')
+  await click('Rename PEM')
+  await input('Key of PEM', 'PEM_KEY')
+  await edit('PEM')
+  expect(keyInput()!.value).toBe('PEM_KEY')
+  await input('Value of PEM', 'new')
+  await submit()
+  expect(saves()).toEqual([{ folder: 'production/api', changes: [{ key: 'PEM', newKey: 'PEM_KEY', value: 'new' }] }])
+})
+
+test('secret rows hide their icon when the browser turns icons off', async () => {
+  localStorage.setItem('keysy-secret-icons', 'off')
+  noted()
+  await renderFolder('production/api')
+  expect(container.querySelector('.secret-key')).not.toBeNull()
+  expect(container.querySelector('.secret-key-icon')).toBeNull()
+})
+
+const keyDown = (label: string, init: { key: string; shiftKey?: boolean; isComposing?: boolean; keyCode?: number }) => act(async () => {
+  container.querySelector(`[aria-label="${label}"]`)!.dispatchEvent(new browser.KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }) as never)
+  await settle()
+})
+
+test('Enter saves from a field, but Shift+Enter and text composition do not', async () => {
+  respondToSave(() => Promise.resolve(new Response(null, { status: 204 })))
+  await renderFolder('production/api')
+  await edit('PEM')
+  await input('Value of PEM', 'line 3')
+  await keyDown('Value of PEM', { key: 'Enter', shiftKey: true })
+  await keyDown('Value of PEM', { key: 'Enter', isComposing: true })
+  await keyDown('Value of PEM', { key: 'Enter', keyCode: 229 })
+  expect(saves()).toEqual([])
+  await keyDown('Value of PEM', { key: 'Enter' })
+  expect(saves()).toEqual([{ folder: 'production/api', changes: [{ key: 'PEM', value: 'line 3' }] }])
 })

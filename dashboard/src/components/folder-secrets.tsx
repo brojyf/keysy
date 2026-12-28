@@ -53,7 +53,7 @@ export default function FolderSecrets({ folder }: { folder: string }) {
               {!empty && <FolderTable key={`${organizationID}/${folder}`} nodes={children} folders={folders} organizationID={organizationID} />}
             </SecretTable>
           )
-          : <SecretTable key={`${organizationID}/${folder}`} folder={folder} keys={folders.find((item) => item.folder === folder)?.keys ?? []} header={header} />}
+          : <SecretTable key={`${organizationID}/${folder}`} folder={folder} keys={folders.find((item) => item.folder === folder)?.keys ?? []} details={folders.find((item) => item.folder === folder)?.details} header={header} />}
     </div>
   )
 }

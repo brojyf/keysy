@@ -43,20 +43,28 @@ func List(secrets Lister) gin.HandlerFunc {
 	}
 }
 
+func jsonRequestOrg(c *gin.Context) (uuid.UUID, bool) {
+	c.Header("Cache-Control", "no-store")
+	orgID, err := uuid.Parse(c.Param("orgId"))
+	if err != nil || c.Request.URL.RawQuery != "" {
+		middleware.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "Use a valid organization ID without a query string.")
+		return uuid.Nil, false
+	}
+	if mediaType, _, err := mime.ParseMediaType(c.GetHeader("Content-Type")); err != nil || mediaType != "application/json" {
+		middleware.Error(c, http.StatusUnsupportedMediaType, "UNSUPPORTED_MEDIA_TYPE", "Send the request body as JSON.")
+		return uuid.Nil, false
+	}
+	return orgID, true
+}
+
 type Saver interface {
 	Save(ctx context.Context, requestID, callerID, orgID string, request SaveRequest) error
 }
 
 func Save(secrets Saver) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		c.Header("Cache-Control", "no-store")
-		orgID, err := uuid.Parse(c.Param("orgId"))
-		if err != nil || c.Request.URL.RawQuery != "" {
-			middleware.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "Use a valid organization ID without a query string.")
-			return
-		}
-		if mediaType, _, err := mime.ParseMediaType(c.GetHeader("Content-Type")); err != nil || mediaType != "application/json" {
-			middleware.Error(c, http.StatusUnsupportedMediaType, "UNSUPPORTED_MEDIA_TYPE", "Send the request body as JSON.")
+		orgID, ok := jsonRequestOrg(c)
+		if !ok {
 			return
 		}
 		request, err := readSaveRequest(c.Request, c.Writer)
