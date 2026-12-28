@@ -8,6 +8,7 @@ export type MovedSecretBar = {
   move: MovedSecret | null
   show: (key: string, from: string, to: string) => void
   undo: () => void
+  close: () => void
   setHovered: (hovered: boolean) => void
   setFocused: (focused: boolean) => void
 }

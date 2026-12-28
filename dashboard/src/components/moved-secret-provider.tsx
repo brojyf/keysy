@@ -16,7 +16,7 @@ export default function MovedSecretProvider({ children }: { children: ReactNode 
   if (move && move.organizationID !== organizationID) setMove(null)
 
   useEffect(() => {
-    if (!move || move.status === 'undoing' || hovered || focused) return
+    if (!move || move.status === 'undoing' || move.status === 'failed' || hovered || focused) return
     const timer = setTimeout(() => setMove(null), visibleMs)
     return () => clearTimeout(timer)
   }, [move, hovered, focused])
@@ -53,7 +53,7 @@ export default function MovedSecretProvider({ children }: { children: ReactNode 
   }
 
   return (
-    <MovedSecretContext.Provider value={{ move, show, undo: () => void undo(), setHovered, setFocused }}>
+    <MovedSecretContext.Provider value={{ move, show, undo: () => void undo(), close: () => setMove(null), setHovered, setFocused }}>
       {children}
       <span className="visually-hidden moved-secret-announcement" role="status">{move && move.status !== 'undoing' ? movedSecretText(move) : ''}</span>
     </MovedSecretContext.Provider>

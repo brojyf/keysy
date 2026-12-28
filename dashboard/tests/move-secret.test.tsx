@@ -274,7 +274,7 @@ test('the bar stays across folders and goes on an organization change', async ()
   expect(bar()).toBeNull()
 })
 
-test('the bar closes after 10 seconds, but not while hovered or focused', async () => {
+test('the bar closes after 10 seconds, but not while hovered or focused, or after a failed Undo', async () => {
   const originalSetTimeout = globalThis.setTimeout
   const timers = new Map<ReturnType<typeof setTimeout>, () => void>()
   globalThis.setTimeout = ((callback: () => void, delay?: number) => {
@@ -297,6 +297,14 @@ test('the bar closes after 10 seconds, but not while hovered or focused', async 
     expect(timers.size).toBe(1)
     await act(() => [...timers.values()][0]())
     expect(bar()).toBeNull()
+    await move('PEM', 'staging')
+    respondToMove = async () => new Response(null, { status: 500, headers: { 'X-Request-ID': 'undo-1' } })
+    await click(button('Undo', bar()!))
+    expect(bar()!.querySelector('.request-id code')?.textContent).toBe('undo-1')
+    expect(timers.size).toBe(0)
+    await click(bar()!.querySelector<HTMLButtonElement>('[aria-label="Close"]')!)
+    expect(Boolean(bar())).toBe(false)
+    expect(container.querySelector('.moved-secret-announcement')?.textContent).toBe('')
   } finally { Object.assign(globalThis, { setTimeout: originalSetTimeout, clearTimeout: originalClearTimeout }) }
 })
 
