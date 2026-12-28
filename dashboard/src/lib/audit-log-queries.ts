@@ -10,7 +10,7 @@ export type AuditEvent = {
   target: string | null
   details: AuditEventDetails
 }
-export type AuditEventDetails = { role?: string; accountDeleted?: boolean; added?: string[]; changed?: string[]; renamed?: { from: string; to: string }[]; deleted?: string[] }
+export type AuditEventDetails = { role?: string; accountDeleted?: boolean; added?: string[]; changed?: string[]; renamed?: { from: string; to: string }[]; deleted?: string[]; keys?: string[]; to?: string }
 export type AuditLogPage = { events: AuditEvent[]; total: number; totalCapped: boolean; nextCursor: string | null }
 
 const optionalString = (value: unknown) => value === undefined || typeof value === 'string'
@@ -24,6 +24,7 @@ function parseEvent(item: unknown): AuditEvent {
     || typeof event.action !== 'string' || typeof event.actorEmail !== 'string' || typeof event.details !== 'object' || event.details === null
     || (event.target !== null && typeof event.target !== 'string') || Array.isArray(event.details)
     || !optionalString(details.role) || !optionalStrings(details.added) || !optionalStrings(details.changed) || !optionalStrings(details.deleted) || !optionalRenames(details.renamed)
+    || !optionalStrings(details.keys) || !optionalString(details.to)
     || (details.accountDeleted !== undefined && typeof details.accountDeleted !== 'boolean')) throw new Error('Invalid audit event')
   return {
     id: event.id,
@@ -37,6 +38,8 @@ function parseEvent(item: unknown): AuditEvent {
       changed: details.changed as string[] | undefined,
       renamed: details.renamed as AuditEventDetails['renamed'],
       deleted: details.deleted as string[] | undefined,
+      keys: details.keys as string[] | undefined,
+      to: details.to as string | undefined,
       accountDeleted: details.accountDeleted as boolean | undefined,
     },
   }

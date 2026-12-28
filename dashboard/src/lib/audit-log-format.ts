@@ -46,6 +46,14 @@ export function secretChanges(details: AuditEventDetails) {
   return { groups, keyCount, label, summary }
 }
 
+export function movedSecrets({ keys = [], to }: AuditEventDetails) {
+  const sorted = [...keys].sort()
+  const keyCount = sorted.length
+  const label = keyCount === 1 ? 'Moved secret' : 'Moved secrets'
+  const summary = `${keyCount === 1 ? sorted[0] : `${keyCount} secrets`} → ${to}`
+  return { groups: [{ label: 'Moved', keys: sorted }], keyCount, label, summary }
+}
+
 export function actionLabel(action: string) {
   return actionLabels[action] ?? action
 }

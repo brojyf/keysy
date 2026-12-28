@@ -338,3 +338,17 @@ test('a load failure keeps the header and the search box and drops the table', a
   expect(input()).not.toBeNull()
   expect(container.querySelector('table')).toBeNull()
 })
+
+test('a moved secret shows its key, source folder, and destination', async () => {
+  const single = { ...event, id: 'single', action: 'secret_moved', target: 'production/api', details: { keys: ['API_KEY'], to: 'production/worker' } }
+  const multi = { ...event, id: 'multi', action: 'secret_moved', target: 'production/api', details: { keys: ['B', 'A'], to: 'web' } }
+  request.mockImplementation(() => Promise.resolve(Response.json({ ...empty, events: [single, multi], total: 2 })))
+  await render()
+  const rows = container.querySelectorAll('tbody tr')
+  expect([...rows[0].querySelectorAll('td')].slice(2).map((cell) => cell.textContent)).toEqual(['Moved secret', 'production/api', 'API_KEY → production/worker'])
+  expect(rows[0].querySelector('.audit-log-code')?.textContent).toBe('production/api')
+  expect(rows[1].textContent).toContain('Moved secrets')
+  expect(rows[1].textContent).toContain('2 secrets → web')
+  await click('[aria-label="Show changes"]')
+  expect(rows[1].querySelector('.audit-log-secret-group')?.textContent).toBe('MovedAB')
+})

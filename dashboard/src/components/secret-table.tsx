@@ -1,19 +1,23 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useBlocker, useNavigate, useRouter } from '@tanstack/react-router'
-import { Check, Copy, KeyRound, Trash2, Undo2, X } from 'lucide-react'
-import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, type Ref, type RefObject, type SetStateAction } from 'react'
+import { Check, Copy, KeyRound, Undo2, X } from 'lucide-react'
+import { useContext, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, type Ref, type RefObject, type SetStateAction } from 'react'
 import Button from './button'
 import { useCurrentUser } from './current-user'
 import Dialog from './dialog'
 import IconButton from './icon-button'
+import MoveSecretDialog from './move-secret-dialog'
+import MovedBar from './moved-bar'
 import SaveBar from './save-bar'
 import SaveFailedDialog from './save-failed-dialog'
 import { Expiry, NoteInput, NoteToggle } from './secret-metadata'
+import SecretRowMenu from './secret-row-menu'
 import { openDialog } from '../lib/dialog-controls'
 import { useKeyboardShortcuts, useShiftShortcut } from '../lib/keyboard-shortcuts'
+import { MovedSecretContext } from '../lib/moved-secret'
 import { providerIcon } from '../lib/provider-icons'
-import { useSecretIcons } from '../lib/secret-icons'
 import { RequestError } from '../lib/request-error'
+import { useSecretIcons } from '../lib/secret-icons'
 import { applyChanges, draftIssue, folderIssue, isChanged, toChanges, type SecretChange, type SecretDraft } from '../lib/secret-drafts'
 import { readSecretValue, saveSecrets, secretFolderQueryOptions, type SecretDetail, type SecretFolder } from '../lib/secret-queries'
 import { useSaveBar } from '../lib/use-save-bar'
@@ -41,6 +45,8 @@ export default function SecretTable({ folder, keys, details, header, pathFolders
   const shortcuts = useKeyboardShortcuts()
   useShiftShortcut('n', createRef, shortcuts)
   const [deleted, setDeleted] = useState<string[]>([])
+  const [moving, setMoving] = useState<string | null>(null)
+  const movedBar = useContext(MovedSecretContext)
   const [notes, setNotes] = useState<Record<string, string>>({})
   const [editingNote, setEditingNote] = useState<string | null>(null)
   const [editingKey, setEditingKey] = useState<string | null>(null)
@@ -70,6 +76,7 @@ export default function SecretTable({ folder, keys, details, header, pathFolders
   const savedNote = (key: string) => details?.[key]?.note ?? ''
   const noted = remainingNoteKeys.filter((key) => !marked.includes(key) && notes[key] !== savedNote(key))
   const count = new Set([...drafts.filter(isChanged).map(({ id, original }) => original?.key ?? id), ...noted, ...marked]).size
+  const isPending = (key: string) => marked.includes(key) || noted.includes(key) || drafts.some((draft) => draft.original?.key === key && isChanged(draft))
   function pathDetails(draft: SecretDraft) {
     const slash = draft.key.lastIndexOf('/')
     const relative = draft.key.slice(0, slash)
@@ -81,6 +88,11 @@ export default function SecretTable({ folder, keys, details, header, pathFolders
   const invalid = drafts.some((draft) => pathFolders ? pathDetails(draft).issue : draftIssue(draft, drafts, keys))
   const saveBar = useSaveBar(count > 0)
   const { saving, saved, setSaveState } = saveBar
+  const move = movedBar?.move
+  const undoDisabled = !!move && ((move.to === folder && isPending(move.key)) || drafts.some((draft) => {
+    const { target, key } = pathFolders ? pathDetails(draft) : { target: folder, key: draft.key }
+    return target === move.from && key === move.key && isChanged(draft)
+  }))
 
   function changeDrafts(next: SetStateAction<SecretDraft[]>) {
     setDrafts(next)
@@ -166,7 +178,7 @@ export default function SecretTable({ folder, keys, details, header, pathFolders
     setDeleted((current) => remove ? [...current, key] : current.filter((item) => item !== key))
     setError(null)
     if (saved) setSaveState('idle')
-    window.requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(`button[aria-label="${remove ? 'Undo delete' : 'Delete'} ${key}"]`)?.focus())
+    window.requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(`button[aria-label="${remove ? 'Undo delete' : 'More actions for'} ${key}"]`)?.focus())
   }
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -218,7 +230,7 @@ export default function SecretTable({ folder, keys, details, header, pathFolders
   const row = (draft: SecretDraft) => (
     <DraftRow key={draft.id} draft={draft} issue={pathFolders ? pathDetails(draft).issue : draftIssue(draft, drafts, keys)} hint={pathFolders && !pathDetails(draft).issue && isChanged(draft) && !pathFolders.some((item) => item.folder === pathDetails(draft).target) ? `Creates folder ${pathDetails(draft).target}` : undefined} pathMode={!!pathFolders} disabled={saving} keyRef={draft === drafts[0] ? firstKeyRef : undefined}
       onChange={(change) => changeDrafts(allDrafts.map((item) => item.id === draft.id ? { ...item, ...change } : item))}
-      onRemove={() => changeDrafts((current) => current.filter(({ id }) => id !== draft.id))} onDelete={() => mark(draft.original!.key, true)} folder={folder}
+      onRemove={() => changeDrafts((current) => current.filter(({ id }) => id !== draft.id))} onDelete={() => mark(draft.original!.key, true)} moveDisabled={!!draft.original && isPending(draft.original.key)} onMove={() => setMoving(draft.original!.key)} folder={folder}
       noteCell={draft.original ? noteCell(draft.original.key) : <NoteInput name={draft.key || 'new secret'} value={draft.note ?? ''} disabled={saving} onChange={(note) => changeDrafts(allDrafts.map((item) => item.id === draft.id ? { ...item, note } : item))} />}
       expiresOn={draft.original ? details?.[draft.original.key]?.expiresOn : undefined} />
   )
@@ -252,10 +264,10 @@ export default function SecretTable({ folder, keys, details, header, pathFolders
                     <td><SecretValue name={key} folder={folder} reading={reading?.key === key ? reading : null} deleted={isDeleted} disabled={saving} onEdit={() => edit(key)} /></td>
                     <td className="secret-note">{noteCell(key)}</td>
                     <td className="secret-expiry"><Expiry expiresOn={details?.[key]?.expiresOn} /></td>
-                    <td className={isDeleted ? "account-table-actions" : "account-table-actions secret-delete"}>
-                      <IconButton shape="square" aria-label={`${isDeleted ? 'Undo delete' : 'Delete'} ${key}`} disabled={saving} onClick={() => mark(key, !isDeleted)}>
-                        {isDeleted ? <Undo2 size={14} aria-hidden /> : <Trash2 size={14} aria-hidden />}
-                      </IconButton>
+                    <td className="account-table-actions">
+                      {isDeleted
+                        ? <IconButton shape="square" aria-label={`Undo delete ${key}`} disabled={saving} onClick={() => mark(key, false)}><Undo2 size={14} aria-hidden /></IconButton>
+                        : <SecretRowMenu name={key} disabled={saving} moveDisabled={isPending(key)} onMove={() => setMoving(key)} onDelete={() => mark(key, true)} />}
                     </td>
                   </tr>
                 )
@@ -266,20 +278,24 @@ export default function SecretTable({ folder, keys, details, header, pathFolders
         </div>}
         {empty && !drafts.length && <div className="secrets-empty"><h2>No secrets yet</h2>{create}</div>}
         {children}
-        {saveBar.mounted && <SaveBar saveBar={saveBar} count={count} networkError={error?.kind === 'network'} saveDisabled={invalid} onDiscard={discard} />}
+        {(saveBar.mounted || movedBar?.move) && <div className="secret-bars">
+          {movedBar?.move && <MovedBar bar={movedBar} undoDisabled={undoDisabled} />}
+          {saveBar.mounted && <SaveBar saveBar={saveBar} count={count} networkError={error?.kind === 'network'} saveDisabled={invalid} onDiscard={discard} />}
+        </div>}
       </form>
+      {moving !== null && <MoveSecretDialog key={moving} secretKey={moving} folder={folder} onClose={() => setMoving(null)} />}
       <SaveFailedDialog dialogRef={saveFailedDialog} formRef={formRef} nameInputRef={firstKeyRef} requestId={error?.kind === 'failed' ? error.requestId : null} />
       <UnsavedChangesDialog unsaved={count > 0} saving={saving} allowNavigation={allowNavigation} onLeaveWhileSaving={() => { leftWhileSaving.current = true }} />
     </>
   )
 }
 
-function DraftRow({ draft, issue, hint, pathMode, disabled, keyRef, onChange, onRemove, onDelete, folder, noteCell, expiresOn }: { noteCell: ReactNode; expiresOn?: string; draft: SecretDraft; issue: string | null; hint?: string; pathMode: boolean; disabled: boolean; keyRef?: Ref<HTMLInputElement>; onChange: (change: Partial<SecretDraft>) => void; onRemove: () => void; onDelete: () => void; folder: string }) {
+function DraftRow({ draft, issue, hint, pathMode, disabled, keyRef, onChange, onRemove, onDelete, moveDisabled, onMove, folder, noteCell, expiresOn }: { noteCell: ReactNode; expiresOn?: string; draft: SecretDraft; issue: string | null; hint?: string; pathMode: boolean; disabled: boolean; keyRef?: Ref<HTMLInputElement>; onChange: (change: Partial<SecretDraft>) => void; onRemove: () => void; onDelete: () => void; moveDisabled: boolean; onMove: () => void; folder: string }) {
   const issueId = useId()
   const { key, value, original } = draft
   const name = original?.key ?? (key || 'new secret')
   return (
-    <tr className="secret-draft" onBlur={(event) => { const row = event.currentTarget; queueMicrotask(() => { if (original && !isChanged(draft) && !row.contains(document.activeElement)) onRemove() }) }} onKeyDown={(event) => { if (event.key === 'Escape' && original) { event.preventDefault(); onRemove() } }} onMouseDown={(event) => { if ((event.target as HTMLElement).closest('button')) event.preventDefault() }}>
+    <tr className="secret-draft" onBlur={(event) => { const row = event.currentTarget; queueMicrotask(() => { if (original && !isChanged(draft) && !row.contains(document.activeElement)) onRemove() }) }} onKeyDown={(event) => { if (event.key === 'Escape' && original && !(event.target as Element).closest('[popover], [popovertarget]')) { event.preventDefault(); onRemove() } }} onMouseDown={(event) => { if ((event.target as HTMLElement).closest('button')) event.preventDefault() }}>
       <td className={original ? 'secret-key' : undefined}>
         {original && <KeyIcon name={key} />}
         <div className={original ? 'secret-key-name' : undefined}><input ref={keyRef} className="secret-field secret-field-code secret-input" aria-label={`Key of ${name}`} placeholder={pathMode ? "folder/KEY_NAME" : "KEY_NAME"} autoComplete="off" autoCapitalize="characters" spellCheck={false}
@@ -293,8 +309,10 @@ function DraftRow({ draft, issue, hint, pathMode, disabled, keyRef, onChange, on
       </td>
       <td className="secret-note">{noteCell}</td>
       <td className="secret-expiry"><Expiry expiresOn={expiresOn} /></td>
-      <td className={original ? "account-table-actions secret-delete" : "account-table-actions"}>
-        <IconButton shape="square" aria-label={original ? `Delete ${name}` : `Remove ${name}`} disabled={disabled} onClick={original ? onDelete : onRemove}>{original ? <Trash2 size={14} aria-hidden /> : <X size={14} strokeWidth={2} absoluteStrokeWidth aria-hidden />}</IconButton>
+      <td className="account-table-actions">
+        {original
+          ? <SecretRowMenu name={original.key} disabled={disabled} moveDisabled={moveDisabled} onMove={onMove} onDelete={onDelete} />
+          : <IconButton shape="square" aria-label={`Remove ${name}`} disabled={disabled} onClick={onRemove}><X size={14} strokeWidth={2} absoluteStrokeWidth aria-hidden /></IconButton>}
       </td>
     </tr>
   )

@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import type { AuditEventDetails } from '../src/lib/audit-log-queries.ts'
-import { actionLabel, eventDetails, secretChanges, formatEventTime, formatEventTimestamp } from '../src/lib/audit-log-format.ts'
+import { actionLabel, eventDetails, secretChanges, formatEventTime, formatEventTimestamp, movedSecrets } from '../src/lib/audit-log-format.ts'
 
 process.env.TZ = 'America/Los_Angeles'
 const now = new Date('2026-12-01T01:30:00Z')
@@ -70,4 +70,11 @@ test('rename and value change with a deletion count affected secrets', () => {
   assert.deepEqual(result.groups, [
     { label: 'Updated', keys: ['NEW'] }, { label: 'Renamed', keys: ['OLD → NEW'] }, { label: 'Deleted', keys: ['B'] },
   ])
+})
+
+test('moved secrets show the keys and the destination folder', () => {
+  const one = movedSecrets({ keys: ['API_KEY'], to: 'production/worker' })
+  assert.deepEqual([one.label, one.summary], ['Moved secret', 'API_KEY → production/worker'])
+  const two = movedSecrets({ keys: ['B', 'A'], to: 'web' })
+  assert.deepEqual([two.label, two.summary, two.groups], ['Moved secrets', '2 secrets → web', [{ label: 'Moved', keys: ['A', 'B'] }]])
 })
