@@ -305,6 +305,23 @@ test('only open folders are pinned, at an offset for their visible depth', async
   expect(pinned().map(([name]) => name)).toEqual(['infra', 'auth'])
 })
 
+test('closing a pinned folder keeps its row in place', async () => {
+  await renderSidebar('production')
+  const nav = container.querySelector<HTMLElement>('nav')!
+  const row = link('production')
+  const button = container.querySelector<HTMLElement>('button[aria-label$=" production"]')!
+  const at = (element: Element, top: number) => { element.getBoundingClientRect = () => ({ top }) as DOMRect }
+  at(row.closest('li')!, -200)
+  at(row, 80)
+  at(button, 80)
+  for (const control of [button, row]) {
+    nav.scrollTop = 300
+    await fire(control, 'click')
+    expect(nav.scrollTop).toBe(20)
+    await fire(control, 'click')
+  }
+})
+
 test('at most five levels are pinned', async () => {
   const folders = ['a/b/c/d/e/f/g', 'a/x', 'a/b/x', 'a/b/c/x', 'a/b/c/d/x', 'a/b/c/d/e/x', 'a/b/c/d/e/f/x']
   request.mockImplementation(() => Promise.resolve(Response.json(folders.map((folder) => ({ folder, keys: ['API_KEY'], updatedAt: '2025-01-01T00:00:00Z' })))))

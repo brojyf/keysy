@@ -54,6 +54,11 @@ const pinnedRowStep = 28
 const pinnedRowHeight = 26
 const maxPinnedLevels = 5
 
+function keepRowInPlace(control: Element) {
+  const stuckBy = control.getBoundingClientRect().top - control.closest('li')!.getBoundingClientRect().top
+  control.closest('.folder-tree-scroll')!.scrollTop -= stuckBy
+}
+
 type FolderListProps = { nodes: FolderNode[]; depth: number; organizationID: string; currentPath: string; expanded: Set<string>; onToggle: (path: string) => void }
 
 function FolderList({ nodes, depth, ...props }: FolderListProps) {
@@ -65,22 +70,27 @@ function FolderList({ nodes, depth, ...props }: FolderListProps) {
         const current = path === currentPath
         const passedThrough = currentPath.length >= head.length && path.startsWith(`${currentPath}/`)
         const pinned = open && depth < maxPinnedLevels
+        const pinTop = Math.min(depth, maxPinnedLevels) * pinnedRowStep
+        const toggleFrom = (control: Element) => {
+          keepRowInPlace(control)
+          onToggle(head)
+        }
         return (
-          <li key={head} style={{ '--depth': depth } as CSSProperties}>
-            <div className={pinned ? 'folder-pin' : undefined} style={pinned ? { top: depth * pinnedRowStep } : undefined}>
+          <li key={head} style={{ '--depth': depth, '--pin-top': `${pinTop}px` } as CSSProperties}>
+            <div className={pinned ? 'folder-pin' : undefined} style={pinned ? { top: pinTop } : undefined}>
               <div className={current || passedThrough ? 'folder-row folder-row-current' : 'folder-row'} style={{ paddingLeft: 8 + depth * 12 }}>
                 {children.length > 0
                   ? (
-                    <button className="folder-toggle" type="button" aria-expanded={open} aria-label={`${open ? 'Collapse' : 'Expand'} ${name}`} onClick={() => onToggle(head)}>
+                    <button className="folder-toggle" type="button" aria-expanded={open} aria-label={`${open ? 'Collapse' : 'Expand'} ${name}`} onClick={(event) => toggleFrom(event.currentTarget)}>
                       <ChevronRight size={14} strokeWidth={1.5} absoluteStrokeWidth aria-hidden />
                     </button>
                   )
                   : <span className="folder-toggle" aria-hidden />}
                 <FolderLink to={organizationPath(organizationID, `/secrets/${path}`)} name={name} current={current ? 'page' : passedThrough ? 'location' : undefined}
-                  hasSubfolders={children.length > 0} onReselect={current && children.length > 0 ? () => onToggle(head) : undefined} />
+                  hasSubfolders={children.length > 0} onReselect={current && children.length > 0 ? toggleFrom : undefined} />
               </div>
             </div>
-            {pinned && <span className="folder-pin-edge" style={{ top: depth * pinnedRowStep + pinnedRowHeight }} aria-hidden />}
+            {pinned && <span className="folder-pin-edge" style={{ top: pinTop + pinnedRowHeight }} aria-hidden />}
             {children.length > 0 && <FolderChildren open={open}><FolderList nodes={children} depth={depth + 1} {...props} /></FolderChildren>}
           </li>
         )

@@ -155,7 +155,7 @@
 
 .folder-toggle,
 .folder-link {
-  scroll-margin-top: calc(min(var(--depth), 5) * 28px);
+  scroll-margin-top: var(--pin-top);
 }
 
 .folder-link svg {
