@@ -15,8 +15,8 @@ function PageHeader({ width, action = false }: { width: number; action?: boolean
   )
 }
 
-function Table({ columns, headers, rows, sortColumn, rowHeight = 43, boneHeight = 12, className = '' }: { columns: number[]; headers: (number | null)[]; rows: (number | number[] | null)[][]; sortColumn?: number; rowHeight?: number; boneHeight?: number; className?: string }) {
-  const style = { gridTemplateColumns: columns.map((width) => `minmax(0, ${width}fr)`).join(' ') } as CSSProperties
+function Table({ columns, headers, rows, sortColumn, rowHeight = 43, boneHeight = 12, className = '' }: { columns: (number | string)[]; headers: (number | null)[]; rows: (number | number[] | null)[][]; sortColumn?: number; rowHeight?: number; boneHeight?: number; className?: string }) {
+  const style = { gridTemplateColumns: columns.map((width) => typeof width === 'number' ? `minmax(0, ${width}fr)` : width).join(' ') } as CSSProperties
   return (
     <div className={`skeleton-table ${className}`}>
       <div className="skeleton-table-header" style={style}>
@@ -60,6 +60,14 @@ function Sidebar({ page }: { page: 'secrets' | 'settings' | 'account' | 'people'
           {(page === 'settings' ? [47, 76, 54] : page === 'people' ? [58, 70, 98] : [47, 83, 54]).map((width, i) => <Bone key={i} width={width} />)}
         </div>
       )}
+    </div>
+  )
+}
+
+export function SecretTableSkeleton({ folders = false }: { folders?: boolean }) {
+  return (
+    <div className="skeleton-secret-table" aria-busy="true">
+      <Table columns={folders ? ['300px', '240px', 1] : ['300px', '240px', 1, '130px']} headers={folders ? [41, 42, 76] : [44, 34, 30, 46]} rowHeight={folders ? 43 : 41} boneHeight={10} rows={folders ? [[86, 28, 84], [100, 28, 84], [92, 28, 84]] : [[86, 84, 120, 20], [100, 84, 20, 68], [92, 84, 120, 48]]} />
     </div>
   )
 }

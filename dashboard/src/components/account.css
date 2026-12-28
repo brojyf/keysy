@@ -362,6 +362,19 @@ th[aria-sort='descending'] .account-sort svg {
   transform: rotate(180deg);
 }
 
+.account-sort[data-direction] svg {
+  opacity: 0;
+}
+
+.account-sort[data-direction]:hover svg,
+.account-sort[data-direction]:focus-visible svg {
+  opacity: 0.5;
+}
+
+.account-sort[data-direction='descending'] svg {
+  transform: rotate(180deg);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .account-sort svg {
     transition: none;

@@ -300,13 +300,16 @@ func TestStoreSavePostgres(t *testing.T) {
 		}
 	})
 
-	t.Run("empty subfolders and similar prefixes do not count", func(t *testing.T) {
+	t.Run("empty subfolders count and similar prefixes do not", func(t *testing.T) {
 		reset(t)
 		mustSave(t, "app/sub", Change{Key: "A", Value: value("a")})
 		mustSave(t, "ap_", Change{Key: "C", Value: value("c")})
 		mustSave(t, "app/sub", Change{Key: "A", Delete: true})
-		mustSave(t, "app", Change{Key: "B", Value: value("b")})
-		if got := strings.Join(keys(t), ","); got != "ap_/C,app/B" {
+		if err := save(t, Store{DB: db, KMS: &fakeKMS{}}, ownerID, orgID, "app", Change{Key: "B", Value: value("b")}); !errors.Is(err, ErrFolderHasChildren) {
+			t.Fatalf("err = %v, want %v", err, ErrFolderHasChildren)
+		}
+		mustSave(t, "a", Change{Key: "B", Value: value("b")})
+		if got := strings.Join(keys(t), ","); got != "a/B,ap_/C" {
 			t.Fatalf("keys = %s", got)
 		}
 	})
