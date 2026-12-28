@@ -341,6 +341,50 @@ test('an open merged row stays open when a new folder splits it', async () => {
   expect(rows().map(([, state, name]) => [state, name])).toEqual([['true', 'infra'], ['true', 'us-east'], ['leaf', 'db'], ['true', 'k8s'], ['leaf', 'api'], ['false', 'auth']])
 })
 
+async function splitMergedRow() {
+  const split = [...deepFolders, { folder: 'infra/us-east/db', keys: ['API_KEY'], updatedAt: '2025-01-01T00:00:00Z' }]
+  request.mockImplementation(() => Promise.resolve(Response.json(split)))
+  await act(async () => { await client.invalidateQueries() })
+  await act(async () => { await settle() })
+}
+
+test('a merged row opened by the URL stays open when a new folder splits it', async () => {
+  request.mockImplementation(() => Promise.resolve(Response.json(deepFolders)))
+  await renderSidebar('infra/us-east')
+  await splitMergedRow()
+  expect(rows().map(([, state, name]) => [state, name])).toEqual([['true', 'infra'], ['true', 'us-east'], ['leaf', 'db'], ['true', 'k8s'], ['leaf', 'api'], ['false', 'auth']])
+})
+
+test('a closed merged row stays closed when a new folder splits it', async () => {
+  request.mockImplementation(() => Promise.resolve(Response.json(deepFolders)))
+  await renderSidebar('infra/us-east')
+  await toggle('us-east/k8s')
+  await splitMergedRow()
+  expect(rows().map(([, state, name]) => [state, name])).toEqual([['true', 'infra'], ['false', 'us-east']])
+  await toggle('us-east')
+  expect(rows().map(([, state, name]) => [state, name])).toEqual([['true', 'infra'], ['true', 'us-east'], ['leaf', 'db'], ['false', 'k8s']])
+})
+
+test('pinned levels leave room for one ordinary row in a short sidebar', async () => {
+  let resize!: (height: number) => void
+  const disconnect = mock(() => {})
+  Object.assign(browser, { ResizeObserver: class {
+    constructor(callback: (entries: unknown[]) => void) { resize = (height) => callback([{ contentRect: { height } }]) }
+    observe() {}
+    disconnect = disconnect
+  } })
+  const folders = ['a/b/c/d/e/f/g', 'a/x', 'a/b/x', 'a/b/c/x', 'a/b/c/d/x', 'a/b/c/d/e/x', 'a/b/c/d/e/f/x']
+  request.mockImplementation(() => Promise.resolve(Response.json(folders.map((folder) => ({ folder, keys: ['API_KEY'], updatedAt: '2025-01-01T00:00:00Z' })))))
+  await renderSidebar('a/b/c/d/e/f')
+  for (const [height, levels] of [[130, 3], [109, 2], [110, 3], [20, 0], [600, 5]]) {
+    await act(() => resize(height))
+    expect(pinned()).toHaveLength(levels)
+    expect(link('g').closest('li')!.style.getPropertyValue('--pinned-levels')).toBe(String(levels))
+  }
+  await act(() => root.render(null))
+  expect(disconnect).toHaveBeenCalledTimes(1)
+})
+
 test('at most five levels are pinned', async () => {
   const folders = ['a/b/c/d/e/f/g', 'a/x', 'a/b/x', 'a/b/c/x', 'a/b/c/d/x', 'a/b/c/d/e/x', 'a/b/c/d/e/f/x']
   request.mockImplementation(() => Promise.resolve(Response.json(folders.map((folder) => ({ folder, keys: ['API_KEY'], updatedAt: '2025-01-01T00:00:00Z' })))))
@@ -386,6 +430,22 @@ test('clear and Escape restore the tree and retain expanded folders', async () =
   await fire(searchInput(), 'keydown', { key: 'Escape' })
   expect(rows().some(([, state, name]) => state === 'true' && name === 'staging')).toBe(true)
   expect(document.activeElement).toBe(searchInput())
+})
+
+test('leaving a search restores the tree scroll position, but not in another organization', async () => {
+  await renderSidebar('')
+  const nav = () => container.querySelector<HTMLElement>('nav')!
+  nav().scrollTop = 500
+  nav().scrollLeft = 30
+  await search('database')
+  await act(() => { container.querySelector<HTMLButtonElement>('button[aria-label="Clear search"]')!.click() })
+  expect([nav().scrollTop, nav().scrollLeft]).toEqual([500, 30])
+  await search('database')
+  await fire(searchInput(), 'keydown', { key: 'Escape' })
+  expect([nav().scrollTop, nav().scrollLeft]).toEqual([500, 30])
+  request.mockImplementation(() => Promise.resolve(Response.json(apiFolders)))
+  await renderSidebar('', { organizationID: 'org-2' })
+  expect([nav().scrollTop, nav().scrollLeft]).toEqual([0, 0])
 })
 
 test('arrows select results, Enter opens the active link, and a changed query resets selection', async () => {

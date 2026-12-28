@@ -1,14 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { ChevronRight } from 'lucide-react'
-import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import { useCallback, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useCurrentUser } from './current-user'
 import FolderLink from './folder-link'
 import FolderSearch from './folder-search'
 import ResizableSidebar from './resizable-sidebar'
-import { buildFolderTree, compactSubfolders, pathAndAncestors, type FolderNode } from '../lib/folder-tree'
+import { buildFolderTree, compactSubfolders, mergedPaths, openPaths, pathAndAncestors, type FolderNode } from '../lib/folder-tree'
 import { organizationPath } from '../lib/organization-route'
-import { secretFolderQueryOptions } from '../lib/secret-queries'
+import { secretFolderQueryOptions, type SecretFolder } from '../lib/secret-queries'
 import './folder-sidebar.css'
 
 export default function FolderSidebar({ currentPath }: { currentPath: string }) {
@@ -17,15 +17,20 @@ export default function FolderSidebar({ currentPath }: { currentPath: string }) 
   const folderQuery = useQuery({ ...secretFolderQueryOptions(user.id, organizationID, organization?.role, onSignedOut), enabled: !!organization })
   const tree = useMemo(() => compactSubfolders(buildFolderTree((folderQuery.data ?? []).map(({ folder }) => folder))), [folderQuery.data])
   const [expanded, setExpanded] = useState(() => new Set(pathAndAncestors(currentPath)))
+  const [expandedTree, setExpandedTree] = useState(tree)
+  if (expandedTree !== tree) {
+    setExpandedTree(tree)
+    setExpanded((previous) => new Set([...previous, ...openPaths(expandedTree, previous)]))
+  }
   const [expandedFor, setExpandedFor] = useState(currentPath)
   if (expandedFor !== currentPath) {
     setExpandedFor(currentPath)
-    setExpanded(new Set([...expanded, ...pathAndAncestors(currentPath)]))
+    setExpanded((previous) => new Set([...previous, ...pathAndAncestors(currentPath)]))
   }
   const toggle = (head: string, path: string) => {
     const next = new Set(expanded)
     const open = next.has(head)
-    for (const folder of pathAndAncestors(path).slice(head.split('/').length - 1)) {
+    for (const folder of mergedPaths(head, path)) {
       if (open) next.delete(folder)
       else next.add(folder)
     }
@@ -43,41 +48,67 @@ export default function FolderSidebar({ currentPath }: { currentPath: string }) 
       ) : folderQuery.isError && !folderQuery.data ? (
         null
       ) : (
-        <FolderSearch key={organizationID} folders={folderQuery.data} organizationID={organizationID}>
-          <nav aria-label="Folders" className="folder-tree-scroll">
-            <Link className={currentPath ? 'all-folders' : 'all-folders folder-row-current'} to={organizationPath(organizationID, '/secrets')} activeOptions={{ exact: true }} aria-current={currentPath ? undefined : 'page'}>All folders</Link>
-            <FolderList nodes={tree} depth={0} organizationID={organizationID} currentPath={currentPath} expanded={expanded} onToggle={toggle} />
-          </nav>
-        </FolderSearch>
+        <FolderTree key={organizationID} folders={folderQuery.data} nodes={tree} organizationID={organizationID} currentPath={currentPath} expanded={expanded} onToggle={toggle} />
       )}
     </ResizableSidebar>
   )
 }
 
 const maxPinnedLevels = 5
+const rowHeight = 26
+const rowStep = 28
+
+const pinnedLevelsThatFit = (height: number) => Math.min(maxPinnedLevels, Math.max(0, Math.floor((height - rowHeight) / rowStep)))
 
 function keepRowInPlace(control: Element) {
   const stuckBy = control.getBoundingClientRect().top - control.closest('li')!.getBoundingClientRect().top
   control.closest('.folder-tree-scroll')!.scrollTop -= stuckBy
 }
 
-type FolderListProps = { nodes: FolderNode[]; depth: number; organizationID: string; currentPath: string; expanded: Set<string>; onToggle: (head: string, path: string) => void }
+type FolderTreeProps = { nodes: FolderNode[]; organizationID: string; currentPath: string; expanded: Set<string>; onToggle: (head: string, path: string) => void }
+
+function FolderTree({ folders, ...tree }: FolderTreeProps & { folders: SecretFolder[] }) {
+  const { organizationID, currentPath } = tree
+  const [pinnedLevels, setPinnedLevels] = useState(maxPinnedLevels)
+  const scrollPosition = useRef({ top: 0, left: 0 })
+  const attachScrollArea = useCallback((nav: HTMLElement) => {
+    nav.scrollTop = scrollPosition.current.top
+    nav.scrollLeft = scrollPosition.current.left
+    const observer = new window.ResizeObserver(([entry]) => setPinnedLevels(pinnedLevelsThatFit(entry.contentRect.height)))
+    observer.observe(nav)
+    return () => {
+      scrollPosition.current = { top: nav.scrollTop, left: nav.scrollLeft }
+      observer.disconnect()
+    }
+  }, [])
+
+  return (
+    <FolderSearch folders={folders} organizationID={organizationID}>
+      <nav ref={attachScrollArea} aria-label="Folders" className="folder-tree-scroll">
+        <Link className={currentPath ? 'all-folders' : 'all-folders folder-row-current'} to={organizationPath(organizationID, '/secrets')} activeOptions={{ exact: true }} aria-current={currentPath ? undefined : 'page'}>All folders</Link>
+        <FolderList {...tree} depth={0} pinnedLevels={pinnedLevels} />
+      </nav>
+    </FolderSearch>
+  )
+}
+
+type FolderListProps = FolderTreeProps & { depth: number; pinnedLevels: number }
 
 function FolderList({ nodes, depth, ...props }: FolderListProps) {
-  const { organizationID, currentPath, expanded, onToggle } = props
+  const { organizationID, currentPath, expanded, onToggle, pinnedLevels } = props
   return (
     <ul className="folder-tree" style={depth ? { '--guide-left': `${3 + depth * 12}px` } as CSSProperties : undefined}>
       {nodes.map(({ name, head, path, children }) => {
         const open = children.length > 0 && expanded.has(head)
         const current = path === currentPath
         const passedThrough = currentPath.length >= head.length && path.startsWith(`${currentPath}/`)
-        const pinned = open && depth < maxPinnedLevels
+        const pinned = open && depth < pinnedLevels
         const toggleFrom = (control: Element) => {
           keepRowInPlace(control)
           onToggle(head, path)
         }
         return (
-          <li key={head} style={{ '--depth': depth, '--pinned-levels': Math.min(depth, maxPinnedLevels) } as CSSProperties}>
+          <li key={head} style={{ '--depth': depth, '--pinned-levels': Math.min(depth, pinnedLevels) } as CSSProperties}>
             <div className={pinned ? 'folder-pin' : undefined}>
               <div className={current || passedThrough ? 'folder-row folder-row-current' : 'folder-row'} style={{ paddingLeft: 8 + depth * 12 }}>
                 {children.length > 0

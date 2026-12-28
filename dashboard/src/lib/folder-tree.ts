@@ -46,3 +46,14 @@ export function pathAndAncestors(path: string): string[] {
   const segments = path.split('/')
   return segments.map((_, i) => segments.slice(0, i + 1).join('/'))
 }
+
+export function mergedPaths(head: string, path: string): string[] {
+  return pathAndAncestors(path).slice(head.split('/').length - 1)
+}
+
+export function openPaths(nodes: FolderNode[], expanded: Set<string>): string[] {
+  return nodes.flatMap(({ head, path, children }) => [
+    ...(children.length > 0 && expanded.has(head) ? mergedPaths(head, path) : []),
+    ...openPaths(children, expanded),
+  ])
+}
