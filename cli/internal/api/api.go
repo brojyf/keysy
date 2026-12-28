@@ -14,7 +14,7 @@ import (
 	"github.com/brojyf/keysy/cli/internal/credential"
 )
 
-const maxResponseBytes = 1 << 20
+const maxResponseBytes = 64 << 20
 
 func ParseOrigin(value string) (string, error) {
 	u, err := url.Parse(value)
@@ -68,6 +68,34 @@ func (c Client) Email(ctx context.Context) (string, error) {
 	var me struct{ Email string }
 	err := c.do(ctx, http.MethodGet, c.Origin+"/v0/me", c.Token, nil, &me)
 	return me.Email, err
+}
+
+type Org struct{ ID, Name string }
+
+func (c Client) Orgs(ctx context.Context) ([]Org, error) {
+	var orgs []Org
+	err := c.do(ctx, http.MethodGet, c.Origin+"/v0/orgs", c.Token, nil, &orgs)
+	return orgs, err
+}
+
+type Service struct {
+	ID, Name string
+	CanRead  bool
+}
+
+func (c Client) Services(ctx context.Context, orgID string) ([]Service, error) {
+	var services []Service
+	err := c.do(ctx, http.MethodGet, c.Origin+"/v0/orgs/"+url.PathEscape(orgID)+"/services", c.Token, nil, &services)
+	return services, err
+}
+
+func (c Client) SecretValues(ctx context.Context, orgID, serviceID string) (map[string]string, error) {
+	var result struct{ Values map[string]string }
+	err := c.do(ctx, http.MethodGet, c.Origin+"/v0/orgs/"+url.PathEscape(orgID)+"/secret-values?serviceId="+url.QueryEscape(serviceID), c.Token, nil, &result)
+	if err == nil && len(result.Values) == 0 {
+		err = errors.New("this service has no secrets; add one in the dashboard")
+	}
+	return result.Values, err
 }
 
 func (c Client) do(ctx context.Context, method, url, token string, body, result any) error {

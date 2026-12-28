@@ -8,11 +8,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
 	"runtime"
 
 	"github.com/brojyf/keysy/cli/internal/api"
 	"github.com/brojyf/keysy/cli/internal/credential"
+	"github.com/brojyf/keysy/cli/internal/project"
 	"github.com/spf13/cobra"
 )
 
@@ -60,6 +62,11 @@ func login(cmd *cobra.Command) error {
 		return fmt.Errorf("signed in, but could not load your account: %w", err)
 	}
 	fmt.Fprintf(cmd.OutOrStdout(), "Signed in as %s\n", email)
+	if dir, err := os.Getwd(); err == nil {
+		if _, err := project.Find(dir); errors.Is(err, project.ErrNotFound) {
+			fmt.Fprintln(stderr, "Next, run `keysy init` in your project's directory.")
+		}
+	}
 	return nil
 }
 

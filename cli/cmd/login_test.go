@@ -34,6 +34,10 @@ type fakeKeysy struct {
 	refreshes   int
 	unavailable bool
 	logoutError int
+	orgs        string
+	services    string
+	secrets     map[string]string
+	secretError string
 }
 
 func newFakeKeysy(t *testing.T) *fakeKeysy {
@@ -114,6 +118,19 @@ func (f *fakeKeysy) serve(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(204)
 	case "GET /v0/me":
 		json.NewEncoder(w).Encode(map[string]string{"email": "sam@acme.dev"})
+	case "GET /v0/orgs":
+		io.WriteString(w, f.orgs)
+	case "GET /v0/orgs/org-2/services":
+		io.WriteString(w, f.services)
+	case "GET /v0/orgs/org-2/secret-values":
+		switch {
+		case r.URL.RawQuery != "serviceId=service-3":
+			fail(404, "SERVICE_NOT_FOUND")
+		case f.secretError != "":
+			fail(409, f.secretError)
+		default:
+			json.NewEncoder(w).Encode(map[string]any{"values": f.secrets})
+		}
 	default:
 		fail(404, "NOT_FOUND")
 	}

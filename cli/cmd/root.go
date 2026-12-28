@@ -22,7 +22,7 @@ func newRootCommand() *cobra.Command {
 	root.SetFlagErrorFunc(func(cmd *cobra.Command, err error) error {
 		return usageError{err, cmd.CommandPath()}
 	})
-	root.AddCommand(newLoginCommand(), newLogoutCommand(), newWhoamiCommand())
+	root.AddCommand(newLoginCommand(), newLogoutCommand(), newWhoamiCommand(), newInitCommand(), newPullCommand(), newRunCommand())
 	root.InitDefaultCompletionCmd()
 	completion, _, _ := root.Find([]string{"completion"})
 	completion.Args = usageArgs(completion.Args)

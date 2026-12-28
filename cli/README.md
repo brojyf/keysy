@@ -6,7 +6,18 @@ Go command-line tool built with Cobra.
 |---|---|
 | `keysy login` | Sign in with Google in the browser |
 | `keysy whoami` | Print the email address of the signed-in account |
+| `keysy init` | Choose an organization and a service, and save them in `.keysy.json` |
+| `keysy pull` | Write the service's secrets to `.env` (`-o` selects another file) |
+| `keysy run -- <command>` | Run a command with the service's secrets as environment variables |
 | `keysy logout` | End the session and remove it from this device |
+
+`.keysy.json` has no secrets, so commit it. `pull` and `run` also find it in a parent
+directory. Prefer `run`, because it writes no secrets to disk. `pull` does not replace
+a file that it did not create, unless you use `--force`. `run` exits with the exit code
+of the command.
+
+Developers can read only the services assigned to them. The Owner and Admins can read
+all services.
 
 A sign-in is a Supabase session from the `auth` service. It ends after 30 days
 without use. A new login ends the previous session on this device. If the server
