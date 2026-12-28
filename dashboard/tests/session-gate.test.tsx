@@ -423,7 +423,7 @@ for (const setting of ['display name', 'agent auto apply']) {
       })
       await act(() => { input.form!.dispatchEvent(new browser.Event('submit', { bubbles: true, cancelable: true })) })
     } else {
-      await act(() => container.querySelector<HTMLButtonElement>('[role="switch"]')!.click())
+      await act(() => container.querySelector<HTMLButtonElement>('[aria-label="Apply agent changes automatically"]')!.click())
     }
     expect(sessionRequest.mock.calls[1]?.[1].method).toBe('PATCH')
     sessionRequest.mockImplementationOnce(() => Promise.resolve(new Response(null, { status: 204 })))
@@ -465,7 +465,7 @@ test('logout clears both cookies after an in-flight refresh and stays signed out
       ? Response.json(user) : new Response(null, { status: 401 }))
   })
   await act(async () => root.render(<SessionGate><GeneralPage /></SessionGate>))
-  await act(async () => container.querySelector<HTMLButtonElement>('[role="switch"]')!.click())
+  await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Apply agent changes automatically"]')!.click())
   expect(finishRefresh).toBeFunction()
   await act(() => signOutButton()!.click())
   await act(async () => dialogButton('Sign out').click())
@@ -489,7 +489,7 @@ for (const timing of ['during', 'after']) {
     let finishSave!: (response: Response) => void
     let finishLogout!: (response: Response) => void
     sessionRequest.mockImplementationOnce(() => new Promise<Response>((resolve) => { finishSave = resolve }))
-    await act(async () => container.querySelector<HTMLButtonElement>('[role="switch"]')!.click())
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Apply agent changes automatically"]')!.click())
     sessionRequest.mockImplementationOnce(() => new Promise<Response>((resolve) => { finishLogout = resolve }))
     await act(() => signOutButton()!.click())
     await act(async () => dialogButton('Sign out').click())
@@ -526,7 +526,7 @@ test('a failed in-flight refresh does not prevent logout', async () => {
     if (url.endsWith('/v0/auth/refresh')) return new Promise<Response>((_, reject) => { failRefresh = reject })
     return Promise.resolve(new Response(null, { status: url.endsWith('/v0/auth/logout') ? 204 : 401 }))
   })
-  await act(async () => container.querySelector<HTMLButtonElement>('[role="switch"]')!.click())
+  await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Apply agent changes automatically"]')!.click())
   expect(failRefresh).toBeFunction()
   await act(() => signOutButton()!.click())
   await act(async () => dialogButton('Sign out').click())
@@ -1118,7 +1118,7 @@ test('empty account shell hides organization controls and shows empty organizati
   expect(container.querySelector('[aria-label="Search"]')).toBeNull()
   expect(container.querySelector('[aria-label="Open agent"]')).toBeNull()
   expect([...container.querySelectorAll('.topbar button')].map((button) => button.getAttribute('aria-label'))).toEqual(['Report issue', 'Support', 'Inbox'])
-  expect([...container.querySelectorAll('h2')].map((node) => node.textContent)).toEqual(['Profile', 'Appearance', 'Danger zone', 'Delete account?', "Couldn't save changes", 'Sign out of Keysy?'])
+  expect([...container.querySelectorAll('h2')].map((node) => node.textContent)).toEqual(['Profile', 'Preferences', 'Danger zone', 'Delete account?', "Couldn't save changes", 'Sign out of Keysy?'])
   sessionRequest.mockImplementation(() => Promise.resolve(new Response(null, { status: 204 })))
   await act(() => styledButton(container.querySelector('.account-sections')!, 'Sign out', 'button-danger-outline').click())
   await act(async () => dialogButton('Sign out').click())
@@ -1161,13 +1161,14 @@ test('pending session shows the Sessions skeleton for /account/sessions', async 
   expect(container.querySelectorAll('.skeleton-sessions .skeleton-table-row')).toHaveLength(4)
 })
 
-test('pending session shows four Account sections and two danger zone rows', async () => {
+test('pending session shows three Account sections and two danger zone rows', async () => {
   currentPathname = '/account'
   sessionRequest.mockImplementation(() => new Promise<Response>(() => {}))
   await renderSessionGate()
   const sections = container.querySelectorAll('[data-skeleton-page="account"] .skeleton-form .skeleton-section')
-  expect(sections).toHaveLength(4)
-  const dangerSection = sections[3]!
+  expect(sections).toHaveLength(3)
+  expect(sections[1]!.querySelectorAll('.skeleton-card-row')).toHaveLength(4)
+  const dangerSection = sections[2]!
   expect(dangerSection.querySelector('.skeleton-section > .skeleton-bone')?.getAttribute('style')).toContain('width: 92px')
   const rows = dangerSection.querySelectorAll('.skeleton-card-row')
   expect(rows).toHaveLength(2)

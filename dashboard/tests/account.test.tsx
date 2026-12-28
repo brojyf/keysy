@@ -43,7 +43,7 @@ beforeEach(() => {
   globalThis.fetch = request
   browser = new Window({ url: 'https://dashboard.keysy.net' })
   Object.assign(browser.HTMLElement.prototype, { hidePopover() {} })
-  Object.assign(globalThis, { window: browser, document: browser.document, IS_REACT_ACT_ENVIRONMENT: true })
+  Object.assign(globalThis, { window: browser, document: browser.document, localStorage: browser.localStorage, IS_REACT_ACT_ENVIRONMENT: true })
   container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
@@ -120,15 +120,15 @@ test('the secret icon switch is on by default and stays off in this browser', as
 test('General shows the session profile', async () => {
   await renderAccount('/account', <GeneralPage />)
   expect(container.querySelector('h1')?.textContent).toBe('General')
-  expect(text('.account-sections h2')).toEqual(['Profile', 'Agent', 'Appearance', 'Danger zone'])
-  expect(text('dt')).toEqual(['Name', 'Email', 'Sign-in method', 'Apply changes automatically', 'Theme', 'Show secret icons', 'Sign out of this device', 'Delete account'])
+  expect(text('.account-sections h2')).toEqual(['Profile', 'Preferences', 'Danger zone'])
+  expect(text('dt')).toEqual(['Name', 'Email', 'Sign-in method', 'Theme', 'Show secret icons', 'Use keyboard shortcuts', 'Apply agent changes automatically', 'Sign out of this device', 'Delete account'])
   expect(text('dd').slice(0, 3)).toEqual(['', 'member@example.com', 'Google'])
   expect(input().value).toBe('Test Member')
   expect(container.querySelector('.account-save-bar [role="status"]')).toBeNull()
   const controls = [...container.querySelectorAll<HTMLButtonElement>('.account-sections button')]
   expect(controls.length).toBeGreaterThan(0)
-  expect(controls.filter((button) => !button.disabled).map((button) => button.getAttribute('aria-label') ?? button.textContent)).toEqual(['Apply changes automatically', 'System', 'Light', 'Dark', 'Show secret icons', 'Sign out', 'Delete'])
-  expect(container.querySelector('[role="switch"]')?.getAttribute('aria-checked')).toBe('false')
+  expect(controls.filter((button) => !button.disabled).map((button) => button.getAttribute('aria-label') ?? button.textContent)).toEqual(['System', 'Light', 'Dark', 'Show secret icons', 'Use keyboard shortcuts', 'Apply agent changes automatically', 'Sign out', 'Delete'])
+  expect([...container.querySelectorAll('[role="switch"]')].map((toggle) => toggle.getAttribute('aria-checked'))).toEqual(['true', 'true', 'false'])
   expect(container.querySelector('[aria-pressed="true"]')?.getAttribute('aria-label')).toBe('System')
 })
 
@@ -150,7 +150,7 @@ function headerSort(name: string) {
 
 test('General shows sign out and delete rows in order in the Danger zone', async () => {
   await renderAccount('/account', <GeneralPage />)
-  expect(text('.account-sections h2')).toEqual(['Profile', 'Agent', 'Appearance', 'Danger zone'])
+  expect(text('.account-sections h2')).toEqual(['Profile', 'Preferences', 'Danger zone'])
   expect(text('.account-sections section:last-of-type dt')).toEqual(['Sign out of this device', 'Delete account'])
   const signOut = button('Sign out', container.querySelector('.account-sections')!)
   expect(signOut.textContent).toBe('Sign out')
@@ -795,7 +795,7 @@ test('a rejected refresh signs out after saving', async () => {
 
 test('the agent preference is saved and errors leave the setting unchanged', async () => {
   await renderAccount('/account', <GeneralPage />)
-  const toggle = container.querySelector<HTMLButtonElement>('[role="switch"]')!
+  const toggle = container.querySelector<HTMLButtonElement>('[aria-label="Apply agent changes automatically"]')!
   request.mockImplementation(() => Promise.resolve(Response.json({ ...user, agentAutoApply: true })))
   await act(async () => toggle.click())
   expect(request.mock.calls[0][1].body).toBe(JSON.stringify({ agentAutoApply: true }))
@@ -813,7 +813,7 @@ for (const agentAutoApply of [false, true]) {
     request.mockImplementation(() => new Promise<Response>((resolve) => { finish = resolve }))
     await renderAccount('/account', <GeneralPage />, sessionUser)
     await edit('Draft Name')
-    const toggle = container.querySelector<HTMLButtonElement>('[role="switch"]')!
+    const toggle = container.querySelector<HTMLButtonElement>('[aria-label="Apply agent changes automatically"]')!
     await act(() => toggle.click())
     expect(toggle.getAttribute('aria-checked')).toBe(String(!agentAutoApply))
     expect(request.mock.calls[0][1].body).toBe(JSON.stringify({ agentAutoApply: !agentAutoApply }))
@@ -835,7 +835,7 @@ for (const agentAutoApply of [false, true]) {
     let finish!: (response: Response) => void
     request.mockImplementation(() => new Promise<Response>((resolve) => { finish = resolve }))
     await renderAccount('/account', <GeneralPage />, { ...user, agentAutoApply })
-    const toggle = container.querySelector<HTMLButtonElement>('[role="switch"]')!
+    const toggle = container.querySelector<HTMLButtonElement>('[aria-label="Apply agent changes automatically"]')!
     await act(() => toggle.click())
     expect(toggle.getAttribute('aria-checked')).toBe(String(!agentAutoApply))
     await act(async () => finish(new Response(null, { status: 503 })))
@@ -918,4 +918,41 @@ for (const action of ['retry', 'edit']) test(`save network error and ${action}`,
     expect(container.querySelector('.account-save-bar [role="status"]')?.textContent).toBe('1 unsaved change')
     expect(button('Save').textContent).toBe('Save')
   }
+})
+
+const shortcutsSwitch = () => container.querySelector<HTMLButtonElement>('[aria-label="Use keyboard shortcuts"]')!
+
+test('the keyboard shortcuts choice stores only the off state and survives a remount', async () => {
+  await renderAccount('/account', <GeneralPage />)
+  expect(shortcutsSwitch().getAttribute('aria-checked')).toBe('true')
+  await act(async () => shortcutsSwitch().click())
+  expect(shortcutsSwitch().getAttribute('aria-checked')).toBe('false')
+  expect(browser.localStorage.getItem('keysy-keyboard-shortcuts')).toBe('off')
+  await act(() => root.render(null))
+  await renderAccount('/account', <GeneralPage />)
+  expect(shortcutsSwitch().getAttribute('aria-checked')).toBe('false')
+  await act(async () => shortcutsSwitch().click())
+  expect(shortcutsSwitch().getAttribute('aria-checked')).toBe('true')
+  expect(browser.localStorage.getItem('keysy-keyboard-shortcuts')).toBeNull()
+  expect(request).not.toHaveBeenCalled()
+})
+
+test('blocked localStorage keeps the keyboard shortcuts switch working', async () => {
+  const blocked = () => { throw new Error('blocked') }
+  Object.assign(globalThis, { localStorage: { getItem: blocked, setItem: blocked, removeItem: blocked } })
+  await renderAccount('/account', <GeneralPage />)
+  expect(shortcutsSwitch().getAttribute('aria-checked')).toBe('true')
+  await act(async () => shortcutsSwitch().click())
+  expect(shortcutsSwitch().getAttribute('aria-checked')).toBe('false')
+  await act(async () => shortcutsSwitch().click())
+  expect(shortcutsSwitch().getAttribute('aria-checked')).toBe('true')
+  Object.assign(globalThis, { localStorage: browser.localStorage })
+  await act(async () => shortcutsSwitch().click())
+  expect(browser.localStorage.getItem('keysy-keyboard-shortcuts')).toBe('off')
+})
+
+test('a user with no organization sees no agent row', async () => {
+  await renderAccount('/account', <GeneralPage />, user, [])
+  expect(text('.account-sections h2')).toEqual(['Profile', 'Preferences', 'Danger zone'])
+  expect(text('.account-sections section:nth-of-type(2) dt')).toEqual(['Theme', 'Show secret icons', 'Use keyboard shortcuts'])
 })

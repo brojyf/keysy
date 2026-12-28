@@ -13,6 +13,7 @@ import SaveFailedDialog from './save-failed-dialog'
 import { Expiry, NoteInput, NoteToggle } from './secret-metadata'
 import SecretRowMenu from './secret-row-menu'
 import { openDialog } from '../lib/dialog-controls'
+import { useKeyboardShortcuts, useShiftShortcut } from '../lib/keyboard-shortcuts'
 import { MovedSecretContext } from '../lib/moved-secret'
 import { providerIcon } from '../lib/provider-icons'
 import { RequestError } from '../lib/request-error'
@@ -41,6 +42,9 @@ export default function SecretTable({ folder, keys, details, header, pathFolders
   const formRef = useRef<HTMLFormElement>(null)
   const firstKeyRef = useRef<HTMLInputElement>(null)
   const saveFailedDialog = useRef<HTMLDialogElement>(null)
+  const createRef = useRef<HTMLButtonElement>(null)
+  const shortcuts = useKeyboardShortcuts()
+  useShiftShortcut('n', createRef, shortcuts)
   const [deleted, setDeleted] = useState<string[]>([])
   const [moving, setMoving] = useState<{ keys: string[]; fromSelection?: boolean } | null>(null)
   const { selecting, selected, toggle, selectAll, start, cancel } = useSecretSelection(keys)
@@ -246,7 +250,7 @@ export default function SecretTable({ folder, keys, details, header, pathFolders
       expiresOn={draft.original ? details?.[draft.original.key]?.expiresOn : undefined} />
   )
 
-  const create = <Button variant="primary" disabled={saving} onClick={() => { if (pathFolders && drafts.length) firstKeyRef.current?.focus(); else changeDrafts([newDraft(), ...allDrafts]) }}>Create secret</Button>
+  const create = <Button ref={createRef} variant="primary" disabled={saving} aria-label="Create secret" aria-keyshortcuts={shortcuts ? 'Shift+N' : undefined} data-tooltip={shortcuts && !saving ? 'Create secret  ⇧N' : undefined} onClick={() => { if (pathFolders && drafts.length) firstKeyRef.current?.focus(); else changeDrafts([newDraft(), ...allDrafts]) }}>Create secret</Button>
   const selectionActions = (
     <>
       <span className="secret-selected-count" role="status">{selected.length} selected</span>

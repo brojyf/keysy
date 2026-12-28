@@ -104,7 +104,8 @@
 .topbar .icon-button-round[data-tooltip]::after,
 .rail-item[data-tooltip]::after,
 .invitation-status[data-tooltip]::after,
-.audit-log-time[data-tooltip]::after {
+.audit-log-time[data-tooltip]::after,
+.button[data-tooltip]::after {
   content: attr(data-tooltip);
   position: absolute;
   padding: 5px 8px;
@@ -166,7 +167,20 @@
   transform-origin: top left;
 }
 
-:is(.topbar .icon-button-round, .rail-item, .invitation-status, .audit-log-time)[data-tooltip]::before {
+.button[data-tooltip] {
+  position: relative;
+}
+
+.button[data-tooltip]::after {
+  z-index: 1;
+  top: calc(100% + 6px);
+  left: 50%;
+  translate: -50% 0;
+  transform-origin: top center;
+  white-space: pre;
+}
+
+:is(.topbar .icon-button-round, .rail-item, .invitation-status, .audit-log-time, .button)[data-tooltip]::before {
   content: '';
   position: absolute;
   visibility: hidden;
@@ -186,7 +200,7 @@
   height: 100%;
 }
 
-:is(.invitation-status, .audit-log-time)[data-tooltip]::before {
+:is(.invitation-status, .audit-log-time, .button)[data-tooltip]::before {
   top: 100%;
   left: 0;
   width: 100%;
@@ -198,10 +212,12 @@
   .rail-item[data-tooltip]:hover::before,
   .invitation-status[data-tooltip]:hover::before,
   .audit-log-time[data-tooltip]:hover::before,
+  .button[data-tooltip]:hover::before,
   .topbar .icon-button-round[data-tooltip]:hover::after,
   .rail-item[data-tooltip]:hover::after,
   .invitation-status[data-tooltip]:hover::after,
-  .audit-log-time[data-tooltip]:hover::after {
+  .audit-log-time[data-tooltip]:hover::after,
+  .button[data-tooltip]:hover::after {
     visibility: visible;
     opacity: 1;
     scale: 1;
@@ -214,18 +230,20 @@
 .rail-item[data-tooltip]:focus-visible::before,
 .invitation-status[data-tooltip]:focus-visible::before,
 .audit-log-time[data-tooltip]:focus-visible::before,
+.button[data-tooltip]:focus-visible::before,
 .topbar .icon-button-round[data-tooltip]:focus-visible::after,
 .rail-item[data-tooltip]:focus-visible::after,
 .invitation-status[data-tooltip]:focus-visible::after,
-.audit-log-time[data-tooltip]:focus-visible::after {
+.audit-log-time[data-tooltip]:focus-visible::after,
+.button[data-tooltip]:focus-visible::after {
   visibility: visible;
   opacity: 1;
   scale: 1;
   transition: opacity 150ms cubic-bezier(0.16, 1, 0.3, 1), scale 150ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-:is(.topbar .icon-button-round, .rail-item, .invitation-status, .audit-log-time)[data-tooltip][data-tooltip-dismissed]::before,
-:is(.topbar .icon-button-round, .rail-item, .invitation-status, .audit-log-time)[data-tooltip][data-tooltip-dismissed]::after {
+:is(.topbar .icon-button-round, .rail-item, .invitation-status, .audit-log-time, .button)[data-tooltip][data-tooltip-dismissed]::before,
+:is(.topbar .icon-button-round, .rail-item, .invitation-status, .audit-log-time, .button)[data-tooltip][data-tooltip-dismissed]::after {
   visibility: hidden;
   opacity: 0;
   transition: none;
@@ -235,7 +253,8 @@
   .topbar .icon-button-round[data-tooltip]::after,
   .rail-item[data-tooltip]::after,
   .invitation-status[data-tooltip]::after,
-  .audit-log-time[data-tooltip]::after { scale: 1; }
+  .audit-log-time[data-tooltip]::after,
+  .button[data-tooltip]::after { scale: 1; }
 }
 
 .topbar-divider {

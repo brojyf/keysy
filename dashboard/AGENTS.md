@@ -50,5 +50,6 @@ tests, and `bun test` in `design/tokens`.
   The Figma design reference is in `design/dashboard/README.md`.
 - File names are kebab-case. Shared UI lives in `src/components/`.
 - Pages show load errors with `LoadFailed` (`src/components/load-failed.tsx`). Secrets keeps its loaded data when a refresh fails.
+- Overlays use `<dialog>` or `popover`. Keyboard shortcuts (`src/lib/keyboard-shortcuts.ts`) are blocked only while one of these is open.
 - Folder audit links set the audit log's initial search with `q`.
 - Tests use `bun:test` with happy-dom. They mock router navigation and `fetch`.
