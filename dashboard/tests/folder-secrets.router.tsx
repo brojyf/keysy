@@ -29,10 +29,9 @@ afterEach(async () => {
   await browser.happyDOM.close()
 })
 
-async function renderAt(path: string) {
+async function renderAt(path: string, client = new QueryClient()) {
   const organization = { id: 'org-1', name: 'platform', role: 'owner' as const, memberCount: 3 }
   const currentUser = { user: { id: 'user-id' }, organizations: [organization], organization, onSignedOut: () => {} } as never
-  const client = new QueryClient()
   const rootRoute = createRootRoute({
     component: () => <CurrentUserContext.Provider value={currentUser}><QueryClientProvider client={client}><Outlet /></QueryClientProvider></CurrentUserContext.Provider>,
   })
@@ -47,6 +46,7 @@ async function renderAt(path: string) {
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20))
 const go = (router: Awaited<ReturnType<typeof renderAt>>, to: string) => act(async () => { void router.navigate({ to }); await settle() })
 const press = (text: string) => act(async () => { [...container.querySelectorAll('button')].find((item) => item.textContent === text)!.click(); await settle() })
+const submit = () => act(async () => { container.querySelector('form')!.dispatchEvent(new browser.Event('submit', { bubbles: true, cancelable: true }) as never); await settle() })
 
 function pressDelete(key: string) {
   const menu = container.querySelector<HTMLDivElement>(`#secret-menu-${key}`)!
@@ -82,6 +82,7 @@ test('leaving without changes, or to sign in, does not ask', async () => {
   await press('Create secret')
   await go(router, '/orgs/org-1/secrets/staging')
   expect(router.state.location.pathname).toBe('/orgs/org-1/secrets/staging')
+  await press('Create secret')
   await type('NEW_KEY')
   await go(router, '/signin')
   expect(router.state.location.pathname).toBe('/signin')
@@ -102,9 +103,113 @@ test('saving a path navigates without asking to discard', async () => {
   const router = await renderAt('/orgs/org-1/secrets/production')
   await press('Create secret')
   await type('web/API_KEY')
-  await act(async () => { container.querySelector('form')!.dispatchEvent(new browser.Event('submit', { bubbles: true, cancelable: true }) as never); await settle() })
+  await submit()
   expect(router.state.location.pathname).toBe('/orgs/org-1/secrets/production/web')
   expect(dialog()?.open).not.toBe(true)
+})
+
+test.each([['before departure commits'], ['after departure commits'], ['after returning']])('a path save updates metadata %s without redirecting', async (completion) => {
+  const patch = Promise.withResolvers<Response>()
+  const refresh = Promise.withResolvers<Response>()
+  const departure = Promise.withResolvers<boolean>()
+  const list = globalThis.fetch
+  let saved = false
+  const requests: RequestInit[] = []
+  let refreshes = 0
+  globalThis.fetch = (async (url: string, init?: RequestInit) => {
+    if (init?.method === 'PATCH') { requests.push(init); return patch.promise }
+    if (!saved) return list(url, init)
+    refreshes++
+    return refresh.promise
+  }) as unknown as typeof fetch
+  const client = new QueryClient()
+  const production = '/orgs/org-1/secrets/production'
+  const staging = '/orgs/org-1/secrets/staging'
+  const router = await renderAt(production, client)
+  await press('Create secret')
+  await type('web/API_KEY')
+  const value = container.querySelector<HTMLTextAreaElement>('.secret-draft textarea')!
+  value.value = 'draft-secret-value'
+  await act(() => { value.dispatchEvent(new browser.Event('input', { bubbles: true }) as never) })
+  await submit()
+  expect(requests.map(({ body }) => JSON.parse(body as string))).toEqual([{ folder: 'production/web', changes: [{ key: 'API_KEY', value: 'draft-secret-value' }] }])
+  const pendingDeparture = completion === 'before departure commits'
+  const returnToOrigin = completion === 'after returning'
+  const unblock = pendingDeparture ? router.history.block({
+    blockerFn: ({ nextLocation }) => nextLocation.pathname === staging ? departure.promise : false,
+    enableBeforeUnload: false,
+  }) : undefined
+  await go(router, staging)
+  expect(router.state.location.pathname).toBe(production)
+  const warning = container.querySelector<HTMLDialogElement>('dialog[open]')!
+  const confirm = warning.querySelectorAll('button')[1]
+  await act(async () => { confirm.click(); await settle() })
+  expect(router.state.location.pathname).toBe(pendingDeparture ? production : staging)
+  if (returnToOrigin) await go(router, production)
+  expect(requests[0].signal?.aborted).toBe(false)
+
+  try {
+    await act(async () => { saved = true; patch.resolve(new Response(null, { status: 204 })); await settle() })
+    const cached = client.getQueryData(['secret-folders', 'user-id', 'org-1', 'owner'])
+    expect(cached).toContainEqual({ folder: 'production/web', keys: ['API_KEY'], updatedAt: expect.any(String) })
+    expect(JSON.stringify(cached)).not.toContain('draft-secret-value')
+    expect(refreshes).toBe(1)
+    expect(router.state.location.pathname).toBe(pendingDeparture || returnToOrigin ? production : staging)
+  } finally {
+    const folders = await (await list('')).json() as object[]
+    await act(async () => {
+      departure.resolve(false)
+      refresh.resolve(Response.json([...folders, { folder: 'production/web', keys: ['API_KEY'], updatedAt: '2025-01-01T00:00:00Z' }]))
+      await settle()
+    })
+    unblock?.()
+  }
+  expect(router.state.location.pathname).toBe(returnToOrigin ? production : staging)
+})
+
+test.each([['after Stay', true], ['with the dialog open', false]])('an active path save navigates on completion %s', async (_, stay) => {
+  const patch = Promise.withResolvers<Response>()
+  const list = globalThis.fetch
+  globalThis.fetch = (async (url: string, init?: RequestInit) => init?.method === 'PATCH' ? patch.promise : list(url, init)) as unknown as typeof fetch
+  const production = '/orgs/org-1/secrets/production'
+  const router = await renderAt(production)
+  await press('Create secret')
+  await type('web/API_KEY')
+  await submit()
+  await go(router, '/orgs/org-1/secrets/staging')
+  expect(router.state.location.pathname).toBe(production)
+  const warning = container.querySelector<HTMLDialogElement>('dialog[open]')!
+  expect(warning.querySelector('h2')?.textContent).toBe('Leave while saving?')
+  expect(warning.querySelector('p')?.textContent).toBe('Your changes are being saved. Leaving will not cancel the request.')
+  expect(warning.querySelector('p')?.id).toBe(warning.getAttribute('aria-describedby') ?? undefined)
+  expect([...warning.querySelectorAll('button')].map((button) => button.textContent)).toEqual(['Stay', 'Leave'])
+  if (stay) {
+    await press('Stay')
+    expect(warning.open).toBe(false)
+    expect(router.state.location.pathname).toBe(production)
+  }
+  await act(async () => { patch.resolve(new Response(null, { status: 204 })); await settle() })
+  expect(router.state.location.pathname).toBe(`${production}/web`)
+  expect(container.querySelector('dialog[open]')).toBeNull()
+})
+
+test('a save in the current folder closes its pending leave dialog', async () => {
+  const patch = Promise.withResolvers<Response>()
+  const list = globalThis.fetch
+  globalThis.fetch = (async (url: string, init?: RequestInit) => init?.method === 'PATCH' ? patch.promise : list(url, init)) as unknown as typeof fetch
+  const folder = '/orgs/org-1/secrets/production/api'
+  const staging = '/orgs/org-1/secrets/staging'
+  const router = await renderAt(folder)
+  await press('Create secret')
+  await type('NEW_KEY')
+  await submit()
+  await go(router, staging)
+  expect(container.querySelector('dialog[open] h2')?.textContent).toBe('Leave while saving?')
+  await act(async () => { patch.resolve(new Response(null, { status: 204 })); await settle() })
+  expect(container.querySelector('dialog[open]')).toBeNull()
+  expect(router.state.location.pathname).toBe(folder)
+  await go(router, staging)
+  expect(router.state.location.pathname).toBe(staging)
 })
 
 test('folder menus link to the audit log and preserve the draft warning', async () => {

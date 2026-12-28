@@ -4,7 +4,13 @@ import type { Organization } from './organization'
 import { RequestError } from './request-error'
 import type { SecretChange } from './secret-drafts'
 
-export type SecretFolder = { folder: string; keys: string[]; updatedAt: string }
+export type SecretDetail = { note?: string; expiresOn?: string }
+export type SecretFolder = { folder: string; keys: string[]; updatedAt: string; details?: Record<string, SecretDetail> }
+
+const isDetail = (value: unknown) => {
+  const detail = (value ?? {}) as Record<string, unknown>
+  return (detail.note === undefined || typeof detail.note === 'string') && (detail.expiresOn === undefined || (typeof detail.expiresOn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(detail.expiresOn)))
+}
 
 export class SecretsForbiddenError extends Error {}
 
@@ -12,8 +18,8 @@ export function parseSecretFolders(value: unknown): SecretFolder[] {
   if (!Array.isArray(value)) throw new Error('Invalid secret folders')
   return value.map((item: unknown) => {
     const entry = (item ?? {}) as Record<string, unknown>
-    if (typeof entry.folder !== 'string' || !entry.folder || !Array.isArray(entry.keys) || !entry.keys.every((key) => typeof key === 'string') || typeof entry.updatedAt !== 'string' || Number.isNaN(Date.parse(entry.updatedAt))) throw new Error('Invalid secret folder')
-    return { folder: entry.folder, keys: entry.keys as string[], updatedAt: entry.updatedAt }
+    if (typeof entry.folder !== 'string' || !entry.folder || !Array.isArray(entry.keys) || !entry.keys.every((key) => typeof key === 'string') || typeof entry.updatedAt !== 'string' || Number.isNaN(Date.parse(entry.updatedAt)) || (entry.details !== undefined && !Object.values(Object(entry.details)).every(isDetail))) throw new Error('Invalid secret folder')
+    return { folder: entry.folder, keys: entry.keys as string[], updatedAt: entry.updatedAt, ...(entry.details !== undefined && { details: entry.details as Record<string, SecretDetail> }) }
   })
 }
 

@@ -83,7 +83,7 @@ const options = () => [...dialog()!.querySelectorAll('[role="option"]')].map((it
 const option = (path: string) => [...dialog()!.querySelectorAll<HTMLLIElement>('[role="option"]')].find((item) => item.querySelector('span')!.textContent === path)!
 const moveButton = () => button('Move', dialog()!.querySelector('.dialog-actions')!)
 const bar = () => container.querySelector('.secret-moved-bar')
-const keys = () => [...container.querySelectorAll('.secret-key')].map((cell) => cell.textContent)
+const keys = () => [...container.querySelectorAll('.secret-key .secret-toggle')].map((cell) => cell.textContent)
 
 async function type(field: Element, value: string) {
   Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value')!.set!.call(field, value)
@@ -221,7 +221,7 @@ test('after the last key moves, the bar stays and Undo still works', async () =>
   folders = [folder('production/api', 'API_KEY'), folder('staging', 'OTHER')]
   await renderFolder()
   await move('API_KEY', 'staging')
-  expect(container.querySelector('.account-table-empty')?.textContent).toBe('No secrets in this folder')
+  expect(container.querySelector('.account-table-empty')?.textContent).toBe('No secrets in this folder yet')
   await click(button('Undo', bar()!))
   expect(keys()).toEqual(['API_KEY'])
   expect(bar()!.textContent).toBe('Moved API_KEY back to production/api')
