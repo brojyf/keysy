@@ -946,6 +946,9 @@ test('blocked localStorage keeps the keyboard shortcuts switch working', async (
   expect(shortcutsSwitch().getAttribute('aria-checked')).toBe('false')
   await act(async () => shortcutsSwitch().click())
   expect(shortcutsSwitch().getAttribute('aria-checked')).toBe('true')
+  Object.assign(globalThis, { localStorage: browser.localStorage })
+  await act(async () => shortcutsSwitch().click())
+  expect(browser.localStorage.getItem('keysy-keyboard-shortcuts')).toBe('off')
 })
 
 test('a user with no organization sees no agent row', async () => {
