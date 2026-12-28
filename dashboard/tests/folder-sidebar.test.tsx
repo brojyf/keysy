@@ -293,14 +293,14 @@ test('a current folder inside a merged row opens and marks that row, but the row
   expect(container.querySelector('button[aria-label$=" us-east/k8s"]')!.getAttribute('aria-expanded')).toBe('true')
 })
 
-const pinned = () => [...container.querySelectorAll<HTMLElement>('.folder-pin')].map((pin) => [pin.querySelector('.folder-name')!.textContent, pin.style.top, (pin.nextElementSibling as HTMLElement).style.top])
+const pinned = () => [...container.querySelectorAll<HTMLElement>('.folder-pin')].map((pin) => [pin.querySelector('.folder-name')!.textContent, pin.closest('li')!.style.getPropertyValue('--pinned-levels')])
 
 test('only open folders are pinned, at an offset for their visible depth', async () => {
   request.mockImplementation(() => Promise.resolve(Response.json(deepFolders)))
   await renderSidebar('')
   expect(pinned()).toEqual([])
   await renderSidebar('infra/us-east/k8s/auth')
-  expect(pinned()).toEqual([['infra', '0px', '26px'], ['us-east/k8s', '28px', '54px'], ['auth', '56px', '82px']])
+  expect(pinned()).toEqual([['infra', '0'], ['us-east/k8s', '1'], ['auth', '2']])
   await toggle('us-east/k8s')
   expect(pinned().map(([name]) => name)).toEqual(['infra', 'auth'])
 })
@@ -322,11 +322,30 @@ test('closing a pinned folder keeps its row in place', async () => {
   }
 })
 
+test('the line under a pinned row is covered from outside the fading subfolders', async () => {
+  await renderSidebar('production')
+  const cover = container.querySelector('.folder-pin-edge')!.nextElementSibling!
+  expect(cover.className).toBe('folder-pin-cover')
+  expect(cover.nextElementSibling!.classList.contains('folder-children')).toBe(true)
+})
+
+test('an open merged row stays open when a new folder splits it', async () => {
+  request.mockImplementation(() => Promise.resolve(Response.json(deepFolders)))
+  await renderSidebar('')
+  await toggle('infra')
+  await toggle('us-east/k8s')
+  const split = [...deepFolders, { folder: 'infra/us-east/db', keys: ['API_KEY'], updatedAt: '2025-01-01T00:00:00Z' }]
+  request.mockImplementation(() => Promise.resolve(Response.json(split)))
+  await act(async () => { await client.invalidateQueries() })
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
+  expect(rows().map(([, state, name]) => [state, name])).toEqual([['true', 'infra'], ['true', 'us-east'], ['leaf', 'db'], ['true', 'k8s'], ['leaf', 'api'], ['false', 'auth']])
+})
+
 test('at most five levels are pinned', async () => {
   const folders = ['a/b/c/d/e/f/g', 'a/x', 'a/b/x', 'a/b/c/x', 'a/b/c/d/x', 'a/b/c/d/e/x', 'a/b/c/d/e/f/x']
   request.mockImplementation(() => Promise.resolve(Response.json(folders.map((folder) => ({ folder, keys: ['API_KEY'], updatedAt: '2025-01-01T00:00:00Z' })))))
   await renderSidebar('a/b/c/d/e/f')
-  expect(pinned().map(([name, top]) => [name, top])).toEqual([['a', '0px'], ['b', '28px'], ['c', '56px'], ['d', '84px'], ['e', '112px']])
+  expect(pinned()).toEqual([['a', '0'], ['b', '1'], ['c', '2'], ['d', '3'], ['e', '4']])
   expect(link('g').closest('li')!.style.getPropertyValue('--depth')).toBe('6')
 })
 

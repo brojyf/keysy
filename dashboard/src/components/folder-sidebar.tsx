@@ -22,9 +22,13 @@ export default function FolderSidebar({ currentPath }: { currentPath: string }) 
     setExpandedFor(currentPath)
     setExpanded(new Set([...expanded, ...pathAndAncestors(currentPath)]))
   }
-  const toggle = (path: string) => {
+  const toggle = (head: string, path: string) => {
     const next = new Set(expanded)
-    if (!next.delete(path)) next.add(path)
+    const open = next.has(head)
+    for (const folder of pathAndAncestors(path).slice(head.split('/').length - 1)) {
+      if (open) next.delete(folder)
+      else next.add(folder)
+    }
     setExpanded(next)
   }
 
@@ -50,8 +54,6 @@ export default function FolderSidebar({ currentPath }: { currentPath: string }) 
   )
 }
 
-const pinnedRowStep = 28
-const pinnedRowHeight = 26
 const maxPinnedLevels = 5
 
 function keepRowInPlace(control: Element) {
@@ -59,7 +61,7 @@ function keepRowInPlace(control: Element) {
   control.closest('.folder-tree-scroll')!.scrollTop -= stuckBy
 }
 
-type FolderListProps = { nodes: FolderNode[]; depth: number; organizationID: string; currentPath: string; expanded: Set<string>; onToggle: (path: string) => void }
+type FolderListProps = { nodes: FolderNode[]; depth: number; organizationID: string; currentPath: string; expanded: Set<string>; onToggle: (head: string, path: string) => void }
 
 function FolderList({ nodes, depth, ...props }: FolderListProps) {
   const { organizationID, currentPath, expanded, onToggle } = props
@@ -70,14 +72,13 @@ function FolderList({ nodes, depth, ...props }: FolderListProps) {
         const current = path === currentPath
         const passedThrough = currentPath.length >= head.length && path.startsWith(`${currentPath}/`)
         const pinned = open && depth < maxPinnedLevels
-        const pinTop = Math.min(depth, maxPinnedLevels) * pinnedRowStep
         const toggleFrom = (control: Element) => {
           keepRowInPlace(control)
-          onToggle(head)
+          onToggle(head, path)
         }
         return (
-          <li key={head} style={{ '--depth': depth, '--pin-top': `${pinTop}px` } as CSSProperties}>
-            <div className={pinned ? 'folder-pin' : undefined} style={pinned ? { top: pinTop } : undefined}>
+          <li key={head} style={{ '--depth': depth, '--pinned-levels': Math.min(depth, maxPinnedLevels) } as CSSProperties}>
+            <div className={pinned ? 'folder-pin' : undefined}>
               <div className={current || passedThrough ? 'folder-row folder-row-current' : 'folder-row'} style={{ paddingLeft: 8 + depth * 12 }}>
                 {children.length > 0
                   ? (
@@ -90,7 +91,8 @@ function FolderList({ nodes, depth, ...props }: FolderListProps) {
                   hasSubfolders={children.length > 0} onReselect={current && children.length > 0 ? toggleFrom : undefined} />
               </div>
             </div>
-            {pinned && <span className="folder-pin-edge" style={{ top: pinTop + pinnedRowHeight }} aria-hidden />}
+            {pinned && <span className="folder-pin-edge" aria-hidden />}
+            {pinned && <span className="folder-pin-cover" aria-hidden />}
             {children.length > 0 && <FolderChildren open={open}><FolderList nodes={children} depth={depth + 1} {...props} /></FolderChildren>}
           </li>
         )

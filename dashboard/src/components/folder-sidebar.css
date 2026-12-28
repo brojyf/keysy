@@ -1,6 +1,12 @@
 .folder-tree-scroll {
   --folder-motion: cubic-bezier(0.2, 0, 0.38, 0.9);
   --folder-guides: repeating-linear-gradient(to right, var(--color-line) 0 1px, transparent 1px 12px);
+  --folder-row-height: 26px;
+  --folder-row-step: calc(var(--folder-row-height) + 2px);
+}
+
+.folder-tree li {
+  --pin-top: calc(var(--pinned-levels) * var(--folder-row-step));
 }
 
 .folder-tree {
@@ -59,6 +65,7 @@
 
 .folder-pin {
   position: sticky;
+  top: var(--pin-top);
   z-index: calc(20 - var(--depth) * 2);
   background: var(--color-bg);
   box-shadow: 0 -2px 0 var(--color-bg);
@@ -78,6 +85,7 @@
 .folder-pin-edge {
   display: block;
   position: sticky;
+  top: calc(var(--pin-top) + var(--folder-row-height));
   z-index: 1;
   height: 2px;
   margin-bottom: -2px;
@@ -85,18 +93,12 @@
   background: var(--color-bg);
 }
 
-.folder-pin-edge + .folder-children {
+.folder-pin-cover {
+  display: block;
   position: relative;
-}
-
-.folder-pin-edge + .folder-children::before {
-  content: '';
-  position: absolute;
   z-index: 2;
-  top: 0;
-  right: 0;
-  left: 0;
   height: 2px;
+  margin-bottom: -2px;
   background: var(--folder-guides) 14.5px 0 / calc((var(--depth) + 1) * 12px) 100% no-repeat, var(--color-bg);
   pointer-events: none;
 }
@@ -105,7 +107,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  height: 26px;
+  height: var(--folder-row-height);
   padding-right: 8px;
   border-radius: 6px;
   color: var(--color-muted);
@@ -122,7 +124,7 @@
   place-items: center;
   flex: none;
   width: 14px;
-  height: 26px;
+  height: var(--folder-row-height);
   padding: 0;
   border: none;
   background: none;
