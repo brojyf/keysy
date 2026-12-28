@@ -84,6 +84,11 @@ export default function SecretTable({ folder, keys, details, header, pathFolders
   const invalid = drafts.some((draft) => pathFolders ? pathDetails(draft).issue : draftIssue(draft, drafts, keys))
   const saveBar = useSaveBar(count > 0)
   const { saving, saved, setSaveState } = saveBar
+  const move = movedBar?.move
+  const undoDisabled = !!move && ((move.to === folder && isPending(move.key)) || drafts.some((draft) => {
+    const { target, key } = pathFolders ? pathDetails(draft) : { target: folder, key: draft.key }
+    return target === move.from && key === move.key && isChanged(draft)
+  }))
 
   function changeDrafts(next: SetStateAction<SecretDraft[]>) {
     setDrafts(next)
@@ -270,7 +275,7 @@ export default function SecretTable({ folder, keys, details, header, pathFolders
         {empty && !drafts.length && <div className="secrets-empty"><h2>No secrets yet</h2>{create}</div>}
         {children}
         {(saveBar.mounted || movedBar?.move) && <div className="secret-bars">
-          {movedBar?.move && <MovedBar bar={movedBar} undoDisabled={movedBar.move.to === folder && isPending(movedBar.move.key)} />}
+          {movedBar?.move && <MovedBar bar={movedBar} undoDisabled={undoDisabled} />}
           {saveBar.mounted && <SaveBar saveBar={saveBar} count={count} networkError={error?.kind === 'network'} saveDisabled={invalid} onDiscard={discard} />}
         </div>}
       </form>

@@ -1,6 +1,7 @@
 import { CircleAlert } from 'lucide-react'
 import { useEffect } from 'react'
 import Button from './button'
+import RequestID from './request-id'
 import { movedSecretParts, type MovedSecretBar } from '../lib/moved-secret'
 
 export default function MovedBar({ bar: { move, undo, setHovered, setFocused }, undoDisabled }: { bar: MovedSecretBar; undoDisabled: boolean }) {
@@ -13,6 +14,7 @@ export default function MovedBar({ bar: { move, undo, setHovered, setFocused }, 
       {status === 'failed'
         ? <span className="account-save-error"><CircleAlert size={16} aria-hidden />{before}</span>
         : <span>{before}<code className="confirm-phrase">{key}</code>{after}</span>}
+      {status === 'failed' && move.requestId && <RequestID requestId={move.requestId} />}
       {(status === 'moved' || status === 'undoing') && <Button disabled={status === 'undoing' || undoDisabled} onClick={undo}>Undo</Button>}
     </div>
   )

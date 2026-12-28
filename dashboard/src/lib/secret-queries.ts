@@ -72,13 +72,25 @@ export async function saveSecrets(organizationID: string, folder: string, change
   throw new RequestError(response)
 }
 
+const moveRejectedMessages: Record<string, string> = {
+  SECRETS_FORBIDDEN: rejectedMessages.SECRETS_FORBIDDEN,
+  SECRET_NOT_FOUND: 'This secret is no longer in the folder.',
+  FOLDER_NOT_FOUND: 'The target folder no longer exists.',
+  SECRET_KEY_EXISTS: 'The target folder already has this key.',
+  FOLDER_HAS_SUBFOLDERS: 'The target folder has subfolders, so it cannot hold secrets.',
+  PARENT_HAS_SECRETS: rejectedMessages.PARENT_HAS_SECRETS,
+}
+
 export async function moveSecrets(organizationID: string, keys: string[], folder: string, toFolder: string): Promise<'moved' | 'signed-out' | { message: string }> {
   const response = await apiFetch(`/v0/orgs/${encodeURIComponent(organizationID)}/secrets/move`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ keys, folder, toFolder }),
   })
   if (response.status === 204) return 'moved'
   if (response.status === 401) return 'signed-out'
-  const body = await response.json().catch(() => null) as { error?: { message?: string } } | null
-  if (response.status < 500 && body?.error?.message) return { message: body.error.message }
+  if (response.status >= 400 && response.status < 500) {
+    const body = await response.json().catch(() => null) as { error?: { code?: unknown } } | null
+    const code = body?.error?.code
+    if (typeof code === 'string' && Object.hasOwn(moveRejectedMessages, code)) return { message: moveRejectedMessages[code] }
+  }
   throw new RequestError(response)
 }

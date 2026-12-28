@@ -20,6 +20,7 @@ const originalFetch = globalThis.fetch
 const originalAPIURL = process.env.VITE_API_URL
 const organization = { id: 'org-1', name: 'platform', role: 'owner' as const, memberCount: 3 }
 const user = { id: 'user-id', email: 'jordan@acme.dev', displayName: 'Jordan Lee', agentAutoApply: false, memberships: [] }
+const onSignedOut = mock(() => {})
 const folder = (path: string, ...keys: string[]) => ({ folder: path, keys, updatedAt: '2025-01-01T00:00:00Z' })
 
 beforeEach(() => {
@@ -28,8 +29,10 @@ beforeEach(() => {
   folders = [folder('production/api', 'API_KEY', 'PEM'), folder('production/web', 'PEM'), folder('production/worker', 'OTHER'), folder('staging', 'OTHER')]
   respondToMove = null
   moves = []
+  onSignedOut.mockClear()
   globalThis.fetch = mock(async (url: string, init?: RequestInit) => {
     const { pathname } = new URL(url)
+    if (pathname === '/v0/auth/refresh') return new Response(null, { status: 401 })
     if (pathname === '/v0/orgs/org-1/secrets') return Response.json(folders)
     if (pathname === '/v0/orgs/org-1/secrets/value') return Response.json({ value: 'value' })
     if (pathname === '/v0/orgs/org-1/secrets/move') {
@@ -64,7 +67,7 @@ afterEach(async () => {
 const settle = () => new Promise((resolve) => setTimeout(resolve, 10))
 
 async function renderFolder(path = 'production/api', selected = organization) {
-  const currentUser = { user, organizations: [selected], organization: selected, onSignedOut: () => {} } as never
+  const currentUser = { user, organizations: [selected], organization: selected, onSignedOut } as never
   await act(async () => root.render(
     <CurrentUserContext.Provider value={currentUser}>
       <QueryClientProvider client={client}><MovedSecretProvider><FolderSecrets folder={path} /></MovedSecretProvider></QueryClientProvider>
@@ -166,7 +169,7 @@ test('errors stay in the open dialog', async () => {
   respondToMove = async () => Response.json({ error: { code: 'FOLDER_NOT_FOUND', message: 'The target folder no longer exists. Reload and try again.' } }, { status: 409 })
   await move('API_KEY', 'staging')
   const error = () => dialog()!.querySelector('.dialog-error')?.textContent
-  expect(error()).toBe('The target folder no longer exists. Reload and try again.')
+  expect(error()).toBe('The target folder no longer exists.')
   respondToMove = async () => new Response(null, { status: 500, headers: { 'X-Request-ID': 'request-1' } })
   await click(moveButton())
   expect(error()).toBe("Couldn't move the secret. Try again.")
@@ -176,6 +179,27 @@ test('errors stay in the open dialog', async () => {
   expect(error()).toBe("Couldn't reach Keysy")
   expect(dialog()!.open).toBe(true)
   expect(bar()).toBeNull()
+})
+
+test.each([
+  [403, 'SECRETS_FORBIDDEN', 'Only the Owner and Admins can change secrets.'],
+  [409, 'SECRET_KEY_EXISTS', 'The target folder already has this key.'],
+  [409, 'PARENT_HAS_SECRETS', 'A parent folder holds secrets, so it cannot have subfolders.'],
+  [404, 'SECRET_NOT_FOUND', 'This secret is no longer in the folder.'],
+  [409, 'FOLDER_HAS_SUBFOLDERS', 'The target folder has subfolders, so it cannot hold secrets.'],
+])('Move shows dashboard copy for %i %s', async (status, code, message) => {
+  await renderFolder()
+  respondToMove = async () => Response.json({ error: { code, message: 'API message' } }, { status })
+  await move('API_KEY', 'staging')
+  expect(dialog()!.querySelector('.dialog-error')?.textContent).toBe(message)
+})
+
+test.each([[422, 'UNKNOWN'], [500, 'SECRET_KEY_EXISTS']])('Move shows the generic error and Request ID for %i %s', async (status, code) => {
+  await renderFolder()
+  respondToMove = async () => Response.json({ error: { code, message: 'API message' } }, { status, headers: { 'X-Request-ID': 'request-1' } })
+  await move('API_KEY', 'staging')
+  expect(dialog()!.querySelector('.dialog-error')?.textContent).toBe("Couldn't move the secret. Try again.")
+  expect(dialog()!.querySelector('code')?.textContent).toBe('request-1')
 })
 
 test('the buttons are disabled while the move runs', async () => {
@@ -204,17 +228,30 @@ test('a move removes the row, keeps other drafts, and can be undone', async () =
   expect(keys()).toEqual(['API_KEY'])
 })
 
-test('a failed undo says so', async () => {
-  for (const respond of [async () => new Response(null, { status: 500 }), async (): Promise<Response> => { throw new Error('offline') }]) {
-    respondToMove = null
-    await renderFolder()
-    await move('API_KEY', 'staging')
-    respondToMove = respond
-    await click(button('Undo', bar()!))
-    expect(bar()!.textContent).toBe('Could not undo the move')
-    folders = [folder('production/api', 'API_KEY', 'PEM'), folder('staging', 'OTHER')]
-    await act(async () => { await client.invalidateQueries(); await settle() })
-  }
+test.each([
+  ['rejection', () => Response.json({ error: { code: 'SECRET_KEY_EXISTS', message: 'API message' } }, { status: 409 }), 'Could not undo the move. The target folder already has this key.', null],
+  ['server error with Request ID', () => new Response(null, { status: 500, headers: { 'X-Request-ID': 'undo-1' } }), 'Could not undo the move', 'undo-1'],
+  ['server error without Request ID', () => new Response(null, { status: 500 }), 'Could not undo the move', null],
+  ['network error', (): Response => { throw new Error('offline') }, "Couldn't reach Keysy", null],
+])('an Undo %s shows and announces the failure', async (_name, respond, message, requestId) => {
+  await renderFolder()
+  await move('API_KEY', 'staging')
+  respondToMove = async () => respond()
+  await click(button('Undo', bar()!))
+  expect(bar()!.textContent).toBe(requestId ? `${message}Request ID${requestId}` : message)
+  expect(bar()!.querySelector('.request-id code')?.textContent ?? null).toBe(requestId)
+  expect(bar()!.querySelector('[role="status"]')).toBeNull()
+  expect(container.querySelector('.moved-secret-announcement')?.textContent).toBe(requestId ? `${message}. Request ID ${requestId}` : message)
+})
+
+test('Undo clears the bar and announcement when the session has ended', async () => {
+  await renderFolder()
+  await move('API_KEY', 'staging')
+  respondToMove = async () => new Response(null, { status: 401 })
+  await click(button('Undo', bar()!))
+  expect(onSignedOut).toHaveBeenCalledTimes(1)
+  expect(Boolean(bar())).toBe(false)
+  expect(container.querySelector('.moved-secret-announcement')?.textContent).toBe('')
 })
 
 test('after the last key moves, the bar stays and Undo still works', async () => {
@@ -325,4 +362,32 @@ test('focus goes to Undo after a move', async () => {
   await renderFolder()
   await move('API_KEY', 'staging')
   expect(document.activeElement === button('Undo', bar()!)).toBe(true)
+})
+
+test.each([
+  ['new draft', 'production/api', 'API_KEY'],
+  ['path draft', 'production', 'api/API_KEY'],
+])('Undo is disabled while a %s would take the source key', async (_name, path, key) => {
+  await renderFolder()
+  await move('API_KEY', 'staging')
+  await renderFolder(path)
+  const undo = () => button('Undo', bar()!)
+  await click(button('Create secret'))
+  expect(undo().disabled).toBe(false)
+  await type(container.querySelector('[aria-label="Key of new secret"]')!, key)
+  expect(undo().disabled).toBe(true)
+  await click(container.querySelector<HTMLButtonElement>(`[aria-label="Remove ${key}"]`)!)
+  expect(undo().disabled).toBe(false)
+})
+
+test('Undo is disabled while a rename would take the source key', async () => {
+  await renderFolder()
+  await move('API_KEY', 'staging')
+  const undo = () => button('Undo', bar()!)
+  expect(undo().disabled).toBe(false)
+  await click(container.querySelector<HTMLButtonElement>('[aria-label="Rename PEM"]')!)
+  await type(container.querySelector('[aria-label="Key of PEM"]')!, 'API_KEY')
+  expect(undo().disabled).toBe(true)
+  await click(button('Discard'))
+  expect(undo().disabled).toBe(false)
 })
