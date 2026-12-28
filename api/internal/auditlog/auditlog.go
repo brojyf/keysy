@@ -109,6 +109,8 @@ func mapDetails(action string, raw map[string]json.RawMessage) map[string]json.R
 		keys = map[string]string{"role": "role"}
 	case "secrets_updated":
 		keys = map[string]string{"added": "added", "changed": "changed", "renamed": "renamed", "deleted": "deleted"}
+	case "secret_moved":
+		keys = map[string]string{"keys": "keys", "to": "to"}
 	}
 	result := map[string]json.RawMessage{}
 	for source, target := range keys {

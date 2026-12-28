@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { useSearch } from '@tanstack/react-router'
 import { ChevronDown, ChevronUp, ChevronLeft, ChevronRight, RefreshCw, ScrollText } from 'lucide-react'
 import { useState } from 'react'
 import AuditLogSearch from '../components/audit-log-search'
@@ -11,14 +12,19 @@ import { auditLogParams, type AuditFilter } from '../lib/audit-log-search'
 import { useTooltipDismissal } from '../lib/use-tooltip-dismissal'
 import './audit-log.css'
 
-export default function AuditLogPage() {
-  const { organization } = useCurrentUser()
-  return <AuditLogContent key={organization?.id} />
+export function AuditLogRoute() {
+  const { q } = useSearch({ strict: false })
+  return <AuditLogPage initialQ={q} />
 }
 
-function AuditLogContent() {
+export default function AuditLogPage({ initialQ: q }: { initialQ?: string }) {
+  const { organization } = useCurrentUser()
+  return <AuditLogContent key={JSON.stringify([organization?.id, q])} initialQ={q ?? ''} />
+}
+
+function AuditLogContent({ initialQ }: { initialQ: string }) {
   const { user, organization, onSignedOut } = useCurrentUser()
-  const [search, setSearch] = useState<{ filters: AuditFilter[]; q: string; snapshot: Date }>(() => ({ filters: [], q: '', snapshot: new Date() }))
+  const [search, setSearch] = useState<{ filters: AuditFilter[]; q: string; snapshot: Date }>(() => ({ filters: [], q: initialQ, snapshot: new Date() }))
   const [stack, setStack] = useState<(string | undefined)[]>([undefined])
   const page = stack.length - 1
   const params = auditLogParams(search.filters, search.q, search.snapshot).toString()

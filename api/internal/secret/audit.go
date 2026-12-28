@@ -18,9 +18,6 @@ type auditRenamed struct {
 }
 
 func recordAuditEvent(tx *gorm.DB, orgID, actorEmail, folder string, details auditDetails) error {
-	if len(details.Added)+len(details.Changed)+len(details.Renamed)+len(details.Deleted) == 0 {
-		return nil
-	}
 	return auditlog.Record(tx, auditlog.Event{
 		OrgID: orgID, Action: "secrets_updated", ActorEmail: actorEmail, Target: folder, Details: details,
 	})

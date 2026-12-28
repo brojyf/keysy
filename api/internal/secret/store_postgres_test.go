@@ -208,6 +208,70 @@ func TestStoreSavePostgres(t *testing.T) {
 		}
 	})
 
+	t.Run("folder update time follows changed saves", func(t *testing.T) {
+		reset(t)
+		mustSave(t, "app", Change{Key: "A", Value: value("old")})
+		mustSave(t, "other", Change{Key: "OTHER", Value: value("v")})
+		old := time.Date(2020, 1, 2, 3, 4, 5, 0, time.UTC)
+		for _, tc := range []struct {
+			name    string
+			changes []Change
+			changed bool
+		}{
+			{"value", []Change{{Key: "A", Value: value("new")}}, true},
+			{"rename", []Change{{Key: "A", NewKey: "B"}}, true},
+			{"delete", []Change{{Key: "B", Delete: true}}, true},
+			{"add to empty folder", []Change{{Key: "C", Value: value("v")}}, true},
+			{"missing key", []Change{{Key: "MISSING", Delete: true}}, false},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				if err := db.Exec("UPDATE public.folders SET updated_at = ? WHERE org_id = ?", old, orgID).Error; err != nil {
+					t.Fatal(err)
+				}
+				mustSave(t, "app", tc.changes...)
+				var folders []struct {
+					Path      string
+					UpdatedAt time.Time
+				}
+				if err := db.Raw("SELECT path, updated_at FROM public.folders WHERE org_id = ? ORDER BY path", orgID).Scan(&folders).Error; err != nil {
+					t.Fatal(err)
+				}
+				if len(folders) != 2 || folders[0].Path != "app" || folders[1].Path != "other" || folders[0].UpdatedAt.After(old) != tc.changed || (!tc.changed && !folders[0].UpdatedAt.Equal(old)) || !folders[1].UpdatedAt.Equal(old) {
+					t.Fatalf("folders = %+v, changed = %v", folders, tc.changed)
+				}
+			})
+		}
+		mustSave(t, "missing-folder", Change{Key: "MISSING", Delete: true})
+	})
+
+	t.Run("audit failure rolls back folder update time", func(t *testing.T) {
+		reset(t)
+		mustSave(t, "app", Change{Key: "A", Value: value("old")})
+		old := time.Date(2020, 1, 2, 3, 4, 5, 0, time.UTC)
+		if err := db.Exec("UPDATE public.folders SET updated_at = ? WHERE org_id = ? AND path = ?", old, orgID, "app").Error; err != nil {
+			t.Fatal(err)
+		}
+		if err := db.Exec("ALTER TABLE public.audit_events ADD CONSTRAINT reject_folder_time_test CHECK (false) NOT VALID").Error; err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			if err := db.Exec("ALTER TABLE public.audit_events DROP CONSTRAINT reject_folder_time_test").Error; err != nil {
+				t.Error(err)
+			}
+		})
+		err := save(t, Store{DB: db, KMS: &fakeKMS{}}, ownerID, orgID, "app", Change{Key: "A", NewKey: "B"})
+		if err == nil || !strings.Contains(err.Error(), "reject_folder_time_test") {
+			t.Fatalf("save error = %v", err)
+		}
+		var updatedAt time.Time
+		if err := db.Raw("SELECT updated_at FROM public.folders WHERE org_id = ? AND path = ?", orgID, "app").Scan(&updatedAt).Error; err != nil {
+			t.Fatal(err)
+		}
+		if !updatedAt.Equal(old) || strings.Join(keys(t), ",") != "app/A" {
+			t.Fatalf("updatedAt = %v, keys = %v", updatedAt, keys(t))
+		}
+	})
+
 	t.Run("conflicts write nothing", func(t *testing.T) {
 		reset(t)
 		mustSave(t, "app", Change{Key: "A", Value: value("a")}, Change{Key: "B", Value: value("b")})
@@ -236,13 +300,16 @@ func TestStoreSavePostgres(t *testing.T) {
 		}
 	})
 
-	t.Run("empty subfolders and similar prefixes do not count", func(t *testing.T) {
+	t.Run("empty subfolders count and similar prefixes do not", func(t *testing.T) {
 		reset(t)
 		mustSave(t, "app/sub", Change{Key: "A", Value: value("a")})
 		mustSave(t, "ap_", Change{Key: "C", Value: value("c")})
 		mustSave(t, "app/sub", Change{Key: "A", Delete: true})
-		mustSave(t, "app", Change{Key: "B", Value: value("b")})
-		if got := strings.Join(keys(t), ","); got != "ap_/C,app/B" {
+		if err := save(t, Store{DB: db, KMS: &fakeKMS{}}, ownerID, orgID, "app", Change{Key: "B", Value: value("b")}); !errors.Is(err, ErrFolderHasChildren) {
+			t.Fatalf("err = %v, want %v", err, ErrFolderHasChildren)
+		}
+		mustSave(t, "a", Change{Key: "B", Value: value("b")})
+		if got := strings.Join(keys(t), ","); got != "a/B,ap_/C" {
 			t.Fatalf("keys = %s", got)
 		}
 	})
