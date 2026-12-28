@@ -14,7 +14,7 @@ export default function MovedBar({ bar: { move, undo, close, setHovered, setFocu
     <div className="account-save-bar secret-moved-bar" onPointerEnter={() => setHovered(true)} onPointerLeave={() => setHovered(false)} onFocus={(event) => setFocused(event.target.matches(':focus-visible'))} onBlur={() => setFocused(false)}>
       {status === 'failed'
         ? <span className="account-save-error"><CircleAlert size={16} aria-hidden />{before}</span>
-        : <span>{before}<code className="confirm-phrase">{key}</code>{after}</span>}
+        : <span>{before}{move.keys.length > 1 ? key : <code className="confirm-phrase">{key}</code>}{after}</span>}
       {status === 'failed' && move.requestId && <RequestID requestId={move.requestId} />}
       {(status === 'moved' || status === 'undoing') && <Button disabled={status === 'undoing' || undoDisabled} onClick={undo}>Undo</Button>}
       {status === 'failed' && <IconButton shape="square" aria-label="Close" onClick={close}><X size={14} strokeWidth={2} absoluteStrokeWidth aria-hidden /></IconButton>}

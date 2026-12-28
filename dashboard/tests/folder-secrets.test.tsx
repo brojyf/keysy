@@ -958,3 +958,10 @@ test('another tab turning shortcuts off disables the shortcut and the tooltip', 
   expect(await shortcut()).toBe(false)
   expect(drafts()).toBe(0)
 })
+
+test('Shift+N does nothing while secrets are selected', async () => {
+  await renderFolder('production/api')
+  await press('Select')
+  expect(await shortcut()).toBe(false)
+  expect(drafts()).toBe(0)
+})

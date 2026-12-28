@@ -421,7 +421,8 @@ th[aria-sort='descending'] .account-sort svg {
     animation: account-menu-row-enter 120ms ease-out backwards;
   }
 
-  .account-menu.account-row-menu:popover-open > .account-menu-item:nth-child(2) {
+  .account-menu.account-row-menu:popover-open > .account-menu-item:nth-child(2),
+  .account-menu.account-row-menu:popover-open > .account-menu-divider ~ .account-menu-item {
     animation-delay: 20ms;
   }
 }

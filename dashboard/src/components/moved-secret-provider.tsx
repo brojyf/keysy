@@ -26,9 +26,9 @@ export default function MovedSecretProvider({ children }: { children: ReactNode 
     if (moveID) document.querySelector<HTMLButtonElement>('.secret-moved-bar button')?.focus()
   }, [moveID])
 
-  function show(key: string, from: string, to: string) {
+  function show(keys: string[], from: string, to: string) {
     setFocused(false)
-    setMove({ id: ++lastID.current, organizationID, key, from, to, status: 'moved' })
+    setMove({ id: ++lastID.current, organizationID, keys, from, to, status: 'moved' })
   }
 
   async function undo() {
@@ -36,7 +36,7 @@ export default function MovedSecretProvider({ children }: { children: ReactNode 
     setMove({ ...move, status: 'undoing' })
     let next: MovedSecret | null
     try {
-      const result = await moveSecret(move.key, move.to, move.from)
+      const result = await moveSecret(move.keys, move.to, move.from)
       if (result === 'signed-out') next = null
       else if (result === 'moved') next = { ...move, status: 'undone' }
       else next = { ...move, status: 'failed', message: `Could not undo the move. ${result.message}` }
@@ -48,7 +48,7 @@ export default function MovedSecretProvider({ children }: { children: ReactNode 
     setMove((latest) => latest?.id === move.id ? next : latest)
     setFocused(false)
     if (next?.status === 'undone') window.requestAnimationFrame(() => {
-      if (document.activeElement === document.body) document.querySelector<HTMLButtonElement>(`button[aria-label="More actions for ${move.key}"]`)?.focus()
+      if (document.activeElement === document.body) document.querySelector<HTMLButtonElement>(`button[aria-label="More actions for ${move.keys[0]}"]`)?.focus()
     })
   }
 
