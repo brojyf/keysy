@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useBlocker, useNavigate } from '@tanstack/react-router'
+import { useBlocker, useNavigate, useRouter } from '@tanstack/react-router'
 import { Check, Copy, KeyRound, Trash2, Undo2, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type Ref, type RefObject } from 'react'
 import Button from './button'
@@ -28,7 +28,9 @@ export default function SecretTable({ folder, keys, details, header, pathFolders
   const organizationID = organization!.id
   const queryClient = useQueryClient()
   const navigate = useNavigate()
+  const router = useRouter({ warn: false })
   const allowNavigation = useRef(false)
+  const leftWhileSaving = useRef(false)
   const { queryKey } = secretFolderQueryOptions(user.id, organizationID, organization!.role, onSignedOut)
   const request = useRef<AbortController>(null)
   const formRef = useRef<HTMLFormElement>(null)
@@ -151,8 +153,11 @@ export default function SecretTable({ folder, keys, details, header, pathFolders
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!count || invalid || saving || saved) return
+    const form = event.currentTarget
+    const location = router?.history.location
     const target = pathFolders ? pathDetails(drafts[0]).target : folder
     const changes = pathFolders ? toChanges([{ ...drafts[0], key: pathDetails(drafts[0]).key }]) : folderChanges()
+    leftWhileSaving.current = false
     request.current?.abort()
     setReading(null)
     setSaveState('saving')
@@ -162,8 +167,17 @@ export default function SecretTable({ folder, keys, details, header, pathFolders
       if (result === 'signed-out') { onSignedOut(); return }
       if (result === 'saved') queryClient.setQueryData<SecretFolder[]>(queryKey, (folders) => folders && applyChanges(folders, target, changes))
       void queryClient.invalidateQueries({ queryKey })
-      if (result === 'saved') { setDrafts([]); setDeleted([]); setNotes({}); setEditingNote(null); setEditingKey(null); if (pathFolders) { allowNavigation.current = true; void navigate({ to: organizationPath(organizationID, `/secrets/${target}`) }) } }
-      else setError({ kind: 'rejected', message: result.message })
+      if (result === 'saved') {
+        setDrafts([])
+        setDeleted([])
+        setNotes({})
+        setEditingNote(null)
+        setEditingKey(null)
+        if (pathFolders && !leftWhileSaving.current && formRef.current === form && router?.history.location === location) {
+          allowNavigation.current = true
+          void navigate({ to: organizationPath(organizationID, `/secrets/${target}`) })
+        }
+      } else setError({ kind: 'rejected', message: result.message })
       setSaveState(result === 'saved' ? 'saved' : 'idle')
     } catch (failure) {
       setSaveState('idle')
@@ -236,7 +250,7 @@ export default function SecretTable({ folder, keys, details, header, pathFolders
         {saveBar.mounted && <SaveBar saveBar={saveBar} count={count} networkError={error?.kind === 'network'} saveDisabled={invalid} onDiscard={discard} />}
       </form>
       <SaveFailedDialog dialogRef={saveFailedDialog} formRef={formRef} nameInputRef={firstKeyRef} requestId={error?.kind === 'failed' ? error.requestId : null} />
-      <UnsavedChangesDialog unsaved={count > 0} allowNavigation={allowNavigation} />
+      <UnsavedChangesDialog unsaved={count > 0} saving={saving} allowNavigation={allowNavigation} onLeaveWhileSaving={() => { leftWhileSaving.current = true }} />
     </>
   )
 }
@@ -290,20 +304,28 @@ function KeyCell({ original, name, issue, editing, disabled, onEdit, onChange, o
   )
 }
 
-function UnsavedChangesDialog({ unsaved, allowNavigation }: { unsaved: boolean; allowNavigation: RefObject<boolean> }) {
+function UnsavedChangesDialog({ unsaved, saving, allowNavigation, onLeaveWhileSaving }: { unsaved: boolean; saving: boolean; allowNavigation: RefObject<boolean>; onLeaveWhileSaving: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const descriptionId = useId()
   const blocker = useBlocker({
-    shouldBlockFn: ({ current, next }) => !allowNavigation.current && unsaved && next.pathname !== current.pathname && next.pathname !== '/signin',
+    shouldBlockFn: ({ current, next }) => !allowNavigation.current && (unsaved || saving) && next.pathname !== current.pathname && next.pathname !== '/signin',
     enableBeforeUnload: () => unsaved,
     withResolver: true,
   })
   const blocked = blocker.status === 'blocked'
-  useEffect(() => { if (blocked && dialog.current && !dialog.current.open) openDialog(dialog.current) }, [blocked])
+  useEffect(() => {
+    if (!dialog.current) return
+    if (blocked && (unsaved || saving)) {
+      if (!dialog.current.open) openDialog(dialog.current)
+    } else if (dialog.current.open) dialog.current.close()
+  }, [blocked, unsaved, saving])
   return (
-    <Dialog ref={dialog} title="Discard unsaved changes?" describedBy={descriptionId} cancelLabel="Keep editing" onClose={() => blocker.reset?.()}
-      action={<Button variant="danger" onClick={() => blocker.proceed?.()}>Discard</Button>}>
-      <p id={descriptionId}>If you leave this folder, your changes will be lost.</p>
+    <Dialog ref={dialog} title={saving ? 'Leave while saving?' : 'Discard unsaved changes?'} describedBy={descriptionId} cancelLabel={saving ? 'Stay' : 'Keep editing'} onClose={() => blocker.reset?.()}
+      action={<Button variant="danger" onClick={() => {
+        if (saving) onLeaveWhileSaving()
+        blocker.proceed?.()
+      }}>{saving ? 'Leave' : 'Discard'}</Button>}>
+      <p id={descriptionId}>{saving ? 'Your changes are being saved. Leaving will not cancel the request.' : 'If you leave this folder, your changes will be lost.'}</p>
     </Dialog>
   )
 }
