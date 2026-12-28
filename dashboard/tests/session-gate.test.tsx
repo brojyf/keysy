@@ -1167,7 +1167,7 @@ test('pending session shows three Account sections and two danger zone rows', as
   await renderSessionGate()
   const sections = container.querySelectorAll('[data-skeleton-page="account"] .skeleton-form .skeleton-section')
   expect(sections).toHaveLength(3)
-  expect(sections[1]!.querySelectorAll('.skeleton-card-row')).toHaveLength(3)
+  expect(sections[1]!.querySelectorAll('.skeleton-card-row')).toHaveLength(4)
   const dangerSection = sections[2]!
   expect(dangerSection.querySelector('.skeleton-section > .skeleton-bone')?.getAttribute('style')).toContain('width: 92px')
   const rows = dangerSection.querySelectorAll('.skeleton-card-row')

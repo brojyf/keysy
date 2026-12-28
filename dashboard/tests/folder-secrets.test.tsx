@@ -808,6 +808,15 @@ test('secret rows hide their icon when the browser turns icons off', async () =>
   expect(container.querySelector('.secret-key-icon')).toBeNull()
 })
 
+test('secret rows hide their icons when another tab turns icons off', async () => {
+  await renderFolder('production/api')
+  expect(container.querySelector('.secret-key-icon')).not.toBeNull()
+  const key = 'keysy-secret-icons'
+  browser.localStorage.setItem(key, 'off')
+  await act(() => { browser.dispatchEvent(new browser.StorageEvent('storage', { key })) })
+  expect(container.querySelectorAll('.secret-key-icon')).toHaveLength(0)
+})
+
 const keyDown = (label: string, init: { key: string; shiftKey?: boolean; isComposing?: boolean; keyCode?: number }) => act(async () => {
   container.querySelector(`[aria-label="${label}"]`)!.dispatchEvent(new browser.KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }) as never)
   await settle()
@@ -925,6 +934,19 @@ test('Create secret shows its keys in a tooltip that Escape dismisses', async ()
 test('shortcuts that are off disable the shortcut and the tooltip', async () => {
   browser.localStorage.setItem('keysy-keyboard-shortcuts', 'off')
   await renderFolder('production/api')
+  expect(createButton().hasAttribute('data-tooltip')).toBe(false)
+  expect(createButton().hasAttribute('aria-keyshortcuts')).toBe(false)
+  expect(await shortcut()).toBe(false)
+  expect(drafts()).toBe(0)
+})
+
+test('another tab turning shortcuts off disables the shortcut and the tooltip', async () => {
+  await renderFolder('production/api')
+  expect(createButton().getAttribute('aria-keyshortcuts')).toBe('Shift+N')
+  expect(createButton().hasAttribute('data-tooltip')).toBe(true)
+  const key = 'keysy-keyboard-shortcuts'
+  browser.localStorage.setItem(key, 'off')
+  await act(() => { browser.dispatchEvent(new browser.StorageEvent('storage', { key })) })
   expect(createButton().hasAttribute('data-tooltip')).toBe(false)
   expect(createButton().hasAttribute('aria-keyshortcuts')).toBe(false)
   expect(await shortcut()).toBe(false)

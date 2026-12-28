@@ -1,37 +1,7 @@
-import { useEffect, useSyncExternalStore, type RefObject } from 'react'
+import { useEffect, type RefObject } from 'react'
+import { createStoredSwitch } from './stored-switch'
 
-const storageKey = 'keysy-keyboard-shortcuts'
-const listeners = new Set<() => void>()
-let unstored: boolean | undefined
-
-function getShortcuts() {
-  if (unstored !== undefined) return unstored
-  try {
-    return localStorage.getItem(storageKey) !== 'off'
-  } catch {
-    return true
-  }
-}
-
-export function setKeyboardShortcuts(on: boolean) {
-  try {
-    if (on) localStorage.removeItem(storageKey)
-    else localStorage.setItem(storageKey, 'off')
-    unstored = undefined
-  } catch {
-    unstored = on
-  }
-  listeners.forEach((listener) => listener())
-}
-
-function subscribe(listener: () => void) {
-  listeners.add(listener)
-  return () => { listeners.delete(listener) }
-}
-
-export function useKeyboardShortcuts() {
-  return useSyncExternalStore(subscribe, getShortcuts)
-}
+export const { set: setKeyboardShortcuts, useSwitch: useKeyboardShortcuts } = createStoredSwitch('keysy-keyboard-shortcuts')
 
 export function useShiftShortcut(key: string, button: RefObject<HTMLButtonElement | null>, enabled: boolean) {
   useEffect(() => {

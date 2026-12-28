@@ -188,6 +188,7 @@ function Account() {
         </Section>
         <Section width={87}>
           <CardRow label={34} value={88} height={30} end />
+          <CardRow label={114} value={32} height={18} end />
           <CardRow label={148} value={32} height={18} end />
           <CardRow label={219} value={32} height={18} end />
         </Section>
